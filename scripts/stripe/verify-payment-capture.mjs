@@ -759,6 +759,19 @@ try {
     ).status,
     200,
   );
+  // The scheduled worker claims oldest work first. Allow it to reach this
+  // fixture on a reused local database and leave time for one retry.
+  const { ahead, batchSize, sweepSeconds, reconcileSeconds } = JSON.parse(
+    sql(`select jsonb_build_object(
+      'ahead', (select count(*) from public.payments queued
+        where (queued.lifecycle_due_at, queued.id) < (fixture.lifecycle_due_at, fixture.id)),
+      'batchSize', config.value->'batchSize',
+      'sweepSeconds', private.booking_request_expiry_config()->'sweepSeconds',
+      'reconcileSeconds', private.booking_request_expiry_config()->'reconcileSeconds')
+      from public.payments fixture cross join private.platform_config config
+      where fixture.id=${q(disconnected.paymentId)} and config.key='stripe_webhook_worker'`),
+  );
+  const sweeps = Math.floor(ahead / batchSize) + 1;
   if (
     sql(
       "select count(*) from vault.secrets where name='stripe_financial_worker_jwt'",
@@ -779,7 +792,8 @@ try {
     ),
   );
   installed = true;
-  const waitUntil = performance.now() + 30_000;
+  const waitUntil =
+    performance.now() + (sweeps * sweepSeconds + reconcileSeconds) * 1000;
   let persisted = '';
   do {
     persisted = sql(
@@ -791,7 +805,7 @@ try {
   assert.equal(persisted, 'authorisation_cancelled');
   assert.equal((await readIntent(disconnected.intentId)).status, 'canceled');
   pass(
-    'The installed versioned pg_cron job released the remaining hold after the client disconnected, without a manual payment sweep.',
+    `The installed pg_cron job released the hold after disconnect, without a manual sweep, with ${ahead} older jobs queued at installation.`,
   );
 } finally {
   if (installed)
