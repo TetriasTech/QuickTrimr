@@ -1,0 +1,3 @@
+PASS Worker authorization, field validation, cross-barber denial and admin session requirements verified on running API.
+PASS Actual pg_cron dispatch recovered the persisted cutoff, recorded one Stripe funding transfer, and left earnings queued. The unqueued hold emitted an action-required event.
+PASS Two eight-way runs and a paid replay retained exactly one sandbox transfer, one confirmed standard bank payout and one paid notification. Own-barber and admin results differed only by authorized scope.

@@ -17,7 +17,11 @@ export function createConnectStatusProvider(
     platformAccountId,
   );
   return {
-    async read(accountId: string, previouslyVerified: boolean) {
+    async read(
+      accountId: string,
+      previouslyVerified: boolean,
+      { requireStandardBank = false } = {},
+    ) {
       if (!accountIdSchema.test(accountId) || accountId === platformAccountId)
         throw new StripeConfigurationError();
       await verifyPlatform();
@@ -29,7 +33,10 @@ export function createConnectStatusProvider(
             'requirements',
           ],
         }),
-        stripe.accounts.retrieve(accountId),
+        stripe.accounts.retrieve(
+          accountId,
+          requireStandardBank ? { expand: ['external_accounts'] } : {},
+        ),
       ]);
       if (current.status !== 'fulfilled')
         throw new Error('Stripe unavailable.');
@@ -67,13 +74,27 @@ export function createConnectStatusProvider(
         !rejected &&
         merchant?.card_payments?.status === 'active' &&
         projection?.charges_enabled === true;
+      // Stripe can leave the account-level payout gate enabled after marking
+      // its default external bank errored. A usable external bank has status
+      // "new" and must support the standard AUD payout (RULE-EARN-07).
+      const bankEligible =
+        !requireStandardBank ||
+        projection?.external_accounts?.data.some(
+          (destination) =>
+            destination.object === 'bank_account' &&
+            destination.currency === 'aud' &&
+            destination.default_for_currency === true &&
+            destination.status === 'new' &&
+            destination.available_payout_methods?.includes('standard'),
+        ) === true;
       const payoutsEnabled =
         !closed &&
         !rejected &&
         merchant?.stripe_balance?.payouts?.status === 'active' &&
         recipient?.stripe_transfers?.status === 'active' &&
         recipient?.payouts?.status === 'active' &&
-        projection?.payouts_enabled === true;
+        projection?.payouts_enabled === true &&
+        bankEligible;
       const detailsSubmitted = projection?.details_submitted === true;
       const input: ConnectVerificationInput = {
         linked: true,

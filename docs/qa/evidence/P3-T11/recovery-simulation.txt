@@ -1,0 +1,1 @@
+PASS At the simulated provider boundary, interrupted transfer and payout persistence recovered the original references after the key window, then late failure and concurrent replacement preserved one funding transfer and full entitlement.

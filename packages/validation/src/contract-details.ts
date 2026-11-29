@@ -626,9 +626,24 @@ export const CONTRACT_DETAILS = {
   ),
   'process-payout-batch': server(
     'P3-T11',
-    ['RULE-EARN-05', 'RULE-EARN-06', 'RULE-EARN-07', 'RULE-PAY-09'],
-    `${moneyNotes} Process per-barber items independently. Transfer success is NOT bank-payout paid; mixed failures remain visible, bank/account-action failures are held, ambiguous outcomes reconcile before retry.`,
-    [transition, unavailable],
+    [
+      'RULE-EARN-05',
+      'RULE-EARN-06',
+      'RULE-EARN-07',
+      'RULE-PAY-09',
+      'CFG-PAYOUT-WORKER-OPERATIONS',
+    ],
+    `${moneyNotes} The protected /sweep invocation accepts an empty body and recovers the database's due periods and items. An explicit batch call processes eligible work for that batch only. Transfer success leaves earnings queued until Stripe confirms the mapped standard bank payout. Ambiguous attempts reconcile using durable references and metadata before any new provider request.`,
+    [
+      error(401, 'unauthorized', 'Missing internal credential.'),
+      error(
+        409,
+        'payout_worker_not_configured',
+        'No payout schedule is installed.',
+      ),
+      transition,
+      unavailable,
+    ],
   ),
   'mark-payout-batch-paid': server(
     'P3-T11',
