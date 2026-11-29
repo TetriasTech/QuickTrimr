@@ -139,6 +139,9 @@ verify_jwt = true
 [functions.release-barber-earning]
 verify_jwt = true
 
+[functions.queue-payout-batch]
+verify_jwt = true
+
 [functions.search-available-now-barbers]
 verify_jwt = true
 

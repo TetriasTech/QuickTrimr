@@ -1741,7 +1741,7 @@ Owner ticket: P3-T10. Caller: **server**. Roles: no user role; authenticated int
 
 Rules: `RULE-EARN-07`, `ADR-011`.
 
-Internal service only after the owning workflow has authorized the action. Derive amount, operation identity and deterministic idempotency key from persisted snapshots/work; never trust body amounts. No lock across Stripe. Unknown provider outcomes require reconciliation, not a fresh operation. Server chooses the original scheduled Australia/Sydney cut-off and persisted config, including DST. Only eligible available earnings strictly before it. Empty tick returns batchId=null/zero totals without a provider call; this is not a payout schedule input.
+Service role only. Queue the oldest due registered run using its original Australia/Sydney cut-off and saved config. A repeat of a period reports its recorded queue receipt; the status in that receipt describes enqueueing. Empty runs are recorded and return batchId=null and zero totals. The body carries no date or amount.
 
 Shared request schema: `queuePayoutBatchRequestSchema`.
 Shared response schema: `queuePayoutBatchResponseSchema`.
@@ -1759,7 +1759,7 @@ Request (decoded envelope only for Stripe):
 {
   "batchId": "11111111-1111-4111-8111-111111111111",
   "status": "queued",
-  "scheduledCutoff": "2026-11-02T00:00:00Z",
+  "scheduledCutoff": "2026-11-01T23:00:00Z",
   "itemCount": 1,
   "totalCents": 3600
 }
@@ -1771,7 +1771,8 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 | 500 | `{"error":"internal_error"}` | Unexpected internal failure; persist/reconcile recoverable work, never blind retry unknown money effects. |
-| 409 | `{"error":"payout_not_due"}` | No eligible scheduled payout run is currently due. |
+| 401 | `{"error":"unauthorized"}` | Missing internal credential. |
+| 409 | `{"error":"payout_not_due"}` | No registered run has reached its scheduled cut-off. |
 
 ### refresh-stripe-connect-status
 

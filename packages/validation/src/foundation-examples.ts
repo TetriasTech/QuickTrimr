@@ -340,7 +340,7 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
     {
       batchId: ID,
       status: payoutStatusSchema.enum.queued,
-      scheduledCutoff: AT,
+      scheduledCutoff: '2026-11-01T23:00:00Z',
       itemCount: 1,
       totalCents: 3_600,
     },

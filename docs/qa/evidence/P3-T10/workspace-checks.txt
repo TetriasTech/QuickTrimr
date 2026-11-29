@@ -1,0 +1,10 @@
+TRIMR-69 workspace verification
+
+PASS pnpm typecheck
+PASS pnpm lint
+PASS pnpm test (218 root tests, 111 mobile tests and all other workspace suites)
+PASS pnpm format:check
+PASS node scripts/check-client-env.mjs
+PASS node scripts/api/contracts.mjs --check (52 documented functions)
+PASS node scripts/jira/generate-indexes.mjs --check (108 tickets, 246 stable IDs)
+PASS git diff --check

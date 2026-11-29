@@ -19,7 +19,7 @@ export function createEarningHandler(runtime: Runtime) {
     parameter: 'p_booking_id',
     inputSchema: createBarberEarningRequestSchema,
     responseSchema: createBarberEarningResponseSchema,
-    readId: ({ bookingId }) => bookingId,
+    readParameter: ({ bookingId }) => bookingId,
     failureEvent: 'earning_create_failed',
     conflicts: ['invalid_status_transition'],
   });
@@ -32,7 +32,7 @@ export function releaseEarningHandler(runtime: Runtime) {
     parameter: 'p_earning_id',
     inputSchema: releaseBarberEarningRequestSchema,
     responseSchema: releaseBarberEarningResponseSchema,
-    readId: ({ earningId }) => earningId,
+    readParameter: ({ earningId }) => earningId,
     failureEvent: 'earning_release_failed',
     conflicts: ['dispute_open', 'invalid_status_transition'],
   });

@@ -4733,6 +4733,13 @@ Filter out earnings with a `P3-T03` financial review hold under `RULE-PAY-16`. P
 
 Audit log per batch and per item.
 
+**Contract example** — an internal `queue-payout-batch` request is `{}`. A due run can return
+`{"batchId":"11111111-1111-4111-8111-111111111111","status":"queued","scheduledCutoff":"2026-11-01T23:00:00Z","itemCount":1,"totalCents":3600}`.
+An empty run returns `{"batchId":null,"itemCount":0,"totalCents":0}`. With no due registered run,
+the endpoint returns `409 payout_not_due`. The worker registers the period and snapshots config in
+the database. A replay of the same period reads its stored receipt, even after processing changes the
+batch status. The HTTP body cannot select a time or amount.
+
 **Acceptance criteria**
 
 - [ ] A batch is created from eligible `available` earnings per `RULE-EARN-07`.

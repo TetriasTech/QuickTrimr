@@ -17,7 +17,7 @@ export function createAvailabilityWorkerHandler(
     parameter: 'p_session_id',
     inputSchema: autoDisableUnresponsiveBarberRequestSchema,
     responseSchema: autoDisableUnresponsiveBarberResponseSchema,
-    readId: (input) => input.sessionId,
+    readParameter: (input) => input.sessionId,
     failureEvent: 'available_now_worker_request_failed',
   });
 }

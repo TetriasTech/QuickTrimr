@@ -9,7 +9,7 @@ export function createWorkerRpcHandler<Input>({
   parameter,
   inputSchema,
   responseSchema,
-  readId,
+  readParameter,
   failureEvent,
   conflicts = [],
   fetcher = fetch,
@@ -21,7 +21,7 @@ export function createWorkerRpcHandler<Input>({
   parameter: string;
   inputSchema: z.ZodType<Input>;
   responseSchema: z.ZodType;
-  readId: (input: Input) => string;
+  readParameter: (input: Input) => string | boolean;
   failureEvent: string;
   conflicts?: readonly string[];
   fetcher?: typeof fetch;
@@ -51,7 +51,7 @@ export function createWorkerRpcHandler<Input>({
             'content-type': 'application/json',
           },
           body: JSON.stringify({
-            [parameter]: input.success ? readId(input.data) : null,
+            [parameter]: input.success ? readParameter(input.data) : null,
           }),
           redirect: 'error',
           signal: AbortSignal.timeout(10_000),

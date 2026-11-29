@@ -13,7 +13,7 @@ Deno.serve(
     parameter: 'p_request_id',
     inputSchema: expireBookingRequestRequestSchema,
     responseSchema: expireBookingRequestResponseSchema,
-    readId: (input) => input.requestId,
+    readParameter: (input) => input.requestId,
     failureEvent: 'booking_request_expiry_worker_request_failed',
   }),
 );

@@ -1,0 +1,5 @@
+stripeSecrets: 0
+jwt: 0
+rawProvider: 0
+syntheticContact: 0
+PASS

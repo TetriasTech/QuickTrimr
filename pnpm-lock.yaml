@@ -659,6 +659,16 @@ importers:
         specifier: 2.7.0
         version: 2.7.0
 
+  supabase/functions/queue-payout-batch:
+    dependencies:
+      '@quicktrimr/validation':
+        specifier: workspace:*
+        version: link:../../../packages/validation
+    devDependencies:
+      '@types/deno':
+        specifier: 2.7.0
+        version: 2.7.0
+
   supabase/functions/refresh-stripe-connect-status:
     dependencies:
       '@quicktrimr/domain':

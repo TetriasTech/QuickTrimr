@@ -5,9 +5,10 @@ import { isDeepStrictEqual } from 'node:util';
 // Only disposable local credentials, supplied by the fixed localStatus lookup.
 // Do not log headers, Auth bodies, protected rows or this status object.
 export async function apiRequest(status, path, token, options = {}) {
-  assert.equal(
-    status.API_URL,
-    'http://127.0.0.1:55321',
+  assert.ok(
+    ['http://127.0.0.1:55321', 'http://127.0.0.1:56321'].includes(
+      status.API_URL,
+    ),
     'Refusing a non-QuickTrimr API.',
   );
   const url = new URL(path, status.API_URL);
