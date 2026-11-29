@@ -24,7 +24,24 @@ It processed a late delivery of payout.paid after payout.failed and deduplicated
 a second delivery of payout.failed. The item's state remained failed, the batch
 remained failed and the earning remained queued for payout.
 
-Pending: save the corrected test bank through Stripe Express, then verify one
-replacement without another transfer. The Stripe test payout was observed
-failed. Its payout.paid event snapshot also showed failed, so that event does
-not establish that QuickTrimr recorded a paid state before the failure.
+At the weekly rollover, the isolated scheduler still had the earlier worker
+code and created another payout to the errored test destination. Stripe returned
+that cent too. The scheduler was paused while the updated worker verified both
+returns. Both failures remained in the ledger and one original funding
+transfer remained in Stripe.
+
+PASS Stripe Express accepted the successful test bank correction in test mode.
+PASS At the isolated next-run boundary, the updated handler created a standard
+one-cent replacement to the corrected default destination. A test-injected
+503 interrupted the result write after Stripe created the replacement. The
+test advanced the saved attempt clock by 25 hours in the isolated database.
+Two eight-way retry waves found the same Stripe payout by its metadata.
+PASS Stripe showed one original funding transfer, two failed bank debits with
+returns and one paid replacement for the obligation. QuickTrimr recorded only
+the replacement as the current paid payout, and the two-item batch became paid.
+Stripe Express independently displayed the paid one-cent replacement.
+
+Remaining provider coverage: Stripe's individually retrieved payout.paid event
+snapshot for the original failed payout already showed failed. It establishes
+that Stripe emitted the paid event before the failed event. The confirmed
+paid-to-failed state transition is covered by simulated provider facts.
