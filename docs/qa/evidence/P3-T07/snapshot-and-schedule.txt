@@ -1,0 +1,2 @@
+PASS Current configuration edits preserved an existing test booking's snapshotted window, refund rate, inconvenience rate and original gross. The test transaction rolled back.
+PASS Temporary cancellation schedules left: 0

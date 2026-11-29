@@ -1,0 +1,8 @@
+TRIMR-66 read-only Stripe Dashboard inspection
+Environment: Quick Trimr sandbox [Test]
+Record: synthetic Scheduled booking from the second eight-way cancellation race
+Payment heading: A$45.03 AUD, Refunded
+Activity: A$45.03 captured and one A$45.03 refund issued
+The refund creation and update entries describe that same operation.
+The accompanying Stripe API verifier asserted one refund object for the charge.
+Credentials and record identifiers omitted.
