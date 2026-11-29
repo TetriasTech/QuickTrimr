@@ -1,0 +1,2 @@
+PASS iPhone pending request cancelled, its test hold was released, and captured cents stayed at zero.
+PASS iPhone late Scheduled booking cancelled and its A$33.78 receipt matched the single test refund.

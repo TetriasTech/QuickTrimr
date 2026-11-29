@@ -9,15 +9,27 @@ import {
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
-import { focusManager, useMutation, useQuery } from '@tanstack/react-query';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { PaymentCaptureNotice } from '@/features/payment-authorisation/payment-capture-notice';
 import { queryKeys } from '@/lib/query/query-keys';
 
-import type { BookingRequestApi } from './booking-request-api';
+import {
+  BookingCancellationReceipt,
+  ClientCancellationControl,
+} from './cancellation-control';
+
+import type {
+  BookingRequestApi,
+  ClientCancellationApi,
+} from './booking-request-api';
 import type { RequestStatus } from '@quicktrimr/shared';
+import type {
+  CancelBookingReceipt,
+  ClientBookingRequestStatus,
+} from '@quicktrimr/validation';
 
 const terminal = {
   accepted: {
@@ -55,7 +67,7 @@ export function BookingRequestStatusScreen({
   onDiscovery,
   onResolvedId,
   onPayment,
-  onCancel,
+  cancellationApi,
 }: {
   api: BookingRequestApi;
   userId: string;
@@ -65,15 +77,17 @@ export function BookingRequestStatusScreen({
   onDiscovery: () => void;
   onResolvedId: (id: string) => void;
   onPayment?: (id: string, recovery: boolean) => void;
-  onCancel?: (id: string) => Promise<unknown>;
+  cancellationApi?: ClientCancellationApi;
 }) {
   const { typography } = useTheme();
+  const client = useQueryClient();
+  const statusKey = queryKeys.bookingRequests.status(
+    userId,
+    requestId,
+    activeAvailableNow,
+  );
   const query = useQuery({
-    queryKey: queryKeys.bookingRequests.status(
-      userId,
-      requestId,
-      activeAvailableNow,
-    ),
+    queryKey: statusKey,
     queryFn: async ({ signal }) => ({
       request: await api.status(requestId, activeAvailableNow, signal),
       receivedAt: performance.now(),
@@ -99,11 +113,34 @@ export function BookingRequestStatusScreen({
         )
       : 0;
   const { refetch } = query;
-  const cancellation = useMutation({
-    mutationFn: async (id: string) => onCancel?.(id),
-    onSuccess: () => refetch(),
-  });
+  const refresh = () => {
+    refetch().catch(() => undefined);
+  };
   const deadlineReached = remaining === 0;
+  const receipt = request?.booking?.cancellation;
+  function recorded(proof?: CancelBookingReceipt) {
+    client.setQueryData<{
+      request: ClientBookingRequestStatus | null;
+      receivedAt: number;
+    }>(statusKey, (previous) => {
+      if (!previous?.request || previous.request.id !== request?.id)
+        return previous;
+      return {
+        ...previous,
+        request: proof
+          ? {
+              ...previous.request,
+              booking: {
+                id: proof.bookingId,
+                status: proof.status,
+                cancellation: proof,
+              },
+            }
+          : { ...previous.request, status: REQUEST_STATUS_VALUE.CANCELLED },
+      };
+    });
+    refresh();
+  }
 
   useEffect(() => {
     if (!deadline || !focused || deadlineReached) return;
@@ -191,40 +228,34 @@ export function BookingRequestStatusScreen({
               onPress={() => onPayment(request.id, false)}
             />
           ) : null}
-          {cancellation.isError ? (
-            <Text accessibilityRole="alert" style={typography.body}>
-              Could not cancel the request. Check its status and try again.
-            </Text>
-          ) : null}
-          {onCancel ? (
-            <Button
-              label="Cancel request"
-              variant="secondary"
-              loading={cancellation.isPending}
-              disabled={cancellation.isPending}
-              onPress={() => cancellation.mutate(request.id)}
-            />
-          ) : null}
           <Button
             label="Check status"
             loading={query.isFetching}
-            onPress={() => refetch().catch(() => undefined)}
-          />
-          <Button
-            label="Back to discovery"
-            variant="secondary"
-            onPress={onDiscovery}
+            onPress={refresh}
           />
         </>
       ) : null}
-      {request && request.status !== REQUEST_STATUS_VALUE.PENDING ? (
+      {receipt ? (
+        <BookingCancellationReceipt
+          receipt={receipt}
+          fetching={query.isFetching}
+          onRefresh={refresh}
+        />
+      ) : null}
+      {request &&
+      request.status !== REQUEST_STATUS_VALUE.PENDING &&
+      !receipt ? (
         <>
           <Card style={{ gap: spacing.md }}>
             <Text style={typography.editorial} accessibilityRole="header">
               {terminal[request.status].title}
             </Text>
             <Text style={typography.body}>
-              {terminal[request.status].message}
+              {request.status === REQUEST_STATUS_VALUE.CANCELLED
+                ? request.holdReleased
+                  ? 'The card hold was released. No payment was collected.'
+                  : 'No payment was collected. Any card hold will be released.'
+                : terminal[request.status].message}
             </Text>
             {request.captureNotice ? (
               <PaymentCaptureNotice
@@ -261,11 +292,30 @@ export function BookingRequestStatusScreen({
               onPress={() => refetch().catch(() => undefined)}
             />
           ) : null}
-          <Button
-            label={terminal[request.status].action}
-            onPress={onDiscovery}
-          />
         </>
+      ) : null}
+      {request && cancellationApi && (
+        <ClientCancellationControl
+          key={request.id}
+          api={cancellationApi}
+          request={request}
+          onRecorded={recorded}
+          onRefresh={refresh}
+        />
+      )}
+      {request ? (
+        <Button
+          label={
+            pending
+              ? 'Back to discovery'
+              : receipt
+                ? 'Find a barber'
+                : terminal[request.status as Exclude<RequestStatus, 'pending'>]
+                    .action
+          }
+          variant={pending ? 'secondary' : 'primary'}
+          onPress={onDiscovery}
+        />
       ) : null}
     </Screen>
   );

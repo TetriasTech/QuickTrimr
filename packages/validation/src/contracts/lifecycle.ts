@@ -8,6 +8,7 @@ import {
 import { z } from 'zod';
 
 import {
+  bookingTypeSchema,
   geographicPointSchema,
   integerCentsSchema,
   latitudeSchema,
@@ -15,6 +16,7 @@ import {
   nonEmptyStringSchema,
   nonNegativeIntegerSchema,
   postgresUuidSchema,
+  reviewTokenSchema,
   timestampSchema,
 } from '../primitives.ts';
 import { requestObject } from '../request-object.ts';
@@ -24,6 +26,8 @@ const cancellationRuleSchema = z.string().regex(/^RULE-CANCEL-\d+$/);
 export const cancelBookingRequestSchema = requestObject({
   bookingId: postgresUuidSchema,
   reason: nonEmptyStringSchema.optional(),
+  preview: z.literal(true).optional(),
+  reviewToken: reviewTokenSchema.optional(),
 });
 export type CancelBookingRequest = z.infer<typeof cancelBookingRequestSchema>;
 
@@ -31,7 +35,7 @@ export const cancellationRefundStatusSchema = z.enum(
   CANCELLATION_REFUND_STATUS_VALUE,
 );
 
-export const cancelBookingResponseSchema = z.strictObject({
+export const cancelBookingReceiptSchema = z.strictObject({
   bookingId: postgresUuidSchema,
   status: z.literal(BOOKING_STATUS_VALUE.CANCELLED),
   refundCents: integerCentsSchema,
@@ -42,7 +46,25 @@ export const cancelBookingResponseSchema = z.strictObject({
   ruleApplied: cancellationRuleSchema,
 });
 
+export const clientCancellationPreviewSchema = z.strictObject({
+  bookingId: postgresUuidSchema,
+  bookingType: bookingTypeSchema,
+  evaluatedAtMs: z.number(),
+  scheduledAtMs: z.number().nullable(),
+  lateCancellationHours: z.number().int().positive(),
+  refundPct: z.number().int().min(0).max(100),
+  capturedCents: integerCentsSchema,
+  reviewToken: reviewTokenSchema,
+});
+export const cancelBookingResponseSchema = z.union([
+  cancelBookingReceiptSchema,
+  clientCancellationPreviewSchema,
+]);
 export type CancelBookingResponse = z.infer<typeof cancelBookingResponseSchema>;
+export type CancelBookingReceipt = z.infer<typeof cancelBookingReceiptSchema>;
+export type ClientCancellationPreview = z.infer<
+  typeof clientCancellationPreviewSchema
+>;
 
 export const markOnTheWayRequestSchema = requestObject({
   bookingId: postgresUuidSchema,

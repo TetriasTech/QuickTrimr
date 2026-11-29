@@ -257,10 +257,15 @@ export const CONTRACT_EXAMPLES = {
     ],
   ),
   'cancel-booking': contractExamples(
-    { bookingId: BOOKING_ID, reason: 'client_unavailable' },
+    {
+      bookingId: BOOKING_ID,
+      reason: 'client_unavailable',
+      reviewToken: 'a'.repeat(64),
+    },
     [
       ['bookingId', 'not-a-uuid'],
       ['reason', ''],
+      ['reviewToken', 'stale-format'],
       ['bookingId', OMIT_FIELD],
     ],
     {

@@ -6,7 +6,7 @@ import { useCallback, useMemo } from 'react';
 
 import {
   bookingRequestApi,
-  cancelPendingBookingRequest,
+  clientCancellationApi,
 } from '@/features/booking-requests/booking-request-api';
 import { BookingRequestStatusScreen } from '@/features/booking-requests/status-screen';
 import { useMobileSession } from '@/features/session/session-provider';
@@ -18,6 +18,10 @@ export default function RequestStatusRoute() {
   const { userId, supabase } = useMobileSession();
   const api = useMemo(
     () => bookingRequestApi(supabase, userId ?? ''),
+    [supabase, userId],
+  );
+  const cancellationApi = useMemo(
+    () => clientCancellationApi(supabase, userId ?? ''),
     [supabase, userId],
   );
   const discovery = () => router.dismissTo('/(client)');
@@ -60,7 +64,7 @@ export default function RequestStatusRoute() {
               },
             })
           }
-          onCancel={(id) => cancelPendingBookingRequest(supabase, userId, id)}
+          cancellationApi={cancellationApi}
         />
       ) : (
         <Screen edges={['right', 'bottom', 'left']}>

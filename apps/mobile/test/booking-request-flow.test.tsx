@@ -1,5 +1,7 @@
 import {
   bookingRequestReviewSchema,
+  cancelBookingReceiptSchema,
+  clientCancellationPreviewSchema,
   createBookingRequestResponseSchema,
 } from '@quicktrimr/validation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -10,12 +12,16 @@ import {
   render,
   screen,
 } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 
 import { BookingRequestReviewScreen } from '../src/features/booking-requests/review-screen';
 import { BookingRequestStatusScreen } from '../src/features/booking-requests/status-screen';
 import { EdgeFunctionError } from '../src/lib/api/invoke-edge-function';
 
-import type { BookingRequestApi } from '../src/features/booking-requests/booking-request-api';
+import type {
+  BookingRequestApi,
+  ClientCancellationApi,
+} from '../src/features/booking-requests/booking-request-api';
 import type { ComponentProps, ReactNode } from 'react';
 
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -104,7 +110,10 @@ function reviewProps(
 
 function wrap() {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { gcTime: 0 },
+    },
   });
   return function BookingRequestTestProvider({
     children,
@@ -389,3 +398,278 @@ test.each([
     expect(api.submit).not.toHaveBeenCalled();
   },
 );
+
+const bookingId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+function cancellationMock() {
+  return {
+    preview: jest.fn<ReturnType<ClientCancellationApi['preview']>, [string]>(),
+    cancelRequest: jest
+      .fn<ReturnType<ClientCancellationApi['cancelRequest']>, [string]>()
+      .mockResolvedValue({ requestId: id, status: 'cancelled' }),
+    cancelBooking: jest.fn<
+      ReturnType<ClientCancellationApi['cancelBooking']>,
+      [string, string]
+    >(),
+  };
+}
+function statusProps(
+  api: BookingRequestApi,
+  cancellationApi: ClientCancellationApi,
+) {
+  return {
+    api,
+    cancellationApi,
+    userId: id,
+    requestId: id,
+    activeAvailableNow: false,
+    focused: true,
+    onDiscovery: jest.fn(),
+    onResolvedId: jest.fn(),
+  };
+}
+const acceptedBooking = {
+  id,
+  bookingType: 'scheduled',
+  status: 'accepted',
+  expiresAt: later,
+  serverNow: now,
+  captureNotice: 'captured',
+  booking: { id: bookingId, status: 'paid_confirmed' },
+} as const;
+
+test('pending request requires destructive confirmation and describes only a hold release', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  try {
+    const api = apiMock();
+    const cancellationApi = cancellationMock();
+    await render(
+      <BookingRequestStatusScreen {...statusProps(api, cancellationApi)} />,
+      { wrapper: wrap() },
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Cancel request' }),
+    );
+    expect(cancellationApi.cancelRequest).not.toHaveBeenCalled();
+    expect(alert.mock.lastCall?.[1]).toContain(
+      'Any card hold will be released',
+    );
+    expect(alert.mock.lastCall?.[1]).toContain(
+      'Refund: A$0.00. Barber payment: A$0.00',
+    );
+    const buttons = alert.mock.lastCall?.[2];
+    expect(buttons?.[1]?.style).toBe('destructive');
+    api.status.mockResolvedValue({
+      id,
+      bookingType: 'available_now',
+      status: 'cancelled',
+      expiresAt: later,
+      serverNow: now,
+      holdReleased: true,
+    });
+    await act(async () => {
+      buttons?.[1]?.onPress?.();
+    });
+    expect(cancellationApi.cancelRequest).toHaveBeenCalledWith(id);
+    expect(
+      await screen.findByText(
+        'The card hold was released. No payment was collected.',
+      ),
+    ).toBeOnTheScreen();
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+test.each([
+  {
+    type: 'scheduled',
+    hours: 13,
+    pct: 75,
+    rule: 'RULE-CANCEL-02',
+    refund: 4503,
+    barber: 0,
+    shown: 'Full refund: A$45.03. Barber payment: A$0.00.',
+  },
+  {
+    type: 'scheduled',
+    hours: 12,
+    pct: 75,
+    rule: 'RULE-CANCEL-03',
+    refund: 3378,
+    barber: 1125,
+    shown: 'Partial refund: A$33.78. Barber payment: A$11.25.',
+  },
+  {
+    type: 'available_now',
+    hours: null,
+    pct: 50,
+    rule: 'RULE-CANCEL-03',
+    refund: 2252,
+    barber: 2251,
+    shown: 'Partial refund: A$22.52. Barber payment: A$22.51.',
+  },
+] as const)(
+  'shows and confirms matching $type cancellation amounts',
+  async ({ type, hours, pct, rule, refund, barber, shown }) => {
+    const alert = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation(() => undefined);
+    try {
+      const api = apiMock();
+      const cancellationApi = cancellationMock();
+      api.status.mockResolvedValue(acceptedBooking);
+      const at = Date.parse(now);
+      const terms = clientCancellationPreviewSchema.parse({
+        bookingId,
+        bookingType: type,
+        evaluatedAtMs: at,
+        scheduledAtMs: hours === null ? null : at + hours * 3_600_000,
+        lateCancellationHours: 12,
+        refundPct: pct,
+        capturedCents: 4503,
+        reviewToken: 'b'.repeat(64),
+      });
+      const proof = cancelBookingReceiptSchema.parse({
+        bookingId,
+        status: 'cancelled',
+        refundCents: refund,
+        barberInconvenienceCents: barber,
+        capturedCents: 4503,
+        platformRetainedCents: 0,
+        ruleApplied: rule,
+        refundStatus: 'succeeded',
+      });
+      cancellationApi.preview.mockResolvedValue(terms);
+      cancellationApi.cancelBooking.mockResolvedValue(proof);
+      await render(
+        <BookingRequestStatusScreen {...statusProps(api, cancellationApi)} />,
+        { wrapper: wrap() },
+      );
+      await fireEvent.press(
+        await screen.findByRole('button', { name: 'Cancel booking' }),
+      );
+      await screen.findByRole('button', {
+        name: 'Cancel booking',
+        disabled: true,
+      });
+      expect(alert.mock.lastCall?.[1]).toContain(shown);
+      expect(cancellationApi.cancelBooking).not.toHaveBeenCalled();
+      const expectedRefund = shown.match(/A\$[\d.]+/)?.[0]?.replace(/\.$/, '');
+      api.status.mockResolvedValue({
+        ...acceptedBooking,
+        booking: { id: bookingId, status: 'cancelled', cancellation: proof },
+      });
+      await act(async () => {
+        alert.mock.lastCall?.[2]?.[1]?.onPress?.();
+      });
+      expect(cancellationApi.cancelBooking).toHaveBeenCalledWith(
+        bookingId,
+        terms.reviewToken,
+      );
+      expect(
+        await screen.findByText(`Refund issued: ${expectedRefund}.`),
+      ).toBeOnTheScreen();
+    } finally {
+      alert.mockRestore();
+    }
+  },
+);
+
+test.each(['booking_not_cancellable', 'review_changed'] as const)(
+  'refreshes after a cancellation conflict %s without showing a cancellation result',
+  async (error) => {
+    const alert = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation(() => undefined);
+    try {
+      const api = apiMock(),
+        cancellationApi = cancellationMock();
+      api.status.mockResolvedValue(acceptedBooking);
+      cancellationApi.preview.mockResolvedValue(
+        clientCancellationPreviewSchema.parse({
+          bookingId,
+          bookingType: 'scheduled',
+          evaluatedAtMs: Date.parse(now),
+          scheduledAtMs: Date.parse(later),
+          lateCancellationHours: 12,
+          refundPct: 75,
+          capturedCents: 4503,
+          reviewToken: 'c'.repeat(64),
+        }),
+      );
+      cancellationApi.cancelBooking.mockRejectedValue(
+        new EdgeFunctionError(409, { error }),
+      );
+      await render(
+        <BookingRequestStatusScreen {...statusProps(api, cancellationApi)} />,
+        { wrapper: wrap() },
+      );
+      await fireEvent.press(
+        await screen.findByRole('button', { name: 'Cancel booking' }),
+      );
+      await screen.findByRole('button', {
+        name: 'Cancel booking',
+        disabled: true,
+      });
+      await act(async () => {
+        alert.mock.lastCall?.[2]?.[1]?.onPress?.();
+      });
+      expect(
+        await screen.findByText(
+          error === 'review_changed'
+            ? /refund amount changed/
+            : /can no longer be cancelled/,
+        ),
+      ).toBeOnTheScreen();
+      expect(api.status.mock.calls.length).toBeGreaterThan(1);
+      expect(screen.queryByText('Booking cancelled')).toBeNull();
+    } finally {
+      alert.mockRestore();
+    }
+  },
+);
+
+test('a pending refund can later require review while the booking stays cancelled', async () => {
+  const api = apiMock(),
+    cancellationApi = cancellationMock();
+  const receipt = cancelBookingReceiptSchema.parse({
+    bookingId,
+    status: 'cancelled',
+    refundCents: 3378,
+    barberInconvenienceCents: 1125,
+    capturedCents: 4503,
+    platformRetainedCents: 0,
+    ruleApplied: 'RULE-CANCEL-03',
+    refundStatus: 'pending',
+  });
+  const snapshot = {
+    ...acceptedBooking,
+    booking: {
+      id: bookingId,
+      status: 'cancelled' as const,
+      cancellation: receipt,
+    },
+  };
+  api.status.mockResolvedValue(snapshot);
+  await render(
+    <BookingRequestStatusScreen {...statusProps(api, cancellationApi)} />,
+    { wrapper: wrap() },
+  );
+  expect(
+    await screen.findByText('Your A$33.78 refund is being processed.'),
+  ).toBeOnTheScreen();
+  api.status.mockResolvedValue({
+    ...snapshot,
+    booking: {
+      ...snapshot.booking,
+      cancellation: { ...receipt, refundStatus: 'failed' },
+    },
+  });
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Check refund status' }),
+  );
+  expect(
+    await screen.findByText('Your A$33.78 refund needs review.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('Booking cancelled')).toBeOnTheScreen();
+});

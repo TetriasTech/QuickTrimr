@@ -7,7 +7,7 @@ import {
 
 import type { BookingType } from '@quicktrimr/shared';
 
-type CapturedCancellation = {
+type CancellationQuoteInput = {
   actor: 'client' | 'barber';
   bookingType: BookingType;
   evaluatedAtMs: number;
@@ -15,11 +15,14 @@ type CapturedCancellation = {
   lateCancellationHours: number;
   refundPct: number;
   capturedCents: number;
+};
+
+type CapturedCancellation = CancellationQuoteInput & {
   originalCommissionCents: number;
   retainedProcessingFeeCents: number | null;
 };
 
-export function bookingCancellationAllocation(input: CapturedCancellation) {
+export function bookingCancellationQuote(input: CancellationQuoteInput) {
   const earlyScheduled =
     input.bookingType === BOOKING_TYPE_VALUE.SCHEDULED &&
     input.scheduledAtMs !== null &&
@@ -35,18 +38,25 @@ export function bookingCancellationAllocation(input: CapturedCancellation) {
     ruleApplied === 'RULE-CANCEL-03'
       ? cancellationRefundCents(input.capturedCents, input.refundPct)
       : input.capturedCents;
+  return {
+    ruleApplied,
+    refundCents,
+    capturedCents: input.capturedCents,
+    barberInconvenienceCents: input.capturedCents - refundCents,
+  } as const;
+}
+
+export function bookingCancellationAllocation(input: CapturedCancellation) {
+  const quote = bookingCancellationQuote(input);
   const allocation = earningAllocation({
     grossCents: input.capturedCents,
     originalCommissionCents: input.originalCommissionCents,
-    refundedCents: refundCents,
+    refundedCents: quote.refundCents,
     retainedProcessingFeeCents: input.retainedProcessingFeeCents,
     cancellation: true,
   });
   return {
-    ruleApplied,
-    refundCents,
-    capturedCents: allocation.grossCents,
-    barberInconvenienceCents: allocation.barberNetCents,
+    ...quote,
     platformRetainedCents: allocation.commissionCents,
     platformAfterProcessingCents: allocation.platformAfterProcessingCents,
   } as const;

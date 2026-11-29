@@ -2,8 +2,9 @@ import { bookingCancellationAllocation } from '@quicktrimr/domain';
 import {
   bookingTypeSchema,
   cancellationRefundStatusSchema,
+  cancelBookingReceiptSchema,
   cancelBookingRequestSchema,
-  cancelBookingResponseSchema,
+  clientCancellationPreviewSchema,
   integerCentsSchema,
   nonNegativeIntegerSchema,
   postgresUuidSchema,
@@ -31,6 +32,29 @@ const termsSchema = z.strictObject({
   lateCancellationHours: nonNegativeIntegerSchema,
 });
 const workInput = z.strictObject({ bookingId: postgresUuidSchema.optional() });
+
+async function cancellationReviewToken(
+  bookingId: string,
+  actorId: string,
+  allocation: ReturnType<typeof bookingCancellationAllocation>,
+) {
+  const material = JSON.stringify([
+    'client-cancellation',
+    bookingId,
+    actorId,
+    allocation.ruleApplied,
+    allocation.capturedCents,
+    allocation.refundCents,
+    allocation.barberInconvenienceCents,
+  ]);
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(material),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
 
 export function createCancellationHandler({
   supabaseUrl,
@@ -155,6 +179,42 @@ export function createCancellationHandler({
       if (!current.ok) return refused(current);
       const terms = termsSchema.parse(await current.json());
       const allocation = bookingCancellationAllocation(terms);
+      if (terms.actor === 'client') {
+        const reviewToken = await cancellationReviewToken(
+          input.data.bookingId,
+          identity.data,
+          allocation,
+        );
+        if (input.data.preview) {
+          return json(
+            clientCancellationPreviewSchema.parse({
+              bookingId: input.data.bookingId,
+              bookingType: terms.bookingType,
+              evaluatedAtMs: terms.evaluatedAtMs,
+              scheduledAtMs: terms.scheduledAtMs,
+              lateCancellationHours: terms.lateCancellationHours,
+              refundPct: terms.refundPct,
+              capturedCents: terms.capturedCents,
+              reviewToken,
+            }),
+            200,
+          );
+        }
+        if (!input.data.reviewToken)
+          return json(
+            {
+              error: 'validation_failed',
+              fields: {
+                reviewToken: 'Review your cancellation before confirming.',
+              },
+            },
+            422,
+          );
+        if (input.data.reviewToken !== reviewToken)
+          return json({ error: 'review_changed' }, 409);
+      } else if (input.data.preview) {
+        return json({ error: 'forbidden' }, 403);
+      }
       const committed = await rpc('record_booking_cancellation', {
         ...actor,
         p_evaluated_at: terms.evaluatedAt,
@@ -163,7 +223,7 @@ export function createCancellationHandler({
         p_inconvenience_cents: allocation.barberInconvenienceCents,
       });
       if (!committed.ok) return refused(committed);
-      const cancellation = cancelBookingResponseSchema.parse(
+      const cancellation = cancelBookingReceiptSchema.parse(
         await committed.json(),
       );
       try {
