@@ -4774,7 +4774,7 @@ priority: Medium
 jiraKey: TRIMR-70
 dependsOn: [P0-D05, P0-D07, P0-T18, P1-T07, P3-T03, P3-T10]
 affects: [P3-T05, P5-T10, P6-T02]
-knowledgeBase: [ADR-011, ADR-013, RULE-EARN-02, RULE-EARN-03, RULE-EARN-04, RULE-EARN-05, RULE-EARN-06, RULE-EARN-07, RULE-PAY-04, RULE-PAY-06, RULE-PAY-09, RULE-PAY-16, RULE-ONBOARD-04, RULE-NOTIF-01, RULE-NOTIF-03, ENUM-EARNING-STATUS, ENUM-PAYOUT-STATUS, CFG-PAYOUT-SCHEDULE, CFG-PAYOUT-WORKER-OPERATIONS]
+knowledgeBase: [ADR-011, ADR-013, RULE-EARN-02, RULE-EARN-03, RULE-EARN-04, RULE-EARN-05, RULE-EARN-06, RULE-EARN-07, RULE-PAY-04, RULE-PAY-06, RULE-PAY-09, RULE-PAY-16, RULE-ONBOARD-04, RULE-NOTIF-01, RULE-NOTIF-03, RULE-DEV-PAYOUT-FAILURE-EVIDENCE, ENUM-EARNING-STATUS, ENUM-PAYOUT-STATUS, CFG-PAYOUT-SCHEDULE, CFG-PAYOUT-WORKER-OPERATIONS]
 blockedByTbc: []
 labels: [quicktrimr, phase-3, backend, stripe, security]
 ```
@@ -4819,7 +4819,7 @@ Append-only audit log per item/attempt and correction, recording safe transfer/p
 - [ ] **The idempotency key is derived from the batch item id**, operation and durable attempt identity server-side; unknown outcomes and retries after key retention expiry reconcile before another money call.
 - [ ] **Re-running a partially processed batch does not re-pay an already-paid item** — proven against the Stripe test dashboard.
 - [ ] **Parallel runs of the same batch produce one transfer per item** — real concurrency, repeated.
-- [ ] Concurrent bank-payout attempts and replacements produce only one successful payment per obligation; bank-payout failure never repeats a successful funding transfer. Prove against Stripe test mode, including crash-after-success and late paid-then-failed events.
+- [ ] Concurrent bank-payout attempts and replacements produce only one successful payment per obligation. A bank-payout failure never repeats a successful funding transfer. Prove crash-after-success recovery, returned funds and replacement with Stripe test mode. Verify the late paid-to-failed case with the combined Stripe events and controlled provider-state simulation in `RULE-DEV-PAYOUT-FAILURE-EVIDENCE`.
 - [ ] A barber whose Connect account no longer satisfies `RULE-ONBOARD-04` is skipped, with the item marked and the reason recorded — no transfer is attempted.
 - [ ] A failed item does not roll back or re-attempt a succeeded item in the same batch.
 - [ ] Failure handling follows `RULE-EARN-07`: next-run temporary retry, action-required hold until verified correction, and reconciliation of unknown outcomes; held funds/age/deadline/next action and barber/admin notification events remain visible.

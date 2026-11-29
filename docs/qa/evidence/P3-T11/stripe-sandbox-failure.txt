@@ -41,7 +41,9 @@ returns and one paid replacement for the obligation. QuickTrimr recorded only
 the replacement as the current paid payout, and the two-item batch became paid.
 Stripe Express independently displayed the paid one-cent replacement.
 
-Remaining provider coverage: Stripe's individually retrieved payout.paid event
+Evidence limitation: Stripe's individually retrieved payout.paid event
 snapshot for the original failed payout already showed failed. It establishes
 that Stripe emitted the paid event before the failed event. The confirmed
 paid-to-failed state transition is covered by simulated provider facts.
+Andrew accepted the combined evidence for TRIMR-70 on 2026-11-30 under
+RULE-DEV-PAYOUT-FAILURE-EVIDENCE.

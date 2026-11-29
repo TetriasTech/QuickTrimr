@@ -395,6 +395,18 @@ The bot may create or update that PR, but must not approve it, merge it, or push
 only after the required checks pass. No application secrets or personal access token are
 needed for these quality checks or generated-index PRs.
 
+### RULE-DEV-PAYOUT-FAILURE-EVIDENCE — P3-T11 late payout failure verification
+
+On 2026-11-30 Andrew accepted combined evidence for the late paid-to-failed case in
+`P3-T11` (`TRIMR-70`). Use Stripe sandbox evidence for the same payout's
+`payout.paid` and later `payout.failed` events, confirmed returned funds, bank correction
+and a single successful replacement using the original transfer. Use a controlled
+provider simulation with the QuickTrimr database to prove that a confirmed paid payout
+followed by a verified failure restores the queued earning and preserves the audit trail.
+The Stripe fixture's paid-event snapshot already showed failed when retrieved. This
+approval applies to the verification of `P3-T11`. The payout rules in `RULE-EARN-05` through
+`RULE-EARN-07` and provider release requirements still apply.
+
 ---
 
 ## 7. Monorepo Structure
