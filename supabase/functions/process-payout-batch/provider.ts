@@ -174,7 +174,9 @@ export function createPayoutProvider(key: string, platformId: string) {
     async eligible(job: PayoutJob) {
       await verifyIdentity(job);
       const [status, settings] = await Promise.all([
-        accountProvider.read(job.accountId, true),
+        accountProvider.read(job.accountId, true, {
+          requireStandardBank: true,
+        }),
         stripe.balanceSettings.retrieve(undefined, connected(job)),
       ]);
       return (

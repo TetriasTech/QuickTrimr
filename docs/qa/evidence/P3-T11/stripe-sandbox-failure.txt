@@ -1,0 +1,30 @@
+2026-11-30 Australia/Sydney | TRIMR-70 | Stripe test accounts and disposable Supabase
+
+Stripe verified the separate synthetic Express account with a manual schedule.
+The protected payout worker processed a frozen batch containing two synthetic
+one-cent items. Stripe reported one standard payout paid and one failed with
+account_closed. The failure balance transaction matched the failed payout,
+returned exactly one AUD cent and was available. QuickTrimr recorded the return.
+
+PASS The failed item kept its queued earning and the successful item stayed paid.
+PASS The batch stayed failed and the retry date matched the next Sydney payout run.
+PASS Two eight-way replays preserved one transfer and one bank payout per item.
+PASS Stripe Express independently displayed the failed payout and the return.
+
+Stripe kept the account-level payout flag enabled after marking the default
+bank errored. With the corrected eligibility check and the isolated clock
+advanced to exercise the next-run boundary, the worker held the item before
+creating another provider attempt. Two eight-way replays preserved the original
+funding transfer and failed bank payout. An admin action event was recorded.
+The healthy default bank was eligible using the same Stripe lookup.
+
+PASS The production webhook handler received two locally signed references
+from Stripe's test event history. The worker independently read Stripe's status.
+It processed a late delivery of payout.paid after payout.failed and deduplicated
+a second delivery of payout.failed. The item's state remained failed, the batch
+remained failed and the earning remained queued for payout.
+
+Pending: save the corrected test bank through Stripe Express, then verify one
+replacement without another transfer. The Stripe test payout was observed
+failed. Its payout.paid event snapshot also showed failed, so that event does
+not establish that QuickTrimr recorded a paid state before the failure.
