@@ -166,8 +166,22 @@ function localSqlInput(statement) {
   );
 }
 
-const cancel = (fixture, token = tokens.clientA, extra = {}) =>
+const preview = (fixture, token = tokens.clientA) =>
+  edge('cancel-booking', token, {
+    bookingId: fixture.bookingId,
+    preview: true,
+  });
+const confirm = (fixture, token, extra = {}) =>
   edge('cancel-booking', token, { bookingId: fixture.bookingId, ...extra });
+async function cancel(fixture, token = tokens.clientA, extra = {}) {
+  if (token !== tokens.clientA) return confirm(fixture, token, extra);
+  const quote = await preview(fixture, token);
+  if (quote.status !== 200) return quote;
+  return confirm(fixture, token, {
+    reviewToken: quote.body.reviewToken,
+    ...extra,
+  });
+}
 const sweep = (fixture, token = serviceToken) =>
   edge('cancel-booking/sweep', token, { bookingId: fixture.bookingId });
 
@@ -364,6 +378,67 @@ try {
   );
 
   const early = await fixture();
+  const earlyQuote = await preview(early);
+  assert.equal(earlyQuote.status, 200);
+  assert.deepEqual(Object.keys(earlyQuote.body).sort(), [
+    'bookingId',
+    'bookingType',
+    'capturedCents',
+    'evaluatedAtMs',
+    'lateCancellationHours',
+    'refundPct',
+    'reviewToken',
+    'scheduledAtMs',
+  ]);
+  assert.equal((await preview(early, tokens.clientB)).status, 403);
+  assert.equal((await preview(early, tokens.barberA)).status, 403);
+  assert.equal((await confirm(early, tokens.clientA)).status, 422);
+  assert.equal((await stripeRefunds(early)).length, 0);
+  const reviewed = { reviewToken: earlyQuote.body.reviewToken };
+  const originalTime = sql(
+    `select scheduled_for from public.booking_requests where id=${q(early.requestId)}`,
+  );
+  // Move this disposable fixture across the cutoff without changing server time
+  // or the saved policy. Restore its appointment before the original race test.
+  function setFixtureAppointment(instant) {
+    sql(`begin; alter table public.booking_requests disable trigger request_intent_immutable;
+      update public.booking_requests set scheduled_for=${q(instant)} where id=${q(early.requestId)};
+      alter table public.booking_requests enable trigger request_intent_immutable; commit;`);
+  }
+  setFixtureAppointment(new Date(Date.now() + 6 * 3_600_000).toISOString());
+  try {
+    assertRawBody(
+      (await confirm(early, tokens.clientA, reviewed)).body,
+      { error: 'review_changed' },
+      'Reject the older full refund quote inside the late window',
+    );
+    const latest = await preview(early);
+    assert.equal(latest.status, 200);
+    assert.notEqual(latest.body.reviewToken, reviewed.reviewToken);
+    assert.equal((await stripeRefunds(early)).length, 0);
+  } finally {
+    setFixtureAppointment(originalTime);
+  }
+  sql(
+    `update public.bookings set status='completed_by_barber' where id=${q(early.bookingId)};`,
+  );
+  try {
+    const staleBooking = await confirm(early, tokens.clientA, reviewed);
+    assert.equal(staleBooking.status, 409);
+    assertRawBody(
+      staleBooking.body,
+      { error: 'booking_not_cancellable' },
+      'Reject confirmation after completion begins',
+    );
+    assert.equal((await stripeRefunds(early)).length, 0);
+  } finally {
+    sql(
+      `update public.bookings set status='paid_confirmed' where id=${q(early.bookingId)};`,
+    );
+  }
+  pass(
+    'Cancellation requires a quote for the owning client. A changed refund or completed booking rejects the old confirmation before Stripe is called.',
+  );
   assert.equal((await cancel(early, null)).status, 401);
   assert.equal((await cancel(early, tokens.clientB)).status, 403);
   assert.equal((await cancel(early, tokens.barberB)).status, 403);
@@ -407,8 +482,10 @@ try {
 
   for (const [index, actor] of ['clientA', 'barberA'].entries()) {
     const current = index === 0 ? early : await fixture();
+    const terms =
+      actor === 'clientA' ? { reviewToken: earlyQuote.body.reviewToken } : {};
     const attempts = await Promise.all(
-      Array.from({ length: 8 }, () => cancel(current, tokens[actor])),
+      Array.from({ length: 8 }, () => confirm(current, tokens[actor], terms)),
     );
     const winner = attempts.find(({ status }) => status === 200);
     assert.equal(attempts.filter(({ status }) => status === 409).length, 7);
@@ -420,6 +497,16 @@ try {
   );
 
   const late = await fixture({ leadHours: 6 });
+  assertRawBody(
+    (
+      await confirm(late, tokens.clientA, {
+        reviewToken: earlyQuote.body.reviewToken,
+      })
+    ).body,
+    { error: 'review_changed' },
+    'Reject a token from another booking',
+  );
+  assert.equal((await stripeRefunds(late)).length, 0);
   const cancelled = await cancel(late, tokens.clientA, {
     refundCents: 1,
     userId: users.barberA,
@@ -427,6 +514,26 @@ try {
   assert.equal(cancelled.status, 200);
   assert.equal(cancelled.body.ruleApplied, 'RULE-CANCEL-03');
   await assertSettled(late, 3378, 1125, 0);
+  const view = await rpc('get_client_booking_request', tokens.clientA, {
+    p_request_id: late.requestId,
+  });
+  assertRawBody(
+    view.body.booking,
+    {
+      id: late.bookingId,
+      status: 'cancelled',
+      cancellation: cancelled.body,
+    },
+    'Owner reads the same recorded cancellation after refresh',
+  );
+  assert.equal(
+    (
+      await rpc('get_client_booking_request', tokens.clientB, {
+        p_request_id: late.requestId,
+      })
+    ).body,
+    null,
+  );
   pass(
     'Late Scheduled client cancellation ignored crafted identity and amount, refunded 3378 of 4503 cents and released only the 1125-cent inconvenience entitlement.',
   );

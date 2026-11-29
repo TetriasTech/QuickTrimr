@@ -7,19 +7,20 @@ import {
 import { z } from 'zod';
 
 import {
+  bookingStatusSchema,
   bookingTypeSchema,
   integerCentsSchema,
   nonEmptyStringSchema,
   postgresUuidSchema,
   requestStatusSchema,
+  reviewTokenSchema,
   timestampSchema,
 } from '../primitives.ts';
 import { requestObject } from '../request-object.ts';
 
 import { savedAddressSchema } from './client-addresses.ts';
+import { cancelBookingReceiptSchema } from './lifecycle.ts';
 import { paymentCaptureNoticeSchema } from './payments.ts';
-
-const reviewTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 
 export const createBookingRequestRequestSchema = requestObject({
   bookingType: bookingTypeSchema,
@@ -149,6 +150,14 @@ export const clientBookingRequestSchema = z.strictObject({
   captureNotice: paymentCaptureNoticeSchema.optional(),
   paymentRequired: z.literal(true).optional(),
   paymentRecoveryDeadline: timestampSchema.optional(),
+  holdReleased: z.literal(true).optional(),
+  booking: z
+    .strictObject({
+      id: postgresUuidSchema,
+      status: bookingStatusSchema,
+      cancellation: cancelBookingReceiptSchema.optional(),
+    })
+    .optional(),
 });
 export type ClientBookingRequestStatus = z.infer<
   typeof clientBookingRequestSchema

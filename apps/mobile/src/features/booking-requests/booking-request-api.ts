@@ -1,10 +1,15 @@
 import {
   bookingRequestReviewSchema,
+  cancelBookingReceiptSchema,
   cancelBookingRequestResponseSchema,
+  clientCancellationPreviewSchema,
   clientBookingRequestSchema,
 } from '@quicktrimr/validation';
 
-import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
+import {
+  EdgeFunctionError,
+  invokeEdgeFunction,
+} from '@/lib/api/invoke-edge-function';
 import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 
 import type {
@@ -44,10 +49,48 @@ export async function cancelPendingBookingRequest(
   const result = await supabase.rpc('cancel_booking_request', {
     p_request_id: requestId,
   });
+  if (result.error?.code === 'PT409')
+    throw new EdgeFunctionError(409, { error: 'request_not_pending' });
   if (result.error) throw new Error('Could not cancel request.');
   await readSession(supabase, userId);
   return cancelBookingRequestResponseSchema.parse(result.data);
 }
+
+export function clientCancellationApi(
+  supabase: SupabaseClient,
+  userId: string,
+) {
+  async function invoke(input: {
+    bookingId: string;
+    preview?: true;
+    reviewToken?: string;
+  }) {
+    const session = await readSession(supabase, userId);
+    const result = await invokeEdgeFunction(
+      supabaseEdgeTransport(supabase, session.access_token),
+      'cancel-booking',
+      input,
+    );
+    await readSession(supabase, userId);
+    return result;
+  }
+  return {
+    cancelRequest: (id: string) =>
+      cancelPendingBookingRequest(supabase, userId, id),
+    async preview(bookingId: string) {
+      return clientCancellationPreviewSchema.parse(
+        await invoke({ bookingId, preview: true }),
+      );
+    },
+    async cancelBooking(bookingId: string, reviewToken: string) {
+      return cancelBookingReceiptSchema.parse(
+        await invoke({ bookingId, reviewToken }),
+      );
+    },
+  };
+}
+
+export type ClientCancellationApi = ReturnType<typeof clientCancellationApi>;
 
 export function bookingRequestApi(supabase: SupabaseClient, userId: string) {
   const session = () => readSession(supabase, userId);

@@ -186,6 +186,7 @@ async function checkNotices({ requestId, bookingId }, outcome) {
   );
   assert.equal(clientResult.status, 200);
   assert.deepEqual(Object.keys(clientResult.body).sort(), [
+    'booking',
     'bookingType',
     'captureNotice',
     'expiresAt',
@@ -195,6 +196,15 @@ async function checkNotices({ requestId, bookingId }, outcome) {
     'status',
   ]);
   assert.equal(clientResult.body.captureNotice, outcome);
+  assertRawBody(
+    clientResult.body.booking,
+    {
+      id: bookingId,
+      status:
+        outcome === 'captured' ? 'paid_confirmed' : 'accepted_pending_payment',
+    },
+    'Own booking lifecycle projection',
+  );
   assertRawBody(
     barberResult.body,
     {

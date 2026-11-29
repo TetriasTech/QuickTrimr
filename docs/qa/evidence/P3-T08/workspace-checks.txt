@@ -1,0 +1,39 @@
+TRIMR-67 final workspace checks
+
+PASS pnpm lint
+PASS pnpm typecheck
+PASS pnpm test (14 mobile suites / 111 tests, 218 root tests, and all shared suites)
+PASS ./node_modules/.bin/prettier --check . (the format:check script's command)
+PASS node scripts/check-client-env.mjs
+PASS node scripts/api/contracts.mjs --check (52 contracts)
+PASS node scripts/jira/generate-indexes.mjs --check (108 tickets and 246 stable IDs)
+PASS git diff --check
+
+Focused Jest run (one React Query test scheduling warning):
+PASS test/booking-request-flow.test.tsx
+  ✓ review renders the current price, service, barber, own address, payment disclosure and edit limit (99 ms)
+  ✓ Scheduled quote shows requested time and current terms, and preserves input on an aged selection (56 ms)
+  ✓ concurrent taps send one request with the server comparison token (56 ms)
+  ✓ changed price requires review again; backend Scheduled field error and failed network retry preserve the draft (58 ms)
+  ✓ Available Now conflict points to the existing request (52 ms)
+  ✓ countdown reaches zero, checks once and displays pending until the reopened screen reads a terminal response (5 ms)
+  ✓ server status accepted provides an action (52 ms)
+  ✓ server status declined provides an action (53 ms)
+  ✓ server status expired provides an action (53 ms)
+  ✓ server status cancelled provides an action (53 ms)
+  ✓ review distinguishes loading, retryable errors and an unavailable service (158 ms)
+  ✓ shows the client notice after the server records captured (105 ms)
+  ✓ shows the client notice after the server records capture_failed (104 ms)
+  ✓ pending request requires destructive confirmation and describes only a hold release (109 ms)
+  ✓ shows and confirms matching scheduled cancellation amounts (107 ms)
+  ✓ shows and confirms matching scheduled cancellation amounts (107 ms)
+  ✓ shows and confirms matching available_now cancellation amounts (106 ms)
+  ✓ refreshes after a cancellation conflict booking_not_cancellable without showing a cancellation result (63 ms)
+  ✓ refreshes after a cancellation conflict review_changed without showing a cancellation result (54 ms)
+  ✓ a pending refund can later require review while the booking stays cancelled (105 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       20 passed, 20 total
+Snapshots:   0 total
+Time:        2.45 s, estimated 3 s
+Ran all test suites within paths "test/booking-request-flow.test.tsx".

@@ -573,13 +573,24 @@ export const CONTRACT_DETAILS = {
   'cancel-booking': user(
     'P3-T07',
     [c, b],
-    ['RULE-CANCEL-07', 'RULE-CANCEL-08', 'RULE-CANCEL-09', 'RULE-PAY-11'],
-    'Participating client or barber before paid booking completion begins. Server selects the rule and request-time snapshot. Cancellation is effective immediately and refundStatus reports pending, succeeded or failed. QuickTrimr bears retained provider fees. Pending and failed refunds hold inconvenience earnings.',
+    [
+      'RULE-CANCEL-06',
+      'RULE-CANCEL-07',
+      'RULE-CANCEL-08',
+      'RULE-CANCEL-09',
+      'RULE-PAY-11',
+    ],
+    'Participating client or barber before paid booking completion begins. A client can send preview:true to load the saved terms, server evaluation time and review token. Send that token to confirm. The server rejects a changed consequence before recording cancellation. The result reports refundStatus separately. Pending and failed refunds hold inconvenience earnings.',
     [
       error(
         409,
         'booking_not_cancellable',
         'Server-owned booking is terminal or otherwise ineligible.',
+      ),
+      error(
+        409,
+        'review_changed',
+        'The cancellation consequence changed. Reload the preview and confirm again.',
       ),
       unavailable,
     ],

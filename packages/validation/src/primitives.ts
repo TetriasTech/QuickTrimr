@@ -20,6 +20,7 @@ export type PostgresUuid = z.infer<typeof postgresUuidSchema>;
 
 export const timestampSchema = z.iso.datetime({ offset: true });
 export type Timestamp = z.infer<typeof timestampSchema>;
+export const reviewTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 
 export const latitudeSchema = z.number().finite().min(-90).max(90);
 export const longitudeSchema = z.number().finite().min(-180).max(180);

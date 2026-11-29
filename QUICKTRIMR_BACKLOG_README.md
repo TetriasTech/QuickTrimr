@@ -4585,7 +4585,7 @@ priority: High
 jiraKey: TRIMR-67
 dependsOn: [P0-D03, P0-T14, P2-T09, P3-T07]
 affects: []
-knowledgeBase: [RULE-CANCEL-01, RULE-CANCEL-02, RULE-CANCEL-03, RULE-CANCEL-06, RULE-CANCEL-07, RULE-COPY-01, CFG-LATE-CANCEL-WINDOW-HOURS, CFG-CANCEL-REFUND-PCT]
+knowledgeBase: [RULE-CANCEL-01, RULE-CANCEL-02, RULE-CANCEL-03, RULE-CANCEL-06, RULE-CANCEL-07, RULE-CANCEL-08, RULE-CANCEL-09, RULE-COPY-01, CFG-LATE-CANCEL-WINDOW-HOURS, CFG-CANCEL-REFUND-PCT]
 blockedByTbc: []
 labels: [quicktrimr, phase-3, mobile]
 ```
@@ -4601,6 +4601,10 @@ The screen must call the same `packages/domain` functions as `P3-T07`. A screen 
 Cancel actions on the pending request screen and on a confirmed booking.
 
 Before confirmation, show: the refund amount, any barber payment, and which rule applies — computed by the shared domain function, not estimated. Use the booking's snapshotted cancellation terms, including the Scheduled boundary and refund-up rounding; distinguish hold release, full refund and each partial-refund case (`RULE-CANCEL-07`).
+
+Use the owner-scoped preview of `cancel-booking` to read the saved terms and the server evaluation time. Confirm with the returned review token. If the eligible consequence changes, the server rejects confirmation with `409 review_changed` and the client reviews the refreshed terms. Show booking cancellation separately from pending, successful or failed refund settlement (`RULE-CANCEL-08`, `RULE-CANCEL-09`).
+
+**Contract example** — send `{ "bookingId": "9a02...", "preview": true }` to `cancel-booking`. An eligible response contains `bookingId`, `bookingType`, `evaluatedAtMs`, `scheduledAtMs`, `lateCancellationHours`, `refundPct`, `capturedCents` and `reviewToken`. Confirm with `{ "bookingId": "9a02...", "reviewToken": "<returned token>" }`. The existing paid cancellation receipt supplies the recorded refund. Accepted unpaid or terminal bookings return `409 booking_not_cancellable`.
 
 `ConfirmDialog` from `P0-T14` with the consequence in the body and a destructive variant.
 
@@ -4620,9 +4624,9 @@ Handle a booking that became non-cancellable while the client was deciding — a
 - [ ] No copy misdescribes a hold as a charge (`RULE-COPY-01`).
 - [ ] Loading and error states exist; a failed cancel does not leave the UI showing cancelled.
 
-**Tests** — displayed amount matching the backend result across all four cases; the mid-decision race rendering correctly; confirmation required before any call.
+**Tests** — displayed amount matching the backend result across all four cases; mid-decision lifecycle or refund-window changes; a fresh confirmation before any cancellation mutation; refund settlement copy during pending, success and failure.
 
-**Out of scope** — the backend (`P3-T07`); barber cancellation (`P3-T09`).
+**Out of scope** — the refund, earning and reliability workflow (`P3-T07`); barber cancellation (`P3-T09`). This slice adds the preview, stale-review guard and owner-scoped receipt needed by the client confirmation.
 
 **Sync notes** — shares domain functions with `P3-T07` and `P3-T09`. A change to the maths changes all three at once, which is the intent.
 
