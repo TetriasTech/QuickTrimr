@@ -18,7 +18,16 @@ const payoutTypes = [
   'payout.paid',
   'payout.failed',
 ] as const;
-export const financialEventType = z.enum([...paymentTypes, ...payoutTypes]);
+const refundTypes = [
+  'refund.created',
+  'refund.updated',
+  'refund.failed',
+] as const;
+export const financialEventType = z.enum([
+  ...paymentTypes,
+  ...payoutTypes,
+  ...refundTypes,
+]);
 
 const accountId = z
   .string()
@@ -51,6 +60,32 @@ export function financialReference(
   )
     return null;
   const object = providerObject.safeParse(event.data?.object);
+  if (
+    event.type === 'refund.created' ||
+    event.type === 'refund.updated' ||
+    event.type === 'refund.failed'
+  ) {
+    // The signed event identifies a charge. The worker rereads its refunds to
+    // reconcile current state, so stale event payloads cannot drive money.
+    const charge = z
+      .string()
+      .regex(/^ch_[A-Za-z0-9]+$/)
+      .safeParse(event.data?.object.charge);
+    if (
+      !object.success ||
+      object.data.object !== 'refund' ||
+      !/^re_[A-Za-z0-9]+$/.test(object.data.id) ||
+      !charge.success ||
+      !eventId.safeParse(event.id).success
+    )
+      return null;
+    return {
+      eventId: event.id,
+      type: 'charge.refunded' as const,
+      accountId: null,
+      objectId: charge.data,
+    };
+  }
   const kind = isPayout
     ? 'payout'
     : event.type === 'charge.dispute.created'
@@ -81,7 +116,7 @@ export function financialReference(
 
 export const financialReferenceSchema = z.strictObject({
   eventId,
-  type: financialEventType,
+  type: z.enum([...paymentTypes, ...payoutTypes]),
   accountId: accountId.nullable(),
   objectId: z
     .string()
@@ -175,6 +210,9 @@ export function createFinancialProvider(key: string, platformId: string) {
             id: refund.id,
             status: refund.status,
             amount_cents: refund.amount,
+            ...(refund.metadata?.quicktrimr_cancellation_id
+              ? { cancellation_id: refund.metadata.quicktrimr_cancellation_id }
+              : {}),
           };
         }),
       };

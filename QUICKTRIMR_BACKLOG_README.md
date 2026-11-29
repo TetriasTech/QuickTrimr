@@ -4475,7 +4475,7 @@ priority: Highest
 jiraKey: TRIMR-66
 dependsOn: [P0-D02, P0-D03, P0-D04, P3-T02, P3-T03, P3-T04, P3-T06]
 affects: [P3-T08, P3-T09, P3-T12, P5-T07, P5-T09]
-knowledgeBase: [ADR-009, ADR-013, RULE-CANCEL-01, RULE-CANCEL-02, RULE-CANCEL-03, RULE-CANCEL-04, RULE-CANCEL-05, RULE-CANCEL-07, RULE-PAY-11, RULE-PAY-16, RULE-EARN-01, RULE-EARN-02, RULE-EARN-03, RULE-RELY-06, ENUM-BOOKING-STATUS, ENUM-PAYMENT-STATUS, CFG-LATE-CANCEL-WINDOW-HOURS, CFG-CANCEL-REFUND-PCT, CFG-INCONVENIENCE-FEE]
+knowledgeBase: [ADR-009, ADR-013, RULE-CANCEL-01, RULE-CANCEL-02, RULE-CANCEL-03, RULE-CANCEL-04, RULE-CANCEL-05, RULE-CANCEL-07, RULE-CANCEL-08, RULE-CANCEL-09, RULE-PAY-11, RULE-PAY-16, RULE-EARN-01, RULE-EARN-02, RULE-EARN-03, RULE-RELY-06, ENUM-BOOKING-STATUS, ENUM-PAYMENT-STATUS, CFG-LATE-CANCEL-WINDOW-HOURS, CFG-CANCEL-REFUND-PCT, CFG-INCONVENIENCE-FEE]
 blockedByTbc: []
 labels: [quicktrimr, phase-3, backend, stripe, security]
 ```
@@ -4492,6 +4492,8 @@ The most arithmetically delicate ticket in the backlog. Four distinct cases, eac
 
 `cancel-booking` and `cancel-booking-request`, branching on who cancels, booking type, and timing against `CFG-LATE-CANCEL-WINDOW-HOURS`.
 
+Under `RULE-CANCEL-08` only the client can cancel their pending request. Either participant can cancel an eligible paid booking before completion begins. Accepted unpaid bookings stay in the existing payment recovery flow.
+
 Four cases (`RULE-CANCEL-01`–`RULE-CANCEL-04`):
 
 | Case | Outcome |
@@ -4504,6 +4506,8 @@ Four cases (`RULE-CANCEL-01`–`RULE-CANCEL-04`):
 Pure functions in `packages/domain` taking the booking snapshot, the actor, the time and relevant server-derived fee inputs, returning the refund, the barber amount and the QuickTrimr position — all integer cents. Use the request-time cancellation terms (`RULE-CANCEL-07`): currently 75% late Scheduled / 50% accepted Available Now, client refund rounded up and the entire remainder allocated to the barber. Reverse all original cancellation commission. Refund plus barber amount plus QuickTrimr's post-processing position plus retained Stripe processing fee must equal what was captured; QuickTrimr's position is negative when Stripe retains a fee. Never refund an uncaptured hold or apply today's config retrospectively.
 
 Refunds are idempotent on a server-derived key. A double-tapped cancel refunds once.
+
+Under `RULE-CANCEL-09` the server commits booking cancellation before contacting Stripe. Persist the obligation and report its refund status independently. Reconcile pending or uncertain outcomes against the original operation. A confirmed failure stays on hold for operator review and needs separate authorisation for a replacement.
 
 Earnings adjusted: `reversed` on a full refund, otherwise adjust the existing earning to the inconvenience amount and make it available through `P3-T04` only after cancellation/refund success and with no open dispute (`RULE-EARN-02`). Mark the approved cancellation's Stripe refund mapping with `is_cancellation`. Pending or failed refunds cannot release the earning. Preserve the cancelled booking status and original snapshots; never create a second service entitlement or fake completion. A retry cannot apply either refund or earning adjustment twice.
 
@@ -4525,23 +4529,22 @@ The following amounts implement `RULE-CANCEL-07` for a 4500-cent captured servic
 { "bookingId": "9a02...", "status": "cancelled",
   "refundCents": 2250, "barberInconvenienceCents": 2250,
   "platformRetainedCents": 0, "capturedCents": 4500,
-  "ruleApplied": "RULE-CANCEL-03" }
+  "ruleApplied": "RULE-CANCEL-03", "refundStatus": "succeeded" }
 
 // 200 — client cancels Scheduled booking at or within the 12-hour window
 { "bookingId": "9a02...", "status": "cancelled",
   "refundCents": 3375, "barberInconvenienceCents": 1125,
   "platformRetainedCents": 0, "capturedCents": 4500,
-  "ruleApplied": "RULE-CANCEL-03" }
+  "ruleApplied": "RULE-CANCEL-03", "refundStatus": "pending" }
 
 // 200 — barber cancels inside the Scheduled window
 { "bookingId": "9a02...", "status": "cancelled",
   "refundCents": 4500, "barberInconvenienceCents": 0,
   "platformRetainedCents": 0, "capturedCents": 4500,
-  "ruleApplied": "RULE-CANCEL-04" }
+  "ruleApplied": "RULE-CANCEL-04", "refundStatus": "succeeded" }
 
-// 200 — before acceptance
-{ "bookingId": "9a02...", "status": "cancelled",
-  "refundCents": 0, "authorisationCancelled": true, "ruleApplied": "RULE-CANCEL-01" }
+// 200 — cancel-booking-request before acceptance. Hold release is reconciled separately.
+{ "requestId": "9a02...", "status": "cancelled" }
 
 // 409 — booking already terminal
 { "error": "booking_not_cancellable" }
@@ -4559,13 +4562,14 @@ The following amounts implement `RULE-CANCEL-07` for a 4500-cent captured servic
 - [ ] A full refund reverses the earning. A partial cancellation refund leaves only the inconvenience entitlement, available only after cancellation/refund success and with no open dispute; pending/failed refunds cannot release it.
 - [ ] A cancellation never marks the booking completed or leaves both a service earning and an inconvenience entitlement payable.
 - [ ] An already-terminal booking returns `409 booking_not_cancellable`.
+- [ ] Accepted unpaid bookings stay in payment recovery. A recorded paid cancellation stays cancelled while a pending, uncertain or failed refund is tracked separately.
 - [ ] Audit logs record the calculated amounts and the rule applied.
 
 **Tests** — pure unit tests for all four cases and both booking types across uneven prices against `RULE-CANCEL-07`; exact Scheduled boundary and one minute either side; current-config changes cannot alter booking snapshots; duplicate cancel asserted as one refund in Stripe; reconciliation including negative QuickTrimr positions; earning remains pending for pending/failed refund or open dispute, releases only the adjusted inconvenience amount after success, and reverses on full refund; retries and stale completion cannot create a second entitlement.
 
 **Out of scope** — cancellation UI (`P3-T08`, `P3-T09`); admin refunds (`P5-T07`); the reliability engine (`P3-T12`).
 
-**Sync notes** — `P3-T08` and `P3-T09` display these numbers **before** the user confirms (`RULE-CANCEL-06`), so they must call the same domain functions rather than reimplementing the maths. A divergence means the screen promises one refund and the backend issues another.
+**Sync notes** — `P3-T08` and `P3-T09` display these numbers **before** the user confirms (`RULE-CANCEL-06`), so they must call the same domain functions rather than reimplementing the maths. They must distinguish booking cancellation from refund status and refresh the consequence if the server's cancellation terms have changed at confirmation. `P3-T12` consumes the deduplicated offence recorded at cancellation. `P5-T07` and `P5-T09` use the original obligation and verified refund outcome for review and separately authorised follow-up.
 
 ---
 

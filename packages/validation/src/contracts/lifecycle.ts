@@ -1,5 +1,6 @@
 import {
   BOOKING_STATUS_VALUE,
+  CANCELLATION_REFUND_STATUS_VALUE,
   DISPUTE_STATUS_VALUE,
   EARNING_STATUS_VALUE,
   USER_ROLE_VALUE,
@@ -26,28 +27,21 @@ export const cancelBookingRequestSchema = requestObject({
 });
 export type CancelBookingRequest = z.infer<typeof cancelBookingRequestSchema>;
 
-const capturedCancellationResponseSchema = z.strictObject({
+export const cancellationRefundStatusSchema = z.enum(
+  CANCELLATION_REFUND_STATUS_VALUE,
+);
+
+export const cancelBookingResponseSchema = z.strictObject({
   bookingId: postgresUuidSchema,
   status: z.literal(BOOKING_STATUS_VALUE.CANCELLED),
   refundCents: integerCentsSchema,
+  refundStatus: cancellationRefundStatusSchema,
   barberInconvenienceCents: integerCentsSchema,
   platformRetainedCents: integerCentsSchema,
   capturedCents: integerCentsSchema,
   ruleApplied: cancellationRuleSchema,
 });
 
-const authorisationCancellationResponseSchema = z.strictObject({
-  bookingId: postgresUuidSchema,
-  status: z.literal(BOOKING_STATUS_VALUE.CANCELLED),
-  refundCents: integerCentsSchema,
-  authorisationCancelled: z.boolean(),
-  ruleApplied: cancellationRuleSchema,
-});
-
-export const cancelBookingResponseSchema = z.union([
-  capturedCancellationResponseSchema,
-  authorisationCancellationResponseSchema,
-]);
 export type CancelBookingResponse = z.infer<typeof cancelBookingResponseSchema>;
 
 export const markOnTheWayRequestSchema = requestObject({

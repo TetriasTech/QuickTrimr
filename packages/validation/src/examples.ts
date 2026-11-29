@@ -2,6 +2,7 @@ import {
   AVAIL_STATUS_VALUE,
   BOOKING_STATUS_VALUE,
   BOOKING_TYPE_VALUE,
+  CANCELLATION_REFUND_STATUS_VALUE,
   DISPUTE_STATUS_VALUE,
   EARNING_STATUS_VALUE,
   LOCATION_SOURCE_VALUE,
@@ -266,6 +267,7 @@ export const CONTRACT_EXAMPLES = {
       bookingId: BOOKING_ID,
       status: bookingCancelled,
       refundCents: 2_250,
+      refundStatus: CANCELLATION_REFUND_STATUS_VALUE.SUCCEEDED,
       // RULE-CANCEL-07: accepted Available Now cancellation; retained commission is pre-fee.
       barberInconvenienceCents: 2_250,
       platformRetainedCents: 0,

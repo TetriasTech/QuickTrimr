@@ -573,8 +573,8 @@ export const CONTRACT_DETAILS = {
   'cancel-booking': user(
     'P3-T07',
     [c, b],
-    ['RULE-CANCEL-01', 'RULE-CANCEL-07', 'RULE-PAY-11'],
-    'Participating client/barber only. Server selects rule and request-time cancellation snapshot. Commission is pre-processing-fee; QuickTrimr bears retained provider fees. Pending/failed refunds cannot release inconvenience earnings or falsely complete a cancelled booking.',
+    ['RULE-CANCEL-07', 'RULE-CANCEL-08', 'RULE-CANCEL-09', 'RULE-PAY-11'],
+    'Participating client or barber before paid booking completion begins. Server selects the rule and request-time snapshot. Cancellation is effective immediately and refundStatus reports pending, succeeded or failed. QuickTrimr bears retained provider fees. Pending and failed refunds hold inconvenience earnings.',
     [
       error(
         409,

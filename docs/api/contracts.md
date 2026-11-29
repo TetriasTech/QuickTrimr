@@ -625,9 +625,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P3-T07. Caller: **user**. Roles: client, barber.
 
-Rules: `RULE-CANCEL-01`, `RULE-CANCEL-07`, `RULE-PAY-11`.
+Rules: `RULE-CANCEL-07`, `RULE-CANCEL-08`, `RULE-CANCEL-09`, `RULE-PAY-11`.
 
-Participating client/barber only. Server selects rule and request-time cancellation snapshot. Commission is pre-processing-fee; QuickTrimr bears retained provider fees. Pending/failed refunds cannot release inconvenience earnings or falsely complete a cancelled booking.
+Participating client or barber before paid booking completion begins. Server selects the rule and request-time snapshot. Cancellation is effective immediately and refundStatus reports pending, succeeded or failed. QuickTrimr bears retained provider fees. Pending and failed refunds hold inconvenience earnings.
 
 Shared request schema: `cancelBookingRequestSchema`.
 Shared response schema: `cancelBookingResponseSchema`.
@@ -649,6 +649,7 @@ Request (decoded envelope only for Stripe):
   "bookingId": "33333333-3333-4333-8333-333333333333",
   "status": "cancelled",
   "refundCents": 2250,
+  "refundStatus": "succeeded",
   "barberInconvenienceCents": 2250,
   "platformRetainedCents": 0,
   "capturedCents": 4500,

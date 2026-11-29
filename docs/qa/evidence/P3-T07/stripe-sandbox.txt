@@ -1,0 +1,9 @@
+PASS Client-only pending-request cancellation released the test hold with zero capture and recorded the rule.
+PASS Both participants were denied cancellation of an accepted unpaid booking. Payment recovery remained open.
+PASS API rejected missing auth, unrelated users, internal worker access, invalid identifiers and all private-table CRUD.
+PASS Two eight-way cancellation races each issued one full Stripe refund, one history row and no early Scheduled offence.
+PASS Late Scheduled client cancellation ignored crafted identity and amount, refunded 3378 of 4503 cents and released only the 1125-cent inconvenience entitlement.
+PASS Late Scheduled barber cancellation refunded all captured cents and recorded one offence across replay.
+PASS Available Now client cancellation rounded the refund up to 2252 and retained the 2251-cent remainder for the barber.
+PASS A pending Stripe refund ended the booking immediately and reconciled via pg_cron after disconnect. An open dispute held the adjusted earning until resolution.
+PASS Stripe reported failure after success. The signed webhook reversed refund accounting, restored the earning hold, and created one review across replay.

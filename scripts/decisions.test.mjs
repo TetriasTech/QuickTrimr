@@ -602,8 +602,7 @@ test('P3-T07 contract examples match both approved splits and full barber-cancel
     assert.equal(BigInt(example.platformRetainedCents), expected.commission);
     assert.equal(example.status, 'cancelled');
   }
-  assert.equal(examples[3].refundCents, 0);
-  assert.equal(examples[3].authorisationCancelled, true);
+  assert.deepEqual(examples[3], { requestId: '9a02...', status: 'cancelled' });
 });
 
 const reliabilityPolicy = section(

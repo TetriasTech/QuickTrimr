@@ -1,0 +1,8 @@
+PASS pnpm typecheck
+PASS pnpm lint
+PASS pnpm test (589 tests across workspace and repository checks)
+PASS pnpm format:check
+PASS pnpm check:client-env
+PASS node scripts/api/contracts.mjs --check (52 documented functions)
+PASS node scripts/jira/generate-indexes.mjs --check (108 tickets, 246 rule IDs, 0 open TBCs)
+PASS git diff --check
