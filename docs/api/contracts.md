@@ -1698,9 +1698,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P3-T11. Caller: **server**. Roles: no user role; authenticated internal service or verified provider only.
 
-Rules: `RULE-EARN-05`, `RULE-EARN-06`, `RULE-EARN-07`, `RULE-PAY-09`.
+Rules: `RULE-EARN-05`, `RULE-EARN-06`, `RULE-EARN-07`, `RULE-PAY-09`, `CFG-PAYOUT-WORKER-OPERATIONS`.
 
-Internal service only after the owning workflow has authorized the action. Derive amount, operation identity and deterministic idempotency key from persisted snapshots/work; never trust body amounts. No lock across Stripe. Unknown provider outcomes require reconciliation, not a fresh operation. Process per-barber items independently. Transfer success is NOT bank-payout paid; mixed failures remain visible, bank/account-action failures are held, ambiguous outcomes reconcile before retry.
+Internal service only after the owning workflow has authorized the action. Derive amount, operation identity and deterministic idempotency key from persisted snapshots/work; never trust body amounts. No lock across Stripe. Unknown provider outcomes require reconciliation, not a fresh operation. The protected /sweep invocation accepts an empty body and recovers the database's due periods and items. An explicit batch call processes eligible work for that batch only. Transfer success leaves earnings queued until Stripe confirms the mapped standard bank payout. Ambiguous attempts reconcile using durable references and metadata before any new provider request.
 
 Shared request schema: `processPayoutBatchRequestSchema`.
 Shared response schema: `processPayoutBatchResponseSchema`.
@@ -1732,6 +1732,8 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 | 500 | `{"error":"internal_error"}` | Unexpected internal failure; persist/reconcile recoverable work, never blind retry unknown money effects. |
+| 401 | `{"error":"unauthorized"}` | Missing internal credential. |
+| 409 | `{"error":"payout_worker_not_configured"}` | No payout schedule is installed. |
 | 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
 | 502 | `{"error":"stripe_unavailable"}` | Provider unavailable; do not report a money effect as successful. Reconcile unknown outcomes before retrying. |
 

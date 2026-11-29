@@ -4774,7 +4774,7 @@ priority: Medium
 jiraKey: TRIMR-70
 dependsOn: [P0-D05, P0-D07, P0-T18, P1-T07, P3-T03, P3-T10]
 affects: [P3-T05, P5-T10, P6-T02]
-knowledgeBase: [ADR-011, ADR-013, RULE-EARN-02, RULE-EARN-03, RULE-EARN-04, RULE-EARN-05, RULE-EARN-06, RULE-EARN-07, RULE-PAY-04, RULE-PAY-06, RULE-PAY-09, RULE-PAY-16, RULE-ONBOARD-04, RULE-NOTIF-01, RULE-NOTIF-03, ENUM-EARNING-STATUS, ENUM-PAYOUT-STATUS, CFG-PAYOUT-SCHEDULE]
+knowledgeBase: [ADR-011, ADR-013, RULE-EARN-02, RULE-EARN-03, RULE-EARN-04, RULE-EARN-05, RULE-EARN-06, RULE-EARN-07, RULE-PAY-04, RULE-PAY-06, RULE-PAY-09, RULE-PAY-16, RULE-ONBOARD-04, RULE-NOTIF-01, RULE-NOTIF-03, ENUM-EARNING-STATUS, ENUM-PAYOUT-STATUS, CFG-PAYOUT-SCHEDULE, CFG-PAYOUT-WORKER-OPERATIONS]
 blockedByTbc: []
 labels: [quicktrimr, phase-3, backend, stripe, security]
 ```
@@ -4792,8 +4792,9 @@ Everything here is idempotent on a server-derived key, no lock is held across a 
 with `P3-T10`; use the persisted scheduled cut-off, never a client clock or fixed UTC offset.
 Version schedules/permissions, persist and recover interrupted claims/attempts, and inspect
 authoritative queued obligations even when a dispatch record is missing. Independent heartbeat,
-overdue-batch and held-item monitoring must detect a stopped scheduler. Record operational
-settings and prove the actual protected worker path, not just a direct call to its handler.
+overdue-batch and held-item monitoring must detect a stopped scheduler. Apply
+`CFG-PAYOUT-WORKER-OPERATIONS` and prove the actual protected worker path, including a stopped
+scheduler and separate local test alert receiver, not just a direct call to its handler.
 
 Per barber, recheck earning/refund/dispute eligibility and `RULE-ONBOARD-04` before movement. Use `P0-T18`/`P1-T07`'s verified payout controls. Persist a **deterministic idempotency key derived from the batch item id**, operation and durable attempt identity for each external call. Persist/reconcile transfer and bank-payout IDs separately, including crashes between provider success and local persistence. A weekly retry cannot rely on Stripe retaining a key forever; reconcile unknown outcomes first. If already funded, never transfer those funds again when retrying the bank payout. A replacement payout requires confirmed failure/cancellation and reconciled returned funds; reserve/check the obligation under concurrency so two replacements cannot win.
 

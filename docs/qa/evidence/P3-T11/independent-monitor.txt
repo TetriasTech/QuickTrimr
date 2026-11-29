@@ -1,0 +1,1 @@
+PASS A separate monitor detected a paused cron with stale heartbeat. Failed alert delivery preserved the financial records.

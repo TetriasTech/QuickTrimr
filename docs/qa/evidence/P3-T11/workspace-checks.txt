@@ -1,0 +1,10 @@
+TRIMR-70 workspace verification
+
+PASS pnpm lint
+PASS pnpm typecheck
+PASS pnpm test (218 root tests and all workspace suites)
+PASS repository Prettier check
+PASS node scripts/check-client-env.mjs
+PASS node scripts/api/contracts.mjs --check (52 contracts)
+PASS node scripts/jira/generate-indexes.mjs --check (108 tickets, 248 stable IDs)
+PASS git diff --check
