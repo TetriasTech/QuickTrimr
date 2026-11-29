@@ -614,12 +614,13 @@ export const CONTRACT_DETAILS = {
   'queue-payout-batch': server(
     'P3-T10',
     ['RULE-EARN-07', 'ADR-011'],
-    `${moneyNotes} Server chooses the original scheduled Australia/Sydney cut-off and persisted config, including DST. Only eligible available earnings strictly before it. Empty tick returns batchId=null/zero totals without a provider call; this is not a payout schedule input.`,
+    'Service role only. Queue the oldest due registered run using its original Australia/Sydney cut-off and saved config. A repeat of a period reports its recorded queue receipt; the status in that receipt describes enqueueing. Empty runs are recorded and return batchId=null and zero totals. The body carries no date or amount.',
     [
+      error(401, 'unauthorized', 'Missing internal credential.'),
       error(
         409,
         'payout_not_due',
-        'No eligible scheduled payout run is currently due.',
+        'No registered run has reached its scheduled cut-off.',
       ),
     ],
   ),

@@ -1,0 +1,9 @@
+PASS Protected Edge Function and RPC deny user roles; private tables deny cross-user reads and every write verb.
+PASS Sydney cut-off shifts across both DST changes; an empty receipt replays and future runs stay untouched.
+PASS Rolling back a completed queue transaction removed its batch, links and holds and kept earnings available.
+PASS Eight parallel calls produced one immutable weekly receipt and atomic earning links, per-barber cents and audit records.
+PASS A delayed run kept the original cutoff/config; one millisecond before qualified, equality and after waited, and one cent qualified while zero did not.
+PASS Disputes and financial review excluded; the real cancellation adjustment released only the succeeded partial refund entitlement.
+PASS Restricted and missing accounts retained available cents with an actionable hold and no Stripe attempt.
+PASS Direct SQL rejected a duplicate earning allocation and deletion; a late bank failure and terminal item kept the original claim.
+PASS The next weekly run included both boundary earnings and the corrected bank account, and cleared that account hold.
