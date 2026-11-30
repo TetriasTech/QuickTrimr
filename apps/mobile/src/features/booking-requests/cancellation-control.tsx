@@ -1,6 +1,5 @@
 import { bookingCancellationQuote } from '@quicktrimr/domain';
 import {
-  BOOKING_STATUS_VALUE,
   BOOKING_TYPE_VALUE,
   CANCELLATION_REFUND_STATUS_VALUE,
   REQUEST_STATUS_VALUE,
@@ -14,8 +13,9 @@ import { Text } from 'react-native';
 
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 
+import { canReviewBookingCancellation } from './cancellable-booking';
+
 import type { ClientCancellationApi } from './booking-request-api';
-import type { BookingStatus } from '@quicktrimr/shared';
 import type {
   CancelBookingReceipt,
   ClientBookingRequestStatus,
@@ -25,12 +25,6 @@ import type {
 type Confirmation =
   | { kind: 'request'; id: string }
   | { kind: 'booking'; preview: ClientCancellationPreview };
-
-const cancellablePaidStatuses = new Set<BookingStatus>([
-  BOOKING_STATUS_VALUE.PAID_CONFIRMED,
-  BOOKING_STATUS_VALUE.ON_THE_WAY,
-  BOOKING_STATUS_VALUE.ARRIVED,
-]);
 
 function consequence(confirmation: Confirmation) {
   const zero = formatAudCents(toIntegerCents(0));
@@ -147,7 +141,7 @@ export function ClientCancellationControl({
   const paid =
     request.status === REQUEST_STATUS_VALUE.ACCEPTED &&
     booking &&
-    cancellablePaidStatuses.has(booking.status);
+    canReviewBookingCancellation(booking.status);
   const label = pending ? 'Cancel request' : 'Cancel booking';
   const busy = preview.isPending || cancel.isPending;
   return (

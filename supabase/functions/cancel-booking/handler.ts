@@ -1,5 +1,7 @@
 import { bookingCancellationAllocation } from '@quicktrimr/domain';
 import {
+  barberCancellationPreviewSchema,
+  barberCancellationReceiptSchema,
   bookingTypeSchema,
   cancellationRefundStatusSchema,
   cancelBookingReceiptSchema,
@@ -117,10 +119,21 @@ export function createCancellationHandler({
     }
   }
 
-  function refused(response: Response) {
+  async function refused(response: Response) {
     if (response.status === 403) return json({ error: 'forbidden' }, 403);
-    if (response.status === 409)
-      return json({ error: 'booking_not_cancellable' }, 409);
+    if (response.status === 409) {
+      const failure: unknown = await response.json().catch(() => null);
+      const detail = z.object({ message: z.string() }).safeParse(failure);
+      return json(
+        {
+          error:
+            detail.data?.message === 'review_changed'
+              ? 'review_changed'
+              : 'booking_not_cancellable',
+        },
+        409,
+      );
+    }
     throw new Error('Cancellation transaction unavailable.');
   }
 
@@ -176,16 +189,41 @@ export function createCancellationHandler({
         p_booking_id: input.data.bookingId,
       };
       const current = await rpc('read_booking_cancellation_terms', actor);
-      if (!current.ok) return refused(current);
+      if (!current.ok) return await refused(current);
       const terms = termsSchema.parse(await current.json());
-      const allocation = bookingCancellationAllocation(terms);
-      if (terms.actor === 'client') {
+      const { preview, reviewToken: reviewed } = input.data;
+      if (!preview && !reviewed)
+        return json(
+          {
+            error: 'validation_failed',
+            fields: {
+              reviewToken: 'Review your cancellation before confirming.',
+            },
+          },
+          422,
+        );
+
+      let cancellation;
+      if (terms.actor === 'barber') {
+        const result = await rpc('review_barber_booking_cancellation', {
+          ...actor,
+          p_review_token: preview ? null : reviewed,
+        });
+        if (!result.ok) return await refused(result);
+        const payload: unknown = await result.json();
+        if (preview)
+          return json(barberCancellationPreviewSchema.parse(payload), 200, {
+            'Cache-Control': 'no-store',
+          });
+        cancellation = barberCancellationReceiptSchema.parse(payload);
+      } else {
+        const allocation = bookingCancellationAllocation(terms);
         const reviewToken = await cancellationReviewToken(
           input.data.bookingId,
           identity.data,
           allocation,
         );
-        if (input.data.preview) {
+        if (preview) {
           return json(
             clientCancellationPreviewSchema.parse({
               bookingId: input.data.bookingId,
@@ -200,32 +238,19 @@ export function createCancellationHandler({
             200,
           );
         }
-        if (!input.data.reviewToken)
-          return json(
-            {
-              error: 'validation_failed',
-              fields: {
-                reviewToken: 'Review your cancellation before confirming.',
-              },
-            },
-            422,
-          );
-        if (input.data.reviewToken !== reviewToken)
+        if (reviewed !== reviewToken)
           return json({ error: 'review_changed' }, 409);
-      } else if (input.data.preview) {
-        return json({ error: 'forbidden' }, 403);
+
+        const committed = await rpc('record_booking_cancellation', {
+          ...actor,
+          p_evaluated_at: terms.evaluatedAt,
+          p_rule: allocation.ruleApplied,
+          p_refund_cents: allocation.refundCents,
+          p_inconvenience_cents: allocation.barberInconvenienceCents,
+        });
+        if (!committed.ok) return await refused(committed);
+        cancellation = cancelBookingReceiptSchema.parse(await committed.json());
       }
-      const committed = await rpc('record_booking_cancellation', {
-        ...actor,
-        p_evaluated_at: terms.evaluatedAt,
-        p_rule: allocation.ruleApplied,
-        p_refund_cents: allocation.refundCents,
-        p_inconvenience_cents: allocation.barberInconvenienceCents,
-      });
-      if (!committed.ok) return refused(committed);
-      const cancellation = cancelBookingReceiptSchema.parse(
-        await committed.json(),
-      );
       try {
         const batch = await claim(input.data.bookingId, internalAuth);
         if (batch.ok) {

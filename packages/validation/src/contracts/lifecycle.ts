@@ -16,6 +16,7 @@ import {
   nonEmptyStringSchema,
   nonNegativeIntegerSchema,
   postgresUuidSchema,
+  reliabilityLevelSchema,
   reviewTokenSchema,
   timestampSchema,
 } from '../primitives.ts';
@@ -56,14 +57,49 @@ export const clientCancellationPreviewSchema = z.strictObject({
   capturedCents: integerCentsSchema,
   reviewToken: reviewTokenSchema,
 });
+const barberCancellationStandingSchema = z.strictObject({
+  level: reliabilityLevelSchema,
+  cooldownUntil: timestampSchema.nullable(),
+  recoveryEligibleAt: timestampSchema.nullable(),
+  availableNowAllowed: z.boolean(),
+  reviewRequired: z.boolean(),
+  suspensionReviewEligible: z.boolean(),
+  requiresHumanReinstatement: z.boolean(),
+});
+const barberCancellationConsequence = {
+  recordsReliabilityOffence: z.boolean(),
+  reliability: barberCancellationStandingSchema,
+};
+export const barberCancellationPreviewSchema = z.strictObject({
+  bookingId: postgresUuidSchema,
+  refundCents: integerCentsSchema,
+  barberInconvenienceCents: z.literal(0),
+  ruleApplied: z.literal(['RULE-CANCEL-02', 'RULE-CANCEL-04']),
+  ...barberCancellationConsequence,
+  reviewToken: reviewTokenSchema,
+});
+export const barberCancellationReceiptSchema =
+  cancelBookingReceiptSchema.extend({
+    ...barberCancellationConsequence,
+    barberInconvenienceCents: z.literal(0),
+    ruleApplied: z.literal(['RULE-CANCEL-02', 'RULE-CANCEL-04']),
+  });
 export const cancelBookingResponseSchema = z.union([
   cancelBookingReceiptSchema,
   clientCancellationPreviewSchema,
+  barberCancellationPreviewSchema,
+  barberCancellationReceiptSchema,
 ]);
 export type CancelBookingResponse = z.infer<typeof cancelBookingResponseSchema>;
 export type CancelBookingReceipt = z.infer<typeof cancelBookingReceiptSchema>;
 export type ClientCancellationPreview = z.infer<
   typeof clientCancellationPreviewSchema
+>;
+export type BarberCancellationPreview = z.infer<
+  typeof barberCancellationPreviewSchema
+>;
+export type BarberCancellationReceipt = z.infer<
+  typeof barberCancellationReceiptSchema
 >;
 
 export const markOnTheWayRequestSchema = requestObject({

@@ -627,9 +627,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P3-T07. Caller: **user**. Roles: client, barber.
 
-Rules: `RULE-CANCEL-06`, `RULE-CANCEL-07`, `RULE-CANCEL-08`, `RULE-CANCEL-09`, `RULE-PAY-11`.
+Rules: `RULE-CANCEL-06`, `RULE-CANCEL-07`, `RULE-CANCEL-08`, `RULE-CANCEL-09`, `RULE-CANCEL-10`, `RULE-RELY-06`, `RULE-PAY-11`.
 
-Participating client or barber before paid booking completion begins. A client can send preview:true to load the saved terms, server evaluation time and review token. Send that token to confirm. The server rejects a changed consequence before recording cancellation. The result reports refundStatus separately. Pending and failed refunds hold inconvenience earnings.
+Participating client or barber before paid booking completion begins. Send preview:true to review the saved client terms or the barber’s full refund and predicted standing. Send the returned review token to confirm. Barber review is rechecked atomically and the owner-only receipt records actual standing. The server rejects a changed consequence before recording cancellation. The result reports refundStatus separately. Pending and failed refunds hold inconvenience earnings.
 
 Shared request schema: `cancelBookingRequestSchema`.
 Shared response schema: `cancelBookingResponseSchema`.

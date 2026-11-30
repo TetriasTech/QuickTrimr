@@ -1,5 +1,7 @@
 import {
   barberBookingStatusSchema,
+  barberCancellationPreviewSchema,
+  barberCancellationReceiptSchema,
   barberRequestInboxWithJobSlotSchema,
 } from '@quicktrimr/validation';
 
@@ -8,7 +10,10 @@ import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
 import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 
 import type { EdgeFunctionTransport } from '@/lib/api/invoke-edge-function';
-import type { BarberRequestInboxPage } from '@quicktrimr/validation';
+import type {
+  BarberRequestInboxPage,
+  CancelBookingRequest,
+} from '@quicktrimr/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type InboxCursor = BarberRequestInboxPage['nextCursor'];
@@ -33,6 +38,19 @@ export function barberInboxApi(supabase: SupabaseClient, userId: string) {
     await verifySession();
     if (result.requestId !== requestId)
       throw new Error('Unexpected request response.');
+    return result;
+  }
+
+  async function cancellation(input: CancelBookingRequest) {
+    const session = await verifySession();
+    const result = await invokeEdgeFunction(
+      supabaseEdgeTransport(supabase, session.access_token),
+      'cancel-booking',
+      input,
+    );
+    await verifySession();
+    if (result.bookingId !== input.bookingId)
+      throw new Error('Unexpected booking response.');
     return result;
   }
 
@@ -63,6 +81,18 @@ export function barberInboxApi(supabase: SupabaseClient, userId: string) {
       respond(requestId, (transport) =>
         invokeEdgeFunction(transport, 'decline-booking-request', { requestId }),
       ),
+    cancellation: {
+      async preview(bookingId: string) {
+        return barberCancellationPreviewSchema.parse(
+          await cancellation({ bookingId, preview: true }),
+        );
+      },
+      async confirm(bookingId: string, reviewToken: string) {
+        return barberCancellationReceiptSchema.parse(
+          await cancellation({ bookingId, reviewToken }),
+        );
+      },
+    },
     async readBookingStatus(bookingId: string, signal: AbortSignal) {
       await verifySession(signal);
       const result = await supabase

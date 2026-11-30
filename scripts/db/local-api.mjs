@@ -4,13 +4,13 @@ import { resolve } from 'node:path';
 
 import { root } from './local.mjs';
 
-export function localStatus() {
+export function localStatus({ workdir = root, port = 55321 } = {}) {
   const env = { ...process.env };
   for (const name of Object.keys(env))
     if (name.startsWith('SUPABASE_')) delete env[name];
   const status = spawnSync(
     resolve(root, 'node_modules/.bin/supabase'),
-    ['status', '--output', 'json'],
+    ['status', '--workdir', workdir, '--output', 'json'],
     { cwd: root, encoding: 'utf8', env },
   );
   assert.equal(status.status, 0, 'Could not obtain local stack status.');
@@ -22,7 +22,7 @@ export function localStatus() {
   }
   assert.equal(
     parsed.API_URL,
-    'http://127.0.0.1:55321',
+    `http://127.0.0.1:${port}`,
     'Refusing a non-QuickTrimr local API.',
   );
   return parsed; // Keys stay in memory; never log this object or headers.

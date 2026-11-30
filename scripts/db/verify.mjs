@@ -3,12 +3,12 @@ import { pathToFileURL } from 'node:url';
 
 import { projectId } from './local.mjs';
 
-export function queryLocal(sql) {
+export function queryLocal(sql, localProject = projectId) {
   const result = spawnSync(
     'docker',
     [
       'exec',
-      `supabase_db_${projectId}`,
+      `supabase_db_${localProject}`,
       'psql',
       '-X',
       '-U',

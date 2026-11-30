@@ -11,6 +11,7 @@ export default function BarberBookingStatusRoute() {
   const { bookingId } = useLocalSearchParams();
   const { supabase, userId } = useMobileSession();
   const focused = useIsFocused();
+  const api = userId ? barberInboxApi(supabase, userId) : null;
   const validId = postgresUuidSchema.safeParse(bookingId);
   const onInbox = () => router.dismissTo('/(barber)/request-inbox');
   return (
@@ -22,10 +23,11 @@ export default function BarberBookingStatusRoute() {
           headerBackButtonDisplayMode: 'minimal',
         }}
       />
-      {userId ? (
+      {userId && api ? (
         <BarberBookingStatusScreen
           key={userId}
-          read={barberInboxApi(supabase, userId).readBookingStatus}
+          read={api.readBookingStatus}
+          cancellation={api.cancellation}
           bookingId={validId.success ? validId.data : null}
           userId={userId}
           focused={focused}
