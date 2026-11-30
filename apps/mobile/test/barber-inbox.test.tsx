@@ -1,4 +1,9 @@
-import { integerCentsSchema } from '@quicktrimr/validation';
+import { BOOKING_STATUS } from '@quicktrimr/shared';
+import { getBookingStatusPresentation } from '@quicktrimr/ui/presentation';
+import {
+  barberBookingDetailSchema,
+  integerCentsSchema,
+} from '@quicktrimr/validation';
 import {
   QueryClient,
   QueryClientProvider,
@@ -18,6 +23,10 @@ import { BarberBookingStatusScreen } from '../src/features/barber-inbox/barber-b
 import { BarberInboxScreen } from '../src/features/barber-inbox/barber-inbox-screen';
 import { EdgeFunctionError } from '../src/lib/api/invoke-edge-function';
 
+import type {
+  BarberBookingsApi,
+  BookingRefresh,
+} from '../src/features/barber-bookings/barber-bookings-api';
 import type { BarberInboxApi } from '../src/features/barber-inbox/barber-inbox-api';
 import type {
   BarberRequestInboxWithJobSlot,
@@ -27,6 +36,19 @@ import type {
 const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const bookingId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const serverNow = '2026-11-23T00:00:00Z';
+const bookingDetail = barberBookingDetailSchema.parse({
+  id: bookingId,
+  status: 'accepted_pending_payment',
+  bookingType: 'available_now',
+  scheduledFor: null,
+  statusChangedAt: serverNow,
+  suburb: 'Carlton',
+  serviceName: 'Skin Fade',
+  grossCents: 4503,
+  barberNetCents: 3603,
+  currency: 'AUD',
+  actions: [],
+});
 const request = {
   id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   bookingType: 'available_now',
@@ -112,12 +134,12 @@ function mockApi(first = page()) {
         [string, string]
       >(),
     },
-    readBookingStatus: jest
+    readBookingDetail: jest
       .fn<
-        ReturnType<BarberInboxApi['readBookingStatus']>,
-        Parameters<BarberInboxApi['readBookingStatus']>
+        ReturnType<BarberBookingsApi['detail']>,
+        Parameters<BarberBookingsApi['detail']>
       >()
-      .mockResolvedValue({ id: bookingId, status: 'accepted_pending_payment' }),
+      .mockResolvedValue(bookingDetail),
   };
 }
 
@@ -575,7 +597,7 @@ test('does not submit when the request expires while the native confirmation is 
 test('checks the persisted booking status, retries errors and handles an unavailable booking', async () => {
   const api = mockApi();
   let reject!: (error: Error) => void;
-  api.readBookingStatus.mockResolvedValueOnce(null).mockImplementationOnce(
+  api.readBookingDetail.mockResolvedValueOnce(null).mockImplementationOnce(
     () =>
       new Promise((_resolve, fail) => {
         reject = fail;
@@ -587,7 +609,7 @@ test('checks the persisted booking status, retries errors and handles an unavail
   const view = (id: string) => (
     <QueryClientProvider client={cache}>
       <BarberBookingStatusScreen
-        read={api.readBookingStatus}
+        read={api.readBookingDetail}
         bookingId={id}
         focused
         userId={userId}
@@ -624,8 +646,8 @@ test.each([
   'shows the accepting barber notice for %s',
   async (captureNotice, status, message) => {
     const api = mockApi();
-    api.readBookingStatus.mockResolvedValue({
-      id: bookingId,
+    api.readBookingDetail.mockResolvedValue({
+      ...bookingDetail,
       status,
       captureNotice,
     });
@@ -635,7 +657,7 @@ test.each([
     await render(
       <QueryClientProvider client={cache}>
         <BarberBookingStatusScreen
-          read={api.readBookingStatus}
+          read={api.readBookingDetail}
           bookingId={bookingId}
           userId={userId}
           focused
@@ -670,14 +692,15 @@ async function mountCancellableBooking(api: ReturnType<typeof mockApi>) {
   const cache = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
-  api.readBookingStatus.mockResolvedValue({
-    id: bookingId,
+  api.readBookingDetail.mockResolvedValue({
+    ...bookingDetail,
     status: 'paid_confirmed',
+    actions: ['cancel_booking'],
   });
   await render(
     <QueryClientProvider client={cache}>
       <BarberBookingStatusScreen
-        read={api.readBookingStatus}
+        read={api.readBookingDetail}
         cancellation={api.cancellation}
         bookingId={bookingId}
         userId={userId}
@@ -761,8 +784,152 @@ test.each([
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
     await act(async () => alert.mock.lastCall?.[2]?.[1]?.onPress?.());
     expect(await screen.findByText(message)).toBeOnTheScreen();
-    expect(api.readBookingStatus).toHaveBeenCalledTimes(2);
+    expect(api.readBookingDetail).toHaveBeenCalledTimes(2);
     expect(api.cancellation.confirm).toHaveBeenCalledTimes(1);
     expect(alert).toHaveBeenCalledTimes(2);
   },
 );
+
+test.each(BOOKING_STATUS)('renders booking status %s', async (status) => {
+  const api = mockApi();
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  api.readBookingDetail.mockResolvedValue({ ...bookingDetail, status });
+  await render(
+    <QueryClientProvider client={cache}>
+      <BarberBookingStatusScreen
+        read={api.readBookingDetail}
+        bookingId={bookingId}
+        userId={userId}
+        focused
+        onInbox={jest.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByText(getBookingStatusPresentation(status).label),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('Booked price A$45.03')).toBeOnTheScreen();
+  expect(screen.getByText('Original net A$36.03')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull();
+});
+
+const privateClient = {
+  displayName: 'Synthetic Client',
+  phone: '+61400000000',
+  address: {
+    line1: '10 Example Street',
+    unit: '2',
+    suburb: 'Carlton',
+    state: 'VIC',
+    postcode: '3053',
+  },
+  accessNotes: 'Use the synthetic side entry.',
+};
+
+test('removes contact details while rechecking a remote booking change', async () => {
+  const api = mockApi();
+  let event!: (value: BookingRefresh) => void;
+  let resolve!: (value: typeof bookingDetail) => void;
+  const closed = jest.fn();
+  const watch: BarberBookingsApi['watch'] = (_id, notify) => {
+    event = notify;
+    return closed;
+  };
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  api.readBookingDetail
+    .mockResolvedValueOnce({
+      ...bookingDetail,
+      status: 'paid_confirmed',
+      client: privateClient,
+    })
+    .mockImplementationOnce(
+      () =>
+        new Promise((finish) => {
+          resolve = finish;
+        }),
+    );
+  await render(
+    <QueryClientProvider client={cache}>
+      <BarberBookingStatusScreen
+        read={api.readBookingDetail}
+        watch={watch}
+        bookingId={bookingId}
+        userId={userId}
+        focused
+        onInbox={jest.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(api.readBookingDetail).not.toHaveBeenCalled();
+  await act(async () => event('connected'));
+  expect(await screen.findByText('2, 10 Example Street')).toBeOnTheScreen();
+  expect(screen.getByText('Use the synthetic side entry.')).toBeOnTheScreen();
+  expect(screen.getByText('+61400000000')).toBeOnTheScreen();
+  await act(async () => event('changed'));
+  expect(screen.queryByText('2, 10 Example Street')).toBeNull();
+  expect(screen.queryByText('+61400000000')).toBeNull();
+  await act(async () => resolve({ ...bookingDetail, status: 'completed' }));
+  expect(await screen.findByText('Completed')).toBeOnTheScreen();
+  expect(screen.queryByText('Use the synthetic side entry.')).toBeNull();
+});
+
+test('uses a redacted read on connection loss and removes the private view when backgrounded', async () => {
+  const api = mockApi();
+  let event!: (value: BookingRefresh) => void;
+  const closed = jest.fn();
+  const watch: BarberBookingsApi['watch'] = (_id, notify) => {
+    event = notify;
+    return closed;
+  };
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  api.readBookingDetail
+    .mockResolvedValueOnce({
+      ...bookingDetail,
+      status: 'paid_confirmed',
+      client: privateClient,
+    })
+    .mockResolvedValueOnce({ ...bookingDetail, status: 'paid_confirmed' })
+    .mockResolvedValueOnce({
+      ...bookingDetail,
+      status: 'paid_confirmed',
+      client: privateClient,
+    });
+  await render(
+    <QueryClientProvider client={cache}>
+      <BarberBookingStatusScreen
+        read={api.readBookingDetail}
+        watch={watch}
+        bookingId={bookingId}
+        userId={userId}
+        focused
+        onInbox={jest.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  await act(async () => event('connected'));
+  expect(await screen.findByText('+61400000000')).toBeOnTheScreen();
+  await act(async () => event('unavailable'));
+  expect(screen.queryByText('+61400000000')).toBeNull();
+  expect(
+    await screen.findByText('Client details need a live connection.'),
+  ).toBeOnTheScreen();
+  expect(api.readBookingDetail).toHaveBeenNthCalledWith(
+    2,
+    bookingId,
+    expect.any(AbortSignal),
+    false,
+  );
+  await act(async () => event('connected'));
+  expect(await screen.findByText('+61400000000')).toBeOnTheScreen();
+  await act(async () => focusManager.setFocused(false));
+  expect(screen.queryByText('+61400000000')).toBeNull();
+  expect(closed).toHaveBeenCalledTimes(1);
+  await act(async () => focusManager.setFocused(true));
+  expect(screen.queryByText('+61400000000')).toBeNull();
+});

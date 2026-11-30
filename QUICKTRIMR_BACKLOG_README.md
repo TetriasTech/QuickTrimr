@@ -5106,10 +5106,10 @@ owner: Andrew
 phase: 4
 priority: High
 jiraKey: TRIMR-74
-dependsOn: [P0-T14, P2-T12, P2-T14, P3-T06]
+dependsOn: [P0-T14, P0-T15, P2-T12, P2-T14, P3-T06, P3-T09]
 affects: [P4-T03, P4-T04, P4-T08]
-knowledgeBase: [ADR-010, ROLE-BARBER, RULE-COPY-01, ENUM-BOOKING-STATUS]
-blockedByTbc: []
+knowledgeBase: [ADR-010, ROLE-BARBER, RULE-COPY-01, ENUM-BOOKING-STATUS, RULE-BARBER-BOOKING-VIEWS-01, RULE-BARBER-BOOKING-DETAILS-01, CFG-BARBER-BOOKING-PAGE-SIZE, CFG-BARBER-BOOKING-DETAILS-LEAD-MIN, RULE-CANCEL-08, RULE-CANCEL-10]
+blockedByTbc: [TBC-BARBER-BOOKING-VIEWS-POLICY]
 labels: [quicktrimr, phase-4, mobile, security]
 ```
 
@@ -5121,19 +5121,22 @@ The rule has a specific consequence that is easy to miss: once a booking is comp
 
 **Scope**
 
-A booking list segmented into active, upcoming and past, and a detail screen.
+A booking list segmented into Active, Upcoming and Past under `RULE-BARBER-BOOKING-VIEWS-01`, and a detail screen.
 
-Detail for an **active** booking: client name, contact, full address with unit and access notes, service, price, and the barber's net amount.
+The detail shows service, original gross and original barber net. Client name, phone, street address,
+unit and access notes appear only when the assigned barber meets `RULE-BARBER-BOOKING-DETAILS-01`.
 
 Detail for a **completed or cancelled** booking: service, price, net, suburb — **not** the full address or contact details.
 
-Every `ENUM-BOOKING-STATUS` value renders with the actions allowed in that status.
+Every `ENUM-BOOKING-STATUS` value renders. The view offers the existing cancellation action when
+the server reports it available. The detail route is available for the later travel and completion actions.
 
 The net amount, not just the gross, so the barber sees what they earn without doing arithmetic.
 
 **Acceptance criteria**
 
 - [ ] A barber sees only their own bookings, verified at the API.
+- [ ] Bookings are grouped, ordered and paged under `RULE-BARBER-BOOKING-VIEWS-01`.
 - [ ] **Full address and contact details appear only for an accepted, active booking** (`ROLE-BARBER`).
 - [ ] **A completed or cancelled booking does not display the full address or contact details** — asserted on the raw response body, not the rendered screen.
 - [ ] Access notes appear with the address for an active booking.
@@ -5145,6 +5148,53 @@ The net amount, not just the gross, so the barber sees what they earn without do
 **Tests** — raw response asserted field by field for an active versus a completed booking, proving the address is absent from the latter; cross-barber denial; status coverage from the shared tuple.
 
 **Out of scope** — on-the-way (`P4-T03`, `P4-T04`); completion (`P4-T08`).
+
+**Read contract examples**
+
+`list_barber_bookings` takes `{ "p_segment": "upcoming", "p_cursor": null }`.
+The assigned barber can receive this first summary page:
+
+```json
+{
+  "items": [{
+    "id": "ea36555e-1611-4455-a97f-11a0bd8d4203",
+    "bookingType": "scheduled",
+    "status": "paid_confirmed",
+    "scheduledFor": "2026-12-04T01:30:00Z",
+    "statusChangedAt": "2026-12-01T02:15:00Z",
+    "suburb": "Sydney",
+    "serviceName": "Haircut",
+    "grossCents": 4500,
+    "barberNetCents": 3600,
+    "currency": "AUD"
+  }],
+  "nextCursor": null
+}
+```
+
+`get_barber_booking` takes `{ "p_booking_id": "ea36555e-1611-4455-a97f-11a0bd8d4203" }`.
+It returns the booking summary and eligible actions from the server. The money fields describe the
+original booking snapshot. A cancellation receipt can show the recorded outcome under `P3-T09`.
+The detail includes a `client` field only while the approved access conditions hold. Example of
+that field on an eligible booking:
+
+```json
+{
+  "client": {
+    "displayName": "Jamie",
+    "phone": "+61400000000",
+    "address": { "line1": "10 Example Street", "unit": "2", "suburb": "Sydney", "state": "NSW", "postcode": "2000" },
+    "accessNotes": "Use the front entry."
+  }
+}
+```
+
+On a cancelled, completed, disputed, or otherwise ineligible booking, the response omits the
+entire `client` object. A different barber's booking and an unknown booking return the same
+not-found response. The server derives the caller from the authenticated session and applies
+the disclosure rule on each detail read. The mobile app clears private fields when it loses focus
+or the private refresh channel. It can read the redacted detail with `p_include_client: false`.
+The views reuse the existing cancellation workflow.
 
 **Sync notes** — the address visibility rule implemented here is the one `P4-T03` depends on. Widening it widens it everywhere.
 

@@ -64,6 +64,7 @@ export async function withIsolatedSchema(work) {
         execute format('drop policy %I on storage.objects', p.policyname);
       end loop; end $$;
     truncate storage.objects, storage.buckets;
+    truncate realtime.messages;
     create schema public authorization postgres;
     grant usage on schema public to anon, authenticated, service_role;`,
     );
@@ -89,6 +90,7 @@ export async function withIsolatedSchema(work) {
       '--no-privileges',
       '--schema=auth',
       '--schema=storage',
+      '--schema=realtime',
       '--section=pre-data',
     ]);
     assert.equal(schema.status, 0, 'Platform schema-only dump');
@@ -120,9 +122,9 @@ export async function withIsolatedSchema(work) {
     query(`alter table auth.users add primary key (id);
     alter table storage.buckets add primary key (id);
     alter table storage.objects add primary key (id);
-    grant all on schema auth, storage, extensions to postgres;
-    grant all on all tables in schema auth, storage to postgres;
-    grant execute on all functions in schema auth, storage to postgres;`);
+    grant all on schema auth, storage, realtime, extensions to postgres;
+    grant all on all tables in schema auth, storage, realtime to postgres;
+    grant execute on all functions in schema auth, storage, realtime to postgres;`);
     resetApplicationSchema();
     workResult = await work({
       query,

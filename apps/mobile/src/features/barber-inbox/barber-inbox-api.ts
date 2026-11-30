@@ -1,5 +1,4 @@
 import {
-  barberBookingStatusSchema,
   barberCancellationPreviewSchema,
   barberCancellationReceiptSchema,
   barberRequestInboxWithJobSlotSchema,
@@ -92,15 +91,6 @@ export function barberInboxApi(supabase: SupabaseClient, userId: string) {
           await cancellation({ bookingId, reviewToken }),
         );
       },
-    },
-    async readBookingStatus(bookingId: string, signal: AbortSignal) {
-      await verifySession(signal);
-      const result = await supabase
-        .rpc('get_barber_booking_status', { p_booking_id: bookingId })
-        .abortSignal(signal);
-      if (result.error) throw result.error;
-      await verifySession(signal);
-      return barberBookingStatusSchema.nullable().parse(result.data);
     },
   };
 }

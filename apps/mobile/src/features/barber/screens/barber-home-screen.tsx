@@ -30,6 +30,11 @@ export function BarberHomeScreen() {
           onPress={() => router.navigate('/request-inbox')}
         />
         <Button
+          label="Bookings"
+          variant="secondary"
+          onPress={() => router.push('/(barber)/bookings')}
+        />
+        <Button
           label="Available Now"
           variant="secondary"
           onPress={() => router.push('/available-now')}
