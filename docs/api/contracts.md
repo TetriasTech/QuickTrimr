@@ -294,9 +294,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P5-T13. Caller: **user**. Roles: admin.
 
-Rules: `RULE-ADMIN-BARBER-STATUS-ALIAS`, `RULE-RELY-05`, `RULE-RELY-06`, `ADR-013`.
+Rules: `RULE-ADMIN-BARBER-STATUS-ALIAS`, `RULE-RELY-05`, `RULE-RELY-06`, `RULE-RELY-07`, `ADR-013`.
 
-Admin only. Same operation under both inventory names (RULE-ADMIN-BARBER-STATUS-ALIAS). Mandatory reason; append-only correction/event/audit. Enforce current review threshold plus explicit reasoned approval for cancellation-policy suspension, and human reinstatement; no manual Connect verification override, booking cancellation or earnings confiscation.
+Admin only. Same operation under both inventory names (RULE-ADMIN-BARBER-STATUS-ALIAS). P3-T12 provides the backend operation and P5-T13 owns the operator UI. A reason is required and each decision appends to the event and audit logs. When correcting an offence, toLevel confirms the resulting server-calculated level. A correction preserves a human suspension until explicit reinstatement. A direct non-suspended override expires on the next qualifying offence, correction or automatic level change. Enforce current review threshold plus explicit reasoned approval for cancellation-policy suspension, and human reinstatement; no manual Connect verification override, booking cancellation or earnings confiscation.
 
 Shared request schema: `adminUpdateBarberStatusRequestSchema`, `adminUpdateReliabilityStateRequestSchema`.
 Shared response schema: `adminUpdateBarberStatusResponseSchema`, `adminUpdateReliabilityStateResponseSchema`.
@@ -307,7 +307,7 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "barberId": "44444444-4444-4444-8444-444444444444",
-  "toLevel": "good_standing",
+  "toLevel": "watch",
   "reason": "Corrected documented emergency.",
   "correctedEventId": "11111111-1111-4111-8111-111111111111"
 }
@@ -318,7 +318,7 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "barberId": "44444444-4444-4444-8444-444444444444",
-  "level": "good_standing",
+  "level": "watch",
   "previousLevel": "limited",
   "eventId": "11111111-1111-4111-8111-111111111111",
   "overriddenByAdmin": true,
@@ -333,15 +333,16 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
+| 409 | `{"error":"reliability_changed"}` | The resulting level after correction differs from the reviewed level. Reload standing before confirming. |
 | 409 | `{"error":"suspension_not_eligible"}` | Cancellation-policy suspension has not met the configured current review threshold; a review flag alone is not approval. |
 
 ### admin-update-reliability-state
 
 Owner ticket: P5-T13. Caller: **user**. Roles: admin.
 
-Rules: `RULE-ADMIN-BARBER-STATUS-ALIAS`, `RULE-RELY-05`, `RULE-RELY-06`, `ADR-013`.
+Rules: `RULE-ADMIN-BARBER-STATUS-ALIAS`, `RULE-RELY-05`, `RULE-RELY-06`, `RULE-RELY-07`, `ADR-013`.
 
-Admin only. Same operation under both inventory names (RULE-ADMIN-BARBER-STATUS-ALIAS). Mandatory reason; append-only correction/event/audit. Enforce current review threshold plus explicit reasoned approval for cancellation-policy suspension, and human reinstatement; no manual Connect verification override, booking cancellation or earnings confiscation.
+Admin only. Same operation under both inventory names (RULE-ADMIN-BARBER-STATUS-ALIAS). P3-T12 provides the backend operation and P5-T13 owns the operator UI. A reason is required and each decision appends to the event and audit logs. When correcting an offence, toLevel confirms the resulting server-calculated level. A correction preserves a human suspension until explicit reinstatement. A direct non-suspended override expires on the next qualifying offence, correction or automatic level change. Enforce current review threshold plus explicit reasoned approval for cancellation-policy suspension, and human reinstatement; no manual Connect verification override, booking cancellation or earnings confiscation.
 
 Shared request schema: `adminUpdateBarberStatusRequestSchema`, `adminUpdateReliabilityStateRequestSchema`.
 Shared response schema: `adminUpdateBarberStatusResponseSchema`, `adminUpdateReliabilityStateResponseSchema`.
@@ -352,7 +353,7 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "barberId": "44444444-4444-4444-8444-444444444444",
-  "toLevel": "good_standing",
+  "toLevel": "watch",
   "reason": "Corrected documented emergency.",
   "correctedEventId": "11111111-1111-4111-8111-111111111111"
 }
@@ -363,7 +364,7 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "barberId": "44444444-4444-4444-8444-444444444444",
-  "level": "good_standing",
+  "level": "watch",
   "previousLevel": "limited",
   "eventId": "11111111-1111-4111-8111-111111111111",
   "overriddenByAdmin": true,
@@ -378,6 +379,7 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
+| 409 | `{"error":"reliability_changed"}` | The resulting level after correction differs from the reviewed level. Reload standing before confirming. |
 | 409 | `{"error":"suspension_not_eligible"}` | Cancellation-policy suspension has not met the configured current review threshold; a review flag alone is not approval. |
 
 ### admin-view-platform-analytics

@@ -4881,7 +4881,7 @@ priority: High
 jiraKey: TRIMR-71
 dependsOn: [P0-D04, P0-D07, P0-T10, P2-T01, P2-T02, P2-T04, P3-T07]
 affects: [P2-T01, P2-T02, P2-T04, P2-T08, P2-T12, P2-T14, P3-T09, P5-T03, P5-T13]
-knowledgeBase: [ADR-011, ADR-013, RULE-RELY-01, RULE-RELY-02, RULE-RELY-03, RULE-RELY-04, RULE-RELY-05, RULE-RELY-06, ENUM-RELIABILITY-LEVEL, CFG-RELIABILITY-WINDOW-DAYS, CFG-RELIABILITY-RESET-DAYS, CFG-RELIABILITY-COOLDOWN-MIN, CFG-RELIABILITY-THRESHOLDS, CFG-RELIABILITY-SEARCH-PENALTY]
+knowledgeBase: [ADR-011, ADR-013, RULE-RELY-01, RULE-RELY-02, RULE-RELY-03, RULE-RELY-04, RULE-RELY-05, RULE-RELY-06, ENUM-RELIABILITY-LEVEL, CFG-RELIABILITY-WINDOW-DAYS, CFG-RELIABILITY-RESET-DAYS, CFG-RELIABILITY-COOLDOWN-MIN, CFG-RELIABILITY-THRESHOLDS, CFG-RELIABILITY-SEARCH-PENALTY, RULE-RELY-07, CFG-RELIABILITY-RECOVERY-WORKER-OPERATIONS]
 blockedByTbc: []
 labels: [quicktrimr, phase-3, backend, database]
 ```
@@ -6616,7 +6616,7 @@ priority: High
 jiraKey: null
 dependsOn: [P0-D04, P1-T02, P3-T12, P5-T03]
 affects: []
-knowledgeBase: [ADR-013, RULE-ADMIN-01, RULE-RELY-01, RULE-RELY-02, RULE-RELY-05, RULE-RELY-06, RULE-ADMIN-BARBER-STATUS-ALIAS, ENUM-RELIABILITY-LEVEL, CFG-RELIABILITY-WINDOW-DAYS]
+knowledgeBase: [ADR-013, RULE-ADMIN-01, RULE-RELY-01, RULE-RELY-02, RULE-RELY-05, RULE-RELY-06, RULE-ADMIN-BARBER-STATUS-ALIAS, ENUM-RELIABILITY-LEVEL, CFG-RELIABILITY-WINDOW-DAYS, RULE-RELY-07]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin, backend, security]
 ```
@@ -6636,7 +6636,7 @@ neither grants a manual Stripe verification override or a separate account-statu
 
 Admin role verified server-side; a mandatory reason.
 
-Set a level directly, or excuse/correct a specific event after investigating an error or documented emergency. **Both are recorded as new events, never as edits or deletions** — the history stays append-only. A correction must refer to its original event so automatic recomputation does not count it again.
+Set a level directly, or excuse/correct a specific event after investigating an error or documented emergency. **Both are recorded as new events, never as edits or deletions** — the history stays append-only. A correction must refer to its original event so automatic recomputation does not count it again. Explain the automatic end of non-suspended overrides and the effect of corrections on existing cooldowns (`RULE-RELY-07`).
 
 Enforce `RULE-RELY-06` server-side: for suspension under this cancellation policy, require the configured current offence threshold plus explicit admin approval with a reason. The admin sees the full event history, booking volume, exceptions and automatic level before deciding. At four offences the review flag is not itself suspension. Human reinstatement is required even after the offences age out; recovery jobs must not overwrite the suspension. Reuse the engine's audited mutation path and shared eligibility projection, not a second calculation in the dashboard.
 

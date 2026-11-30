@@ -84,13 +84,13 @@ const completion = {
 const reliability = example(
   {
     barberId: BARBER,
-    toLevel: reliabilityLevelSchema.enum.good_standing,
+    toLevel: reliabilityLevelSchema.enum.watch,
     reason: 'Corrected documented emergency.',
     correctedEventId: ID,
   },
   {
     barberId: BARBER,
-    level: reliabilityLevelSchema.enum.good_standing,
+    level: reliabilityLevelSchema.enum.watch,
     previousLevel: reliabilityLevelSchema.enum.limited,
     eventId: ID,
     overriddenByAdmin: true,

@@ -717,6 +717,8 @@ All amounts are **integer AUD cents**. Captured-payment examples use an illustra
 | `restricted` | 3 or more current offences without an approved suspension | Same cooldown, demotion after non-restricted barbers in both search types, admin review flag |
 | `suspended` | 4 or more current offences **and admin approval** to enter | Hidden in both discovery types; no new bookings; human reinstatement required |
 
+- `RULE-RELY-07` — Andrew approved Option A for P3-T12 on 2026-11-30. A reasoned manual override to a non-suspended level ends at the next qualifying offence, offence correction or natural change in automatic standing, whichever comes first. An override alone never starts, clears or extends an Available Now cooldown. After excusing or correcting an offence, recalculate cooldown eligibility using the surviving events and the policy recorded at each original offence. Keep any surviving cooldown anchored to its triggering offence. Aging alone does not recalculate a previously triggered cooldown. Suspension remains a separate explicit approval and requires human reinstatement under `RULE-RELY-06`.
+
 #### Reliability worked example — RULE-RELY-06
 
 Three qualifying late cancellations, no exceptions, no further offences and no admin override. All times are UTC; days are elapsed 24-hour periods, not local calendar midnights. Window, reset and cooldown come from config. The temporary cooldown ends independently of the longer-lived level.
@@ -1001,7 +1003,7 @@ Andrew confirmed on 2026-11-05 that `admin-update-barber-status` is an alias of
 `admin-update-reliability-state`, not an independent mutation. Both names use the same request,
 response, server-side admin authorization, mandatory reason, append-only reliability/audit
 history and suspension/reinstatement safeguards (`RULE-RELY-05`, `RULE-RELY-06`, `ADR-013`).
-They must delegate to the same implementation when built in `P5-T13`. This creates no second
+Both routes delegate to the audited engine operation in `P3-T12`. The operator interface is owned by `P5-T13`. This creates no second
 status enum, independent moderation permission or manual Stripe verification override.
 
 Function inventory:
@@ -1086,6 +1088,7 @@ These are read from config. **A literal `5`, `12`, `20`, `60` or `2` inside feat
 | `CFG-RELIABILITY-COOLDOWN-MIN` | `60` | Available Now only, from each new offence at/above the limited threshold; no restart on retries/login/recovery (`RULE-RELY-06`). |
 | `CFG-RELIABILITY-THRESHOLDS` | `watch: 1; limited: 2; restricted: 3; suspension_review: 4` | Current non-excused offence counts; suspension always requires admin approval (`RULE-RELY-06`). |
 | `CFG-RELIABILITY-SEARCH-PENALTY` | `after_non_restricted` | Restricted barbers follow all otherwise eligible non-restricted barbers in both search types; retain normal deterministic ordering within each group (`RULE-RELY-06`). |
+| `CFG-RELIABILITY-RECOVERY-WORKER-OPERATIONS` | `{"sweepSeconds":60,"reconcileSeconds":300,"batchSize":500,"scheduledConcurrency":1,"healthCheckSeconds":60,"staleHeartbeatSeconds":180,"overdueSeconds":300,"runRetentionDays":30,"peakDueBarbers":1000,"peakHistoricalEvents":100000,"peakRecoveryLatenessSecondsExclusive":300}` | Andrew approved Option A on 2026-11-30. Verify with disposable local Supabase, an independent monitor and a local test alert receiver. Alert on a failed run, a stale primary heartbeat or overdue recovery. Scheduled recovery never runs early. Exact server-side eligibility remains authoritative independently of recovery lag. Preserve immutable history. |
 | `CFG-SCHED-MIN-LEAD-MIN` | `240` | Minimum lead time for a Scheduled request, in minutes (`RULE-SCHED-04`). |
 | `CFG-SCHED-MAX-HORIZON-DAYS` | `30` | Maximum horizon for a Scheduled request, in days (`RULE-SCHED-04`). |
 | `CFG-REVIEW-DEADLINE-DAYS` | `14` | Review window from completion, or from an eligible admin resolution, in days (`RULE-REVIEW-06`). |
@@ -1109,6 +1112,8 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-RELIABILITY-RECOVERY-WORKER-OPERATIONS` | **RESOLVED → `CFG-RELIABILITY-RECOVERY-WORKER-OPERATIONS`** — Andrew approved Option A on 2026-11-30, including independent monitoring and disposable local verification. | `P3-T12` scheduling, capacity, recovery and alert verification. | Andrew |
+| `TBC-RELIABILITY-ADMIN-OVERRIDE-LIFECYCLE` | **RESOLVED → `RULE-RELY-07`** — Andrew approved Option A on 2026-11-30, including override expiration and correction of cooldown eligibility. | `P3-T12` audited overrides and live recovery, and `P5-T13` operator controls. | Andrew |
 | `TBC-BARBER-EARNINGS-HISTORY` | **RESOLVED → `CFG-BARBER-EARNINGS-PAGE-SIZE`** — Andrew approved Option A. Show all-time totals by current status and page the history newest first, 20 entries at a time. Reversed earnings appear in the history. | `P3-T05` totals, history bounds and earnings read contract. | Andrew |
 | `TBC-PAYOUT-WORKER-OPERATIONS` | **RESOLVED → `CFG-PAYOUT-WORKER-OPERATIONS`** — Andrew approved Option A on 2026-11-30, including independent monitoring, the notice window, telemetry retention, and the local and Stripe sandbox verification target. | `P3-T11` worker dispatch, recovery, monitoring, alert acceptance and operational limits. The scheduled Monday cut-off and eligibility/retry rules continue to follow `RULE-EARN-07`. | Andrew |
 | `TBC-CANCELLATION-DURING-PAYMENT-RECOVERY` | **RESOLVED → `RULE-CANCEL-08`** — Andrew approved Option A. Client request cancellation and paid booking cancellation use their existing eligibility, and accepted unpaid bookings follow the existing recovery and closure rules. | `P3-T07` cancellation eligibility and capture races, `P3-T08` and `P3-T09` confirmation, and `P3-T12` offence eligibility. | Andrew |
