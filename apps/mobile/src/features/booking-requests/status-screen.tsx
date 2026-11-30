@@ -16,6 +16,7 @@ import { Text, View } from 'react-native';
 import { PaymentCaptureNotice } from '@/features/payment-authorisation/payment-capture-notice';
 import { queryKeys } from '@/lib/query/query-keys';
 
+import { canReviewBookingCancellation } from './cancellable-booking';
 import {
   BookingCancellationReceipt,
   ClientCancellationControl,
@@ -67,6 +68,7 @@ export function BookingRequestStatusScreen({
   onDiscovery,
   onResolvedId,
   onPayment,
+  onBooking,
   cancellationApi,
 }: {
   api: BookingRequestApi;
@@ -77,6 +79,7 @@ export function BookingRequestStatusScreen({
   onDiscovery: () => void;
   onResolvedId: (id: string) => void;
   onPayment?: (id: string, recovery: boolean) => void;
+  onBooking?: (id: string) => void;
   cancellationApi?: ClientCancellationApi;
 }) {
   const { typography } = useTheme();
@@ -98,14 +101,16 @@ export function BookingRequestStatusScreen({
   const checkedDeadline = useRef<string | null>(null);
   const sample = query.data;
   const request = sample?.request;
+  const linkedBookingId = request?.booking?.id;
   const pending = request?.status === REQUEST_STATUS_VALUE.PENDING;
-  const deadline = pending ? `${request.id}:${request.expiresAt}` : null;
+  const expiresAt = pending ? request.expiresAt : null;
+  const deadline = pending && expiresAt ? `${request.id}:${expiresAt}` : null;
   const remaining =
-    pending && sample
+    pending && sample && expiresAt
       ? Math.max(
           0,
           Math.ceil(
-            (Date.parse(request.expiresAt) -
+            (Date.parse(expiresAt) -
               Date.parse(request.serverNow) -
               Math.max(0, tick - sample.receivedAt)) /
               1000,
@@ -197,11 +202,17 @@ export function BookingRequestStatusScreen({
         <>
           <Card style={{ gap: spacing.md }}>
             <Text style={typography.editorial} accessibilityRole="header">
-              {request.paymentRequired
-                ? 'Authorise payment to send your request'
-                : 'Waiting for a reply'}
+              {!expiresAt
+                ? 'Request received'
+                : request.paymentRequired
+                  ? 'Authorise payment to send your request'
+                  : 'Waiting for a reply'}
             </Text>
-            {request.paymentRequired && remaining > 0 ? (
+            {!expiresAt ? (
+              <Text style={typography.body}>
+                The response deadline for this request is unavailable.
+              </Text>
+            ) : request.paymentRequired && remaining > 0 ? (
               <Text style={typography.body}>
                 Your barber will see this request after your card hold is
                 verified.
@@ -298,11 +309,25 @@ export function BookingRequestStatusScreen({
         <ClientCancellationControl
           key={request.id}
           api={cancellationApi}
-          request={request}
+          target={
+            pending && expiresAt
+              ? { kind: 'request', id: request.id }
+              : request.status === REQUEST_STATUS_VALUE.ACCEPTED &&
+                  request.booking &&
+                  canReviewBookingCancellation(request.booking.status)
+                ? { kind: 'booking', id: request.booking.id }
+                : null
+          }
           onRecorded={recorded}
           onRefresh={refresh}
         />
       )}
+      {linkedBookingId && onBooking ? (
+        <Button
+          label="View booking"
+          onPress={() => onBooking(linkedBookingId)}
+        />
+      ) : null}
       {request ? (
         <Button
           label={

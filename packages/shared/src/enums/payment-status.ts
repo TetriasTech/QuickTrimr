@@ -1,13 +1,25 @@
+export const PAYMENT_STATUS_VALUE = {
+  REQUIRES_AUTHORISATION: 'requires_authorisation',
+  AUTHORISED: 'authorised',
+  AUTHORISATION_CANCELLED: 'authorisation_cancelled',
+  CAPTURE_PENDING: 'capture_pending',
+  CAPTURED: 'captured',
+  CAPTURE_FAILED: 'capture_failed',
+  REFUNDED: 'refunded',
+  PARTIALLY_REFUNDED: 'partially_refunded',
+  DISPUTED: 'disputed',
+} as const;
+
 export const PAYMENT_STATUS = [
-  'requires_authorisation',
-  'authorised',
-  'authorisation_cancelled',
-  'capture_pending',
-  'captured',
-  'capture_failed',
-  'refunded',
-  'partially_refunded',
-  'disputed',
+  PAYMENT_STATUS_VALUE.REQUIRES_AUTHORISATION,
+  PAYMENT_STATUS_VALUE.AUTHORISED,
+  PAYMENT_STATUS_VALUE.AUTHORISATION_CANCELLED,
+  PAYMENT_STATUS_VALUE.CAPTURE_PENDING,
+  PAYMENT_STATUS_VALUE.CAPTURED,
+  PAYMENT_STATUS_VALUE.CAPTURE_FAILED,
+  PAYMENT_STATUS_VALUE.REFUNDED,
+  PAYMENT_STATUS_VALUE.PARTIALLY_REFUNDED,
+  PAYMENT_STATUS_VALUE.DISPUTED,
 ] as const;
 
 export type PaymentStatus = (typeof PAYMENT_STATUS)[number];

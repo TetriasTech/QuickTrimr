@@ -55,6 +55,12 @@ export default function RequestStatusRoute() {
           focused={focused}
           onDiscovery={discovery}
           onResolvedId={resolvedId}
+          onBooking={(bookingId) =>
+            router.push({
+              pathname: '/(client)/bookings/[bookingId]',
+              params: { bookingId },
+            })
+          }
           onPayment={(id, recovery) =>
             router.push({
               pathname: '/sandbox-payment/[requestId]',

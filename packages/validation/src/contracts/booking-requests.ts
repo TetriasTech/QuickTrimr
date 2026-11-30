@@ -145,7 +145,7 @@ export const clientBookingRequestSchema = z.strictObject({
   id: postgresUuidSchema,
   bookingType: bookingTypeSchema,
   status: requestStatusSchema,
-  expiresAt: timestampSchema,
+  expiresAt: timestampSchema.nullable(),
   serverNow: timestampSchema,
   captureNotice: paymentCaptureNoticeSchema.optional(),
   paymentRequired: z.literal(true).optional(),

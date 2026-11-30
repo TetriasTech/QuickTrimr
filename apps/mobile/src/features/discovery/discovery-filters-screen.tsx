@@ -54,6 +54,7 @@ function radiusIssue(radius: number, inputs: DiscoveryFilters) {
 export function DiscoveryFiltersScreen({
   userId,
   onManageAddresses,
+  onViewBookings,
   onViewLatestRequest,
   onSelectBarber,
   photoBaseUrl,
@@ -61,6 +62,7 @@ export function DiscoveryFiltersScreen({
   userId: string;
   photoBaseUrl: string;
   onManageAddresses: () => void;
+  onViewBookings?: () => void;
   onViewLatestRequest?: () => void;
   onSelectBarber: (barberId: string, serviceCategoryId: string) => void;
 }) {
@@ -357,6 +359,15 @@ export function DiscoveryFiltersScreen({
           <Text style={typography.subhead}>
             Find a barber who fits your day.
           </Text>
+          {onViewBookings ? (
+            <Button
+              label="Bookings"
+              size="small"
+              variant="secondary"
+              style={{ alignSelf: 'flex-start' }}
+              onPress={onViewBookings}
+            />
+          ) : null}
         </View>
         <View
           style={{

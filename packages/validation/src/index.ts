@@ -5,3 +5,4 @@ export * from './environment.ts';
 export * from './examples.ts';
 export * from './primitives.ts';
 export * from './request-object.ts';
+export * from './contracts/client-booking-views.ts';

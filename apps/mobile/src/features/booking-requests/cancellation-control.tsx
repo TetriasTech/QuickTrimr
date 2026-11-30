@@ -2,7 +2,6 @@ import { bookingCancellationQuote } from '@quicktrimr/domain';
 import {
   BOOKING_TYPE_VALUE,
   CANCELLATION_REFUND_STATUS_VALUE,
-  REQUEST_STATUS_VALUE,
   toIntegerCents,
 } from '@quicktrimr/shared';
 import { Button, Card, ConfirmDialog, spacing, useTheme } from '@quicktrimr/ui';
@@ -13,12 +12,9 @@ import { Text } from 'react-native';
 
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 
-import { canReviewBookingCancellation } from './cancellable-booking';
-
 import type { ClientCancellationApi } from './booking-request-api';
 import type {
   CancelBookingReceipt,
-  ClientBookingRequestStatus,
   ClientCancellationPreview,
 } from '@quicktrimr/validation';
 
@@ -77,12 +73,12 @@ export function BookingCancellationReceipt({
 
 export function ClientCancellationControl({
   api,
-  request,
+  target,
   onRecorded,
   onRefresh,
 }: {
   api: ClientCancellationApi;
-  request: ClientBookingRequestStatus;
+  target: { kind: 'request' | 'booking'; id: string } | null;
   onRecorded: (receipt?: CancelBookingReceipt) => void;
   onRefresh: () => void;
 }) {
@@ -136,13 +132,8 @@ export function ClientCancellationControl({
     },
   });
 
-  const pending = request.status === REQUEST_STATUS_VALUE.PENDING;
-  const booking = request.booking;
-  const paid =
-    request.status === REQUEST_STATUS_VALUE.ACCEPTED &&
-    booking &&
-    canReviewBookingCancellation(booking.status);
-  const label = pending ? 'Cancel request' : 'Cancel booking';
+  const label =
+    target?.kind === 'request' ? 'Cancel request' : 'Cancel booking';
   const busy = preview.isPending || cancel.isPending;
   return (
     <>
@@ -151,7 +142,7 @@ export function ClientCancellationControl({
           {message}
         </Text>
       ) : null}
-      {pending || paid ? (
+      {target ? (
         <Button
           label={label}
           variant="secondary"
@@ -160,10 +151,11 @@ export function ClientCancellationControl({
           onPress={() => {
             if (current.current !== null) return;
             setMessage(null);
-            if (pending) present({ kind: 'request', id: request.id });
-            else if (booking) {
+            if (target.kind === 'request')
+              present({ kind: 'request', id: target.id });
+            else {
               current.current = 'previewing';
-              preview.mutate(booking.id);
+              preview.mutate(target.id);
             }
           }}
         />

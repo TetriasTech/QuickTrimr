@@ -1,4 +1,7 @@
-import type { CreateBookingRequestRequest } from '@quicktrimr/validation';
+import type {
+  ClientBookingSegment,
+  CreateBookingRequestRequest,
+} from '@quicktrimr/validation';
 
 export type DiscoveryKeyFilters = Readonly<
   Record<string, boolean | number | string | null | readonly string[]>
@@ -68,6 +71,12 @@ export const queryKeys = {
   },
   bookings: {
     all: rootKeys.bookings,
+    clientLists: (userId: string) =>
+      [...rootKeys.bookings, userId, 'client-list'] as const,
+    clientList: (userId: string, segment: ClientBookingSegment) =>
+      [...rootKeys.bookings, userId, 'client-list', segment] as const,
+    clientDetail: (userId: string, bookingId: string) =>
+      [...rootKeys.bookings, userId, 'client-detail', bookingId] as const,
     barberStatus: (userId: string, bookingId: string) =>
       [...rootKeys.bookings, userId, 'barber-status', bookingId] as const,
     lists: () => [...rootKeys.bookings, 'list'] as const,
