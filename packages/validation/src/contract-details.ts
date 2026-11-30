@@ -108,14 +108,25 @@ const workerNotes =
 const moneyNotes =
   'Internal service only after the owning workflow has authorized the action. Derive amount, operation identity and deterministic idempotency key from persisted snapshots/work; never trust body amounts. No lock across Stripe. Unknown provider outcomes require reconciliation, not a fresh operation.';
 const reliabilityNotes =
-  'Admin only. Same operation under both inventory names (RULE-ADMIN-BARBER-STATUS-ALIAS). Mandatory reason; append-only correction/event/audit. Enforce current review threshold plus explicit reasoned approval for cancellation-policy suspension, and human reinstatement; no manual Connect verification override, booking cancellation or earnings confiscation.';
+  'Admin only. Same operation under both inventory names (RULE-ADMIN-BARBER-STATUS-ALIAS). P3-T12 provides the backend operation and P5-T13 owns the operator UI. A reason is required and each decision appends to the event and audit logs. When correcting an offence, toLevel confirms the resulting server-calculated level. A correction preserves a human suspension until explicit reinstatement. A direct non-suspended override expires on the next qualifying offence, correction or automatic level change. Enforce current review threshold plus explicit reasoned approval for cancellation-policy suspension, and human reinstatement; no manual Connect verification override, booking cancellation or earnings confiscation.';
 const reliability = user(
   'P5-T13',
   [a],
-  ['RULE-ADMIN-BARBER-STATUS-ALIAS', 'RULE-RELY-05', 'RULE-RELY-06', 'ADR-013'],
+  [
+    'RULE-ADMIN-BARBER-STATUS-ALIAS',
+    'RULE-RELY-05',
+    'RULE-RELY-06',
+    'RULE-RELY-07',
+    'ADR-013',
+  ],
   reliabilityNotes,
   [
     notFound,
+    error(
+      409,
+      'reliability_changed',
+      'The resulting level after correction differs from the reviewed level. Reload standing before confirming.',
+    ),
     error(
       409,
       'suspension_not_eligible',

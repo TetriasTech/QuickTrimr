@@ -43,3 +43,13 @@ export {
   earningAllocation,
 } from './earning-allocation.ts';
 export { nextPayoutStep, type PayoutOperation } from './payout-attempt.ts';
+
+export {
+  automaticReliability,
+  correctedReliabilityCooldown,
+  offenceCooldownDeadline,
+} from './barber-reliability.ts';
+export type {
+  ReliabilityOffence,
+  ReliabilityPolicy,
+} from './barber-reliability.ts';
