@@ -17,10 +17,10 @@ import {
   BookingCancellationReceipt,
   ClientCancellationControl,
 } from '@/features/booking-requests/cancellation-control';
+import { bookingAppointment } from '@/features/bookings/booking-time';
 import { queryKeys } from '@/lib/query/query-keys';
 
 import {
-  bookingAppointment,
   bookingNextStep,
   bookingPaymentLabel,
   bookingRequestDate,

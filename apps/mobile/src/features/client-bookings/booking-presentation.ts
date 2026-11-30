@@ -1,11 +1,10 @@
 import { PAYMENT_STATUS_VALUE } from '@quicktrimr/shared';
 import { formatAudCents } from '@quicktrimr/ui/presentation';
 
+import { formatBookingTime } from '@/features/bookings/booking-time';
+
 import type { BookingStatus } from '@quicktrimr/shared';
-import type {
-  ClientBookingDetail,
-  ClientBookingSummary,
-} from '@quicktrimr/validation';
+import type { ClientBookingDetail } from '@quicktrimr/validation';
 
 export const clientBookingNextStep = {
   requested:
@@ -41,7 +40,7 @@ export function bookingNextStep(
     return clientBookingNextStep[booking.status];
   if (booking.actions.includes('retry_payment'))
     return canRetry && booking.recoveryEndsAt
-      ? `Your barber accepted, but the payment didn’t go through. Retry by ${appointment.format(new Date(booking.recoveryEndsAt))}.`
+      ? `Your barber accepted, but the payment didn’t go through. Retry by ${formatBookingTime(booking.recoveryEndsAt)}.`
       : 'Your barber accepted, but the payment didn’t go through. Check back for an update.';
   if (
     booking.paymentPresentation === PAYMENT_STATUS_VALUE.CAPTURE_FAILED ||
@@ -51,21 +50,8 @@ export function bookingNextStep(
   return clientBookingNextStep.accepted_pending_payment;
 }
 
-const appointment = new Intl.DateTimeFormat('en-AU', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
-export function bookingAppointment(row: ClientBookingSummary) {
-  return row.scheduledFor
-    ? appointment.format(new Date(row.scheduledFor))
-    : row.bookingType === 'available_now'
-      ? 'Available Now'
-      : 'Appointment time unavailable';
-}
-
 export function bookingRequestDate(booking: ClientBookingDetail) {
-  return appointment.format(new Date(booking.requestedAt));
+  return formatBookingTime(booking.requestedAt);
 }
 
 export function bookingPaymentLabel(booking: ClientBookingDetail) {

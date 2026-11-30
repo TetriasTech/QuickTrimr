@@ -77,8 +77,18 @@ export const queryKeys = {
       [...rootKeys.bookings, userId, 'client-list', segment] as const,
     clientDetail: (userId: string, bookingId: string) =>
       [...rootKeys.bookings, userId, 'client-detail', bookingId] as const,
-    barberStatus: (userId: string, bookingId: string) =>
-      [...rootKeys.bookings, userId, 'barber-status', bookingId] as const,
+    barberLists: (userId: string) =>
+      [...rootKeys.bookings, userId, 'barber-list'] as const,
+    barberList: (userId: string, segment: ClientBookingSegment) =>
+      [...rootKeys.bookings, userId, 'barber-list', segment] as const,
+    barberStatus: (userId: string, bookingId: string, revision = 0) =>
+      [
+        ...rootKeys.bookings,
+        userId,
+        'barber-status',
+        bookingId,
+        revision,
+      ] as const,
     lists: () => [...rootKeys.bookings, 'list'] as const,
     detail: (bookingId: string) =>
       [...rootKeys.bookings, 'detail', bookingId] as const,
