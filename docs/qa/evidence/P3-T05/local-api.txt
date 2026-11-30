@@ -1,0 +1,4 @@
+PASS Own-barber API denied forged roles, other roles and target IDs. Another barber saw only their own earnings.
+PASS Existing payout projection still requires an active admin session and limits provider attempt details to that admin.
+PASS Stable 20 + 3 history pages, all statuses, exact all-time cents, cancellation entitlement and separate payout fee.
+PASS Transfer-only payout stayed queued. Bank confirmation moved one earning to paid out, and a late failure restored the queued entitlement with both audit entries.

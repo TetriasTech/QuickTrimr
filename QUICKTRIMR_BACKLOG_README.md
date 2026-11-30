@@ -4351,7 +4351,7 @@ priority: Medium
 jiraKey: TRIMR-64
 dependsOn: [P0-D05, P0-T14, P1-T08, P3-T04, P3-T11]
 affects: []
-knowledgeBase: [RULE-EARN-02, RULE-EARN-04, RULE-EARN-05, RULE-EARN-07, RULE-CANCEL-07, RULE-COPY-01, ENUM-EARNING-STATUS]
+knowledgeBase: [RULE-EARN-02, RULE-EARN-04, RULE-EARN-05, RULE-EARN-07, RULE-CANCEL-07, RULE-COPY-01, ENUM-EARNING-STATUS, CFG-BARBER-EARNINGS-PAGE-SIZE]
 blockedByTbc: []
 labels: [quicktrimr, phase-3, mobile]
 ```
@@ -4366,6 +4366,8 @@ labels: [quicktrimr, phase-3, mobile]
 
 An earnings screen in the barber journey: pending, available, queued for payout, and paid-out totals, plus a list of recent earnings with per-booking detail.
 
+Totals cover earnings in each current status across all time. Earnings history includes reversed entries and pages newest first using `CFG-BARBER-EARNINGS-PAGE-SIZE`.
+
 **Explicit copy** distinguishing a QuickTrimr balance from a bank balance, and the **next scheduled processing date**, labelled with Australia/Sydney timezone, from `RULE-EARN-07`. Show Stripe's estimated bank-arrival date only when known and label it as an estimate. Show payout status, retry eligibility, action-required holds and corrective guidance; a blocked item must not promise payment next Monday. Transfer success alone never renders as bank-paid. Standard Connect/payout fees do not reduce the displayed barber entitlement.
 
 Each earning links to its booking, showing gross, commission and net — a barber who cannot see the commission on a specific job will ask, and the answer should be on the screen.
@@ -4377,6 +4379,35 @@ Money rendered from integer cents through one formatter.
 A barber with no earnings gets an empty state explaining when the first one appears.
 
 RLS: a barber sees only their own earnings.
+
+**Contract example** — `POST /rest/v1/rpc/get_barber_earnings` with a barber session and `{}`. The first page includes the existing own-barber payout projection. An older page sends both `p_before_created_at` and `p_before_id` from `nextCursor` and returns `summary: null`. Only the caller's earnings are available. Other roles receive a permission error.
+
+```json
+{
+  "summary": {
+    "totals": { "pending": 3600, "available": 0, "queued_for_payout": 0, "paid_out": 0 },
+    "payout": {
+      "timezone": "Australia/Sydney",
+      "nextProcessingAt": "2026-12-06T23:00:00Z",
+      "items": [],
+      "holds": [],
+      "nextItemCursor": null,
+      "nextHoldCursor": null
+    }
+  },
+  "earnings": [{
+    "id": "cf847c67-56fc-4a6b-98f8-183d2f83bb45",
+    "bookingId": "9bf4d3d5-103a-43c5-8008-067720585aa5",
+    "createdAt": "2026-11-30T02:00:00Z",
+    "status": "pending",
+    "grossCents": 4500,
+    "commissionCents": 900,
+    "barberNetCents": 3600,
+    "inconvenience": false
+  }],
+  "nextCursor": null
+}
+```
 
 **Acceptance criteria**
 
@@ -4390,7 +4421,7 @@ RLS: a barber sees only their own earnings.
 - [ ] Loading, error and empty states exist; the empty state explains when the first earning appears.
 - [ ] No copy implies money has reached the barber's bank when it has not.
 
-**Tests** — cross-barber denial at the API; every earning status rendering; total arithmetic matching the sum of the listed earnings; copy assertions for the balance disclaimer, timezone, processing versus estimated arrival, unknown estimate and blocked/retry state; a successful transfer with a pending bank payout never shows paid-out; late bank failure corrects the display; standard Connect/payout fees never reduce barber net.
+**Tests** — cross-barber denial at the API; every earning status rendering; all-time totals matching the sums across history pages; copy assertions for the balance disclaimer, timezone, processing versus estimated arrival, unknown estimate and blocked/retry state; a successful transfer with a pending bank payout never shows paid-out; late bank failure corrects the display; standard Connect/payout fees never reduce barber net.
 
 **Out of scope** — payout batching (`P3-T10`, `P3-T11`); manual withdrawal, which does not exist; admin views (`P5-T09`).
 
