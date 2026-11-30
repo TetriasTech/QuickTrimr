@@ -141,6 +141,9 @@ other phases retain their recorded ownership, including the Phase 1 handover abo
 (`RULE-DEV-PHASE3-OWNERSHIP`), including payments, earnings, cancellations,
 payouts and reliability.
 
+**Phase 4 handover:** Andrew owns all 15 Phase 4 tickets and their Jira epic
+(`RULE-DEV-PHASE4-OWNERSHIP`), including auto-completion, disputes and reviews.
+
 ## Commands
 
 ```bash
