@@ -48,7 +48,7 @@ Ownership is **vertical** (`ADR-012`). Each ticket has exactly one named owner w
 
 There is no "Shared" owner. The previous backlog's `Owner stream: Shared` produced tickets nobody owned; foundation tickets have one owner too, they are just sequenced first.
 
-**Phase handovers:** Andrew owns every ticket and Jira epic in Phases 1–3 (`RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`).
+**Phase handovers:** Andrew owns every ticket and Jira epic in Phases 1–4 (`RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`).
 
 ---
 
@@ -4986,6 +4986,8 @@ Thresholds from config (`RULE-RELY-04`) — no literal in the logic.
 ---
 ## Phase 4 — Booking Lifecycle, ETA, Completion, Disputes & Reviews
 
+Andrew owns all 15 Phase 4 tickets under `RULE-DEV-PHASE4-OWNERSHIP`. [Phase 4 Jira epic (TRIMR-72)](https://tetrias-tech.atlassian.net/browse/TRIMR-72).
+
 **Goal:** a confirmed booking runs to completion, auto-completion, or dispute.
 
 **This is where the barber physically arrives.** The client's address is revealed here, under the narrowest rule in the knowledge base, and the ETA surface is the one that must not imply tracking it does not do.
@@ -5003,7 +5005,7 @@ issueType: Story
 owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-73
 dependsOn: [P0-T14, P0-T15, P2-T09, P2-T15, P3-T06]
 affects: [P4-T06, P4-T10, P4-T15]
 knowledgeBase: [ADR-010, RULE-COPY-01, ENUM-BOOKING-STATUS]
@@ -5057,7 +5059,7 @@ issueType: Story
 owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-74
 dependsOn: [P0-T14, P2-T12, P2-T14, P3-T06]
 affects: [P4-T03, P4-T04, P4-T08]
 knowledgeBase: [ADR-010, ROLE-BARBER, RULE-COPY-01, ENUM-BOOKING-STATUS]
@@ -5111,7 +5113,7 @@ issueType: Task
 owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-75
 dependsOn: [P1-T05, P4-T02]
 affects: [P4-T04, P4-T05, P4-T06]
 knowledgeBase: [ADR-004, ADR-010, ADR-013, RULE-ETA-01, ROLE-BARBER, ENUM-BOOKING-STATUS]
@@ -5193,7 +5195,7 @@ issueType: Story
 owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-76
 dependsOn: [P4-T02, P4-T03]
 affects: []
 knowledgeBase: [ADR-004, RULE-ETA-01, RULE-ETA-05, RULE-COPY-01]
@@ -5242,7 +5244,7 @@ issueType: Task
 owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-77
 dependsOn: [P0-D06, P0-D07, P0-T20, P4-T03]
 affects: [P4-T06]
 knowledgeBase: [ADR-004, ADR-008, ADR-011, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-DISCOVERY-05, RULE-ETA-02, RULE-ETA-03, RULE-ETA-04, RULE-ETA-05, CFG-ETA-REFRESH-MIN]
@@ -5318,7 +5320,7 @@ issueType: Story
 owner: Andrew
 phase: 4
 priority: Medium
-jiraKey: null
+jiraKey: TRIMR-78
 dependsOn: [P0-D06, P0-T15, P4-T01, P4-T05]
 affects: []
 knowledgeBase: [ADR-004, RULE-DISCOVERY-05, RULE-ETA-03, RULE-ETA-04, RULE-ETA-05, RULE-COPY-01, CFG-ETA-REFRESH-MIN, CFG-ETA-STALE-MIN]
@@ -5373,7 +5375,7 @@ issueType: Task
 owner: Andrew
 phase: 4
 priority: Highest
-jiraKey: null
+jiraKey: TRIMR-79
 dependsOn: [P0-T06, P0-T07, P3-T04, P4-T02]
 affects: [P4-T08, P4-T09, P4-T11]
 knowledgeBase: [ADR-010, ADR-013, RULE-COMPLETE-01, RULE-COMPLETE-02, RULE-EARN-02, ENUM-BOOKING-STATUS, CFG-COMPLETION-RESPONSE-MIN]
@@ -5449,7 +5451,7 @@ issueType: Story
 owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-80
 dependsOn: [P0-T14, P4-T02, P4-T07]
 affects: []
 knowledgeBase: [RULE-COMPLETE-02, RULE-EARN-02, RULE-EARN-04, RULE-COPY-01]
@@ -5495,7 +5497,7 @@ issueType: Task
 owner: Andrew
 phase: 4
 priority: Highest
-jiraKey: null
+jiraKey: TRIMR-81
 dependsOn: [P0-T07, P3-T04, P4-T07]
 affects: [P4-T10, P4-T11, P4-T12, P4-T14]
 knowledgeBase: [ADR-010, ADR-013, RULE-COMPLETE-02, RULE-COMPLETE-03, RULE-EARN-02, RULE-EARN-03, RULE-DISPUTE-01, RULE-DISPUTE-02, ENUM-BOOKING-STATUS]
@@ -5579,7 +5581,7 @@ issueType: Story
 owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-82
 dependsOn: [P0-T14, P4-T01, P4-T09]
 affects: [P4-T13]
 knowledgeBase: [RULE-COMPLETE-02, RULE-COMPLETE-03, RULE-COMPLETE-04, RULE-COPY-01, CFG-COMPLETION-RESPONSE-MIN, CFG-FINAL-DISPUTE-WINDOW-MIN]
@@ -5628,10 +5630,10 @@ Handle the window closing while the client is deciding.
 id: P4-T11
 title: "Auto-completion workflows"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-83
 dependsOn: [P0-D07, P3-T04, P4-T07, P4-T09]
 affects: [P5-T04]
 knowledgeBase: [ADR-011, ADR-013, RULE-COMPLETE-02, RULE-COMPLETE-04, RULE-COMPLETE-05, RULE-EARN-02, RULE-EARN-03, ENUM-BOOKING-STATUS, CFG-COMPLETION-RESPONSE-MIN, CFG-NO-ACTION-WARNING-HOURS, CFG-FINAL-DISPUTE-WINDOW-MIN]
@@ -5702,10 +5704,10 @@ Audit log for every automatic transition, marked as system-actioned so it is dis
 id: P4-T12
 title: "Dispute creation"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 4
 priority: High
-jiraKey: null
+jiraKey: TRIMR-84
 dependsOn: [P0-T10, P3-T04, P4-T09]
 affects: [P4-T13, P5-T06, P5-T07]
 knowledgeBase: [ADR-010, ADR-013, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-03, RULE-DISPUTE-06, RULE-EARN-03, ENUM-DISPUTE-STATUS, ENUM-BOOKING-STATUS]
@@ -5783,10 +5785,10 @@ Audit log (`RULE-DISPUTE-06`).
 id: P4-T13
 title: "Dispute submission form"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 4
 priority: Medium
-jiraKey: null
+jiraKey: TRIMR-85
 dependsOn: [P0-T14, P4-T10, P4-T12]
 affects: []
 knowledgeBase: [RULE-DISPUTE-01, RULE-DISPUTE-03, RULE-COPY-01]
@@ -5833,7 +5835,7 @@ issueType: Task
 owner: Andrew
 phase: 4
 priority: Medium
-jiraKey: null
+jiraKey: TRIMR-86
 dependsOn: [P0-D08, P0-T10, P4-T09]
 affects: [P4-T15, P5-T12]
 knowledgeBase: [ADR-013, RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-04, RULE-REVIEW-05, RULE-REVIEW-06, CFG-REVIEW-DEADLINE-DAYS]
@@ -5915,7 +5917,7 @@ issueType: Story
 owner: Andrew
 phase: 4
 priority: Medium
-jiraKey: null
+jiraKey: TRIMR-87
 dependsOn: [P0-D08, P0-T14, P1-T12, P4-T01, P4-T14]
 affects: []
 knowledgeBase: [RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-06, CFG-REVIEW-DEADLINE-DAYS]
