@@ -286,22 +286,22 @@ export const CONTRACT_EXAMPLES = {
     ],
   ),
   'mark-on-the-way': contractExamples(
-    { bookingId: BOOKING_ID, lat: -37.8136, lng: 144.9631 },
+    { bookingId: BOOKING_ID },
     [
       ['bookingId', 'not-a-uuid'],
-      ['lat', 91],
-      ['lng', 181],
+      ['lat', -37.8136],
+      ['lng', 144.9631],
     ],
     {
       bookingId: BOOKING_ID,
       status: bookingOnTheWay,
-      etaMinutes: 14,
-      etaUpdatedAt: CREATED_AT,
+      etaMinutes: null,
+      etaUnavailable: true,
     },
     [
       ['status', 'driving'],
-      ['etaMinutes', 14.5],
-      ['etaUpdatedAt', 'now'],
+      ['etaMinutes', 14],
+      ['etaUnavailable', false],
     ],
   ),
   'update-eta': contractExamples(

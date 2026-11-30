@@ -308,15 +308,9 @@ test('structural boundaries cover profile, category, discovery, dates and permis
       false,
     );
   const onWay = validRequest('mark-on-the-way');
-  const { lat, lng, ...withoutCoordinates } = onWay;
-  assert.ok(Number.isFinite(lat) && Number.isFinite(lng));
-  assert.equal(accept('mark-on-the-way', 'request', withoutCoordinates), true);
+  assert.equal(accept('mark-on-the-way', 'request', onWay), true);
   assert.equal(
-    accept('mark-on-the-way', 'request', { ...withoutCoordinates, lat }),
-    false,
-  );
-  assert.equal(
-    accept('mark-on-the-way', 'request', { ...withoutCoordinates, lng }),
+    accept('mark-on-the-way', 'request', { ...onWay, lat: -37, lng: 144 }),
     false,
   );
 });

@@ -5211,74 +5211,52 @@ phase: 4
 priority: High
 jiraKey: TRIMR-75
 dependsOn: [P1-T05, P4-T02]
-affects: [P4-T04, P4-T05, P4-T06]
-knowledgeBase: [ADR-004, ADR-010, ADR-013, RULE-ETA-01, ROLE-BARBER, ENUM-BOOKING-STATUS]
-blockedByTbc: []
+affects: [P4-T04, P4-T05, P4-T06, P6-T02]
+knowledgeBase: [ADR-004, ADR-010, ADR-013, ROLE-BARBER, RULE-ETA-06, RULE-ETA-07, RULE-NOTIF-02, ENUM-BOOKING-STATUS, CFG-BARBER-BOOKING-DETAILS-LEAD-MIN]
+blockedByTbc: [TBC-ON-THE-WAY-ETA-SCOPE]
 labels: [quicktrimr, phase-4, backend, maps]
 ```
 
 **Context**
 
-The transition that starts ETA. `RULE-ETA-01` — nothing is tracked before this tap (`ADR-004`), so this is the consent boundary: a barber who has not tapped it is not sharing their location, and the system must not read it.
+The client can see that the assigned barber is on the way. Andrew approved the status-only release under `RULE-ETA-06` and `RULE-ETA-07`. ETA begins in `P4-T05` once storage permission is documented.
 
 **Scope**
 
-`mark-on-the-way` Edge Function.
+`mark-on-the-way` Edge Function. Validate the assigned barber, the accepted request and verified captured payment for a `paid_confirmed` booking. Use server time and the shared service window for Scheduled bookings, with the cutoff inclusive. Commit the booking status, status history, audit log and one durable client notification event in the same transaction. The owning client reads the result through the existing booking view. `P6-T02` delivers the push.
 
-Validate the barber owns the booking and it is in a valid status — `paid_confirmed`, not a completed or cancelled one.
+Reject repeat calls consistently. Accept only the booking ID and report ETA unavailable.
 
-With location permission, capture the barber's location at this moment as the ETA origin,
-and trigger the first calculation via `P4-T05`. Coordinates are an optional pair: on denied
-permission submit only `bookingId`, complete the transition and return unavailable ETA
-(`P4-T04`). Never read or store a location without consent.
-
-Status to `on_the_way`, status history written (`ADR-010`).
-
-Notify the client (`P6-T02`).
-
-Reject a booking that is not confirmed, one already on the way, and one whose scheduled time is implausibly far off — a barber marking on-the-way for tomorrow's booking is an error worth catching.
-
-Audit log.
-
-**Contract example** — `mark-on-the-way`
+**Contract example** for `mark-on-the-way`
 
 ```jsonc
 // request
-{ "bookingId": "9a02...", "lat": -37.8136, "lng": 144.9631 }
+{ "bookingId": "9a02..." }
 
 // 200
 { "bookingId": "9a02...", "status": "on_the_way",
-  "etaMinutes": 14, "etaUpdatedAt": "2026-08-05T04:11:22Z" }
+  "etaMinutes": null, "etaUnavailable": true }
 
-// 409 — wrong status
+// 409 — wrong state, payment ineligible or before the Scheduled window
 { "error": "invalid_status_transition" }
 
 // 409 — already on the way
 { "error": "already_on_the_way" }
-
-// 200 — ETA unavailable; the transition still succeeds
-{ "bookingId": "9a02...", "status": "on_the_way",
-  "etaMinutes": null, "etaUnavailable": true }
 ```
 
 **Acceptance criteria**
 
-- [ ] A barber can mark a `paid_confirmed` booking as on the way.
-- [ ] The barber's location is captured as the ETA origin and the first ETA is triggered.
-- [ ] **An ETA failure does not block the transition** — the booking still moves to `on_the_way` with a null ETA.
-- [ ] An invalid status transition returns `409 invalid_status_transition` in the shared error envelope; current state is read through an authorized booking query, not an ad hoc error property.
-- [ ] Marking on-the-way twice is rejected or idempotent, and behaves the same way every time.
-- [ ] A booking scheduled implausibly far ahead is rejected.
-- [ ] Status history is written; the client is notified.
-- [ ] Barber A cannot mark barber B's booking.
-- [ ] **No location is read or stored before this call** (`RULE-ETA-01`).
-- [ ] An audit log is written.
+- [ ] The assigned barber can mark an accepted, verified paid `paid_confirmed` booking as on the way, including Available Now.
+- [ ] The API accepts only the booking ID and returns ETA unavailable. Raw responses and written effects contain no location data.
+- [ ] Ineligible states and payment or dispute restrictions return `409 invalid_status_transition` in the shared error envelope.
+- [ ] Repeating the call returns `409 already_on_the_way`. Parallel requests commit exactly one transition and one set of effects.
+- [ ] Scheduled jobs are rejected before the configured boundary and eligible exactly at it.
+- [ ] Status history and an audit entry are appended. One durable event targets the owning client, whose booking read shows the committed status.
+- [ ] Other barbers receive `404 booking_not_found`; missing authentication, wrong role and invalid requests are rejected.
 
-**Tests** — invalid transitions from each status; ETA failure not blocking; cross-barber denial; double call behaving consistently.
+**Tests** — invalid states, failed payment proof and review gates, exact server-time boundary, auth/role/validation and foreign ownership denial, raw location privacy, repeated parallel calls and atomic effects, and the owning client's actual booking read.
 
-**Out of scope** — the UI (`P4-T04`); ETA refresh (`P4-T05`); client display (`P4-T06`).
-
-**Sync notes** — `P4-T05` refreshes from the origin this captures.
+**Out of scope** — the barber action UI (`P4-T04`), location consent and ETA (`P4-T05`), ETA display (`P4-T06`) and push delivery (`P6-T02`).
 
 ---
 
@@ -5293,23 +5271,21 @@ phase: 4
 priority: High
 jiraKey: TRIMR-76
 dependsOn: [P4-T02, P4-T03]
-affects: []
-knowledgeBase: [ADR-004, RULE-ETA-01, RULE-ETA-05, RULE-COPY-01]
+affects: [P4-T05]
+knowledgeBase: [ADR-004, RULE-ETA-01, RULE-ETA-05, RULE-ETA-07, RULE-COPY-01]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, mobile, maps]
 ```
 
 **Context**
 
-One button with a permission prompt behind it. `RULE-ETA-05` and `RULE-COPY-01` mean the screen must not suggest the client is watching the barber move — the barber should know exactly what is shared, which is periodic ETA, not a live position.
+The barber can tell the client they are on the way. The first release shares booking status under `RULE-ETA-07`.
 
 **Scope**
 
 An "I'm on my way" action on an eligible booking, visible only in a valid status.
 
-Location permission requested at this point, not at app launch, with a clear explanation. A denied permission is handled: the transition still happens, without an ETA.
-
-Once on the way, show the current ETA and last-updated time, plus what the client can see — stated plainly.
+Submit only the booking ID. Show the new status and explain to the barber what the client sees. Show ETA unavailable. `P4-T05` adds the point-of-use consent and ETA presentation when the capability is ready.
 
 A route or navigation handoff to the client's address.
 
@@ -5318,16 +5294,14 @@ Marking arrived where that transition is used.
 **Acceptance criteria**
 
 - [ ] The action appears only when the booking status permits it.
-- [ ] Location permission is requested at the point of use with an explanation.
-- [ ] **Denying the permission still allows the transition**, without an ETA, with the consequence explained.
-- [ ] After transitioning, the barber sees the current ETA and last-updated time.
-- [ ] **The screen states what the client can see** — an ETA, not a live position (`RULE-ETA-05`).
+- [ ] The action submits only the booking ID and requests no location permission.
+- [ ] The result shows ETA unavailable and explains that the client can see the booking status.
 - [ ] Navigation handoff to the address works.
 - [ ] Loading and error states exist; a failed call does not leave the UI showing on-the-way.
 
-**Tests** — permission-denied path completing the transition; action visibility per status; no copy implying live tracking.
+**Tests** — status change with location permission untouched; action visibility per status; no copy implying live tracking.
 
-**Out of scope** — the function (`P4-T03`); ETA refresh (`P4-T05`).
+**Out of scope** — the function (`P4-T03`); location consent and ETA (`P4-T05`).
 
 ---
 
@@ -5341,10 +5315,10 @@ owner: Andrew
 phase: 4
 priority: High
 jiraKey: TRIMR-77
-dependsOn: [P0-D06, P0-D07, P0-T20, P4-T03]
+dependsOn: [P0-D06, P0-D07, P0-T20, P4-T03, P4-T04]
 affects: [P4-T06]
-knowledgeBase: [ADR-004, ADR-008, ADR-011, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-DISCOVERY-05, RULE-ETA-02, RULE-ETA-03, RULE-ETA-04, RULE-ETA-05, CFG-ETA-REFRESH-MIN]
-blockedByTbc: []
+knowledgeBase: [ADR-004, ADR-008, ADR-011, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-DISCOVERY-05, RULE-ETA-02, RULE-ETA-03, RULE-ETA-04, RULE-ETA-05, RULE-ETA-07, CFG-ETA-REFRESH-MIN]
+blockedByTbc: [TBC-ETA-ROUTING-STORAGE]
 labels: [quicktrimr, phase-4, backend, maps, security]
 ```
 
@@ -5358,7 +5332,9 @@ Throttling is both a cost control and a privacy control: each refresh is a Route
 
 **Scope**
 
-`update-eta` Edge Function calling Google Routes from the server, using the server key.
+Resolve `TBC-ETA-ROUTING-STORAGE` upstream before enabling the feature. Have the `update-eta` Edge Function use the approved routing source and keep its credential server-only. If the approved source changes, synchronize the existing Google Routes references before implementation.
+
+Integrate the point-of-use location explanation and consent into the action delivered by `P4-T04`. Denying consent still permits the transition with ETA unavailable. With consent, calculate the first ETA and display its last-updated time to the barber.
 
 The first ETA is calculated immediately when the booking enters `on_the_way`. Later scheduled
 refreshes use the fixed interval from `CFG-ETA-REFRESH-MIN`; the cadence does not scale with
@@ -5386,7 +5362,8 @@ only the ETA and its last-updated timestamp.
 
 **Acceptance criteria**
 
-- [ ] ETA is calculated server-side via Google Routes using the server key.
+- [ ] ETA is calculated server-side using a routing source whose terms permit the required storage.
+- [ ] The barber is asked for location only when marking on the way. Denial results in ETA unavailable and keeps the status transition. The barber sees the ETA and last-updated time when available.
 - [ ] The first ETA is calculated immediately on the transition to `on_the_way`; later refreshes use the fixed configured interval rather than a distance-scaled cadence.
 - [ ] **The Google server key does not appear in the mobile bundle** — asserted by `P0-T03`'s client-env check.
 - [ ] ETA and its last-updated timestamp are stored and returned together.
@@ -6893,9 +6870,9 @@ owner: Andrew
 phase: 6
 priority: High
 jiraKey: null
-dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T11, P6-T01]
+dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P6-T01]
 affects: []
-knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15]
+knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, backend, notifications]
 ```
@@ -6914,7 +6891,7 @@ A shared notification helper used by every triggering ticket, covering every eve
 
 Integrate `P3-T11`'s durable payout/balance-change events and action-required/uncertain-outcome alerts for barber/admin (`RULE-EARN-07`). Payment success means bank-payout confirmation, not transfer funding. Processing dates and arrival estimates are labelled distinctly; holds require corrective guidance, not an unconditional next-run promise. Do not add bank details to payloads, and keep the in-app/admin state available when push is denied or fails.
 
-Reuse the durable capture outcome events from `P3-T02` for client and barber push delivery under `RULE-PAY-15`.
+Reuse the durable capture outcome events from `P3-T02` for client and barber push delivery under `RULE-PAY-15`. Reuse the owning client’s durable on-the-way event from `P4-T03` under `RULE-ETA-06`.
 
 Payloads carrying an identifier and minimal display text, with detail fetched in-app on open.
 

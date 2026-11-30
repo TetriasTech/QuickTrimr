@@ -11,8 +11,6 @@ import {
   bookingTypeSchema,
   geographicPointSchema,
   integerCentsSchema,
-  latitudeSchema,
-  longitudeSchema,
   nonEmptyStringSchema,
   nonNegativeIntegerSchema,
   postgresUuidSchema,
@@ -104,36 +102,16 @@ export type BarberCancellationReceipt = z.infer<
 
 export const markOnTheWayRequestSchema = requestObject({
   bookingId: postgresUuidSchema,
-  lat: latitudeSchema.optional(),
-  lng: longitudeSchema.optional(),
-}).superRefine((value, context) => {
-  if ((value.lat === undefined) !== (value.lng === undefined))
-    context.addIssue({
-      code: 'custom',
-      path: [value.lat === undefined ? 'lat' : 'lng'],
-      message: 'Provide both coordinates or neither when permission is denied',
-    });
 });
 export type MarkOnTheWayRequest = z.infer<typeof markOnTheWayRequestSchema>;
 
-const markOnTheWayWithEtaResponseSchema = z.strictObject({
-  bookingId: postgresUuidSchema,
-  status: z.literal(BOOKING_STATUS_VALUE.ON_THE_WAY),
-  etaMinutes: nonNegativeIntegerSchema,
-  etaUpdatedAt: timestampSchema,
-});
-
-const markOnTheWayWithoutEtaResponseSchema = z.strictObject({
+export const markOnTheWayResponseSchema = z.strictObject({
   bookingId: postgresUuidSchema,
   status: z.literal(BOOKING_STATUS_VALUE.ON_THE_WAY),
   etaMinutes: z.null(),
   etaUnavailable: z.literal(true),
 });
 
-export const markOnTheWayResponseSchema = z.union([
-  markOnTheWayWithEtaResponseSchema,
-  markOnTheWayWithoutEtaResponseSchema,
-]);
 export type MarkOnTheWayResponse = z.infer<typeof markOnTheWayResponseSchema>;
 
 export const markArrivedRequestSchema = requestObject({
