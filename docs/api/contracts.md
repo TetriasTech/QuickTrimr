@@ -16,7 +16,7 @@ then use scripts/api/contracts.mjs to render and --check to detect drift.
 - Worker clocks, keys and deadlines are server-derived; early/stale/duplicate delivery rechecks persisted state. Payout paid means verified bank payout, not transfer success. An open dispute blocks release. Never hold a database lock across a provider call.
 - SAL mapPoint is an area representative point, never the barber position. Public responses reject address/contact, exact origin/distance and routing payload additions.
 - TRIMR-65 creates an owner-only draft. Stripe-verified authorisation publishes it; acceptance returns paid_confirmed only after verified capture.
-- mark-on-the-way accepts both coordinates or neither to support denied permission; it does not start location reads before consent. Errors are normalized to the P0-T07 envelope (see affected backlog examples).
+- TRIMR-75 marks a verified paid booking on the way by ID and returns ETA unavailable. TRIMR-77 owns future location consent and ETA calculation.
 
 ## Development fixtures
 
@@ -1577,9 +1577,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P4-T03. Caller: **user**. Roles: barber.
 
-Rules: `RULE-ETA-01`, `RULE-ETA-05`, `ADR-010`.
+Rules: `RULE-ETA-06`, `RULE-ETA-07`, `ADR-010`.
 
-Assigned barber only. Both coordinates or neither: permission denied still allows transition with ETA unavailable. No location reads before consent; response exposes ETA only, not the origin.
+Assigned barber only. Accepted booking and verified capture required. Scheduled bookings use the configured barber service window. Accepts the booking ID and returns ETA unavailable without collecting location.
 
 Shared request schema: `markOnTheWayRequestSchema`.
 Shared response schema: `markOnTheWayResponseSchema`.
@@ -1589,9 +1589,7 @@ Request (decoded envelope only for Stripe):
 
 ```json
 {
-  "bookingId": "33333333-3333-4333-8333-333333333333",
-  "lat": -37.8136,
-  "lng": 144.9631
+  "bookingId": "33333333-3333-4333-8333-333333333333"
 }
 ```
 
@@ -1601,8 +1599,8 @@ Request (decoded envelope only for Stripe):
 {
   "bookingId": "33333333-3333-4333-8333-333333333333",
   "status": "on_the_way",
-  "etaMinutes": 14,
-  "etaUpdatedAt": "2026-08-05T04:11:22Z"
+  "etaMinutes": null,
+  "etaUnavailable": true
 }
 ```
 
@@ -1612,8 +1610,9 @@ Request (decoded envelope only for Stripe):
 | 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+| 404 | `{"error":"booking_not_found"}` | Booking is missing or belongs to another barber. |
 | 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
-| 409 | `{"error":"already_on_the_way"}` | Already transitioned; do not start another routing loop. |
+| 409 | `{"error":"already_on_the_way"}` | Booking is already on the way; no duplicate history, audit or notification event. |
 
 ### mark-payout-batch-paid
 

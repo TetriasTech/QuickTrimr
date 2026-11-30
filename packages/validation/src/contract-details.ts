@@ -501,14 +501,19 @@ export const CONTRACT_DETAILS = {
   'mark-on-the-way': user(
     'P4-T03',
     [b],
-    ['RULE-ETA-01', 'RULE-ETA-05', 'ADR-010'],
-    'Assigned barber only. Both coordinates or neither: permission denied still allows transition with ETA unavailable. No location reads before consent; response exposes ETA only, not the origin.',
+    ['RULE-ETA-06', 'RULE-ETA-07', 'ADR-010'],
+    'Assigned barber only. Accepted booking and verified capture required. Scheduled bookings use the configured barber service window. Accepts the booking ID and returns ETA unavailable without collecting location.',
     [
+      error(
+        404,
+        'booking_not_found',
+        'Booking is missing or belongs to another barber.',
+      ),
       transition,
       error(
         409,
         'already_on_the_way',
-        'Already transitioned; do not start another routing loop.',
+        'Booking is already on the way; no duplicate history, audit or notification event.',
       ),
     ],
   ),

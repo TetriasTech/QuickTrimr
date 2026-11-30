@@ -27,7 +27,7 @@ export function renderContracts() {
     '- Worker clocks, keys and deadlines are server-derived; early/stale/duplicate delivery rechecks persisted state. Payout paid means verified bank payout, not transfer success. An open dispute blocks release. Never hold a database lock across a provider call.',
     '- SAL mapPoint is an area representative point, never the barber position. Public responses reject address/contact, exact origin/distance and routing payload additions.',
     '- TRIMR-65 creates an owner-only draft. Stripe-verified authorisation publishes it; acceptance returns paid_confirmed only after verified capture.',
-    '- mark-on-the-way accepts both coordinates or neither to support denied permission; it does not start location reads before consent. Errors are normalized to the P0-T07 envelope (see affected backlog examples).',
+    '- TRIMR-75 marks a verified paid booking on the way by ID and returns ETA unavailable. TRIMR-77 owns future location consent and ETA calculation.',
     '',
     '## Development fixtures',
     '',
