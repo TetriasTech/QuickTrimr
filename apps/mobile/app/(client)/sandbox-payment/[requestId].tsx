@@ -12,10 +12,11 @@ import { readStripeSandboxPublishableKey } from '@/lib/env';
 import { queryKeys } from '@/lib/query/query-keys';
 
 export default function SandboxPaymentRoute() {
-  const { requestId, recovery } = useLocalSearchParams();
+  const { requestId, recovery, bookingId } = useLocalSearchParams();
   const router = useRouter();
   const cache = useQueryClient();
   const id = postgresUuidSchema.safeParse(requestId);
+  const returnBooking = postgresUuidSchema.safeParse(bookingId);
   const { supabase, userId } = useMobileSession();
   const publishableKey =
     __DEV__ && Platform.OS !== 'web'
@@ -34,12 +35,34 @@ export default function SandboxPaymentRoute() {
             recovery={recovery === 'yes'}
             onDone={() => {
               cache
-                .invalidateQueries({ queryKey: queryKeys.bookingRequests.all })
+                .invalidateQueries({
+                  queryKey: queryKeys.bookingRequests.all,
+                })
                 .catch(() => undefined);
-              router.replace({
-                pathname: '/requests/[requestId]',
-                params: { requestId: id.data },
-              });
+              if (recovery === 'yes' && returnBooking.success) {
+                cache
+                  .invalidateQueries({
+                    queryKey: queryKeys.bookings.clientLists(userId),
+                  })
+                  .catch(() => undefined);
+                cache
+                  .invalidateQueries({
+                    queryKey: queryKeys.bookings.clientDetail(
+                      userId,
+                      returnBooking.data,
+                    ),
+                  })
+                  .catch(() => undefined);
+                router.dismissTo({
+                  pathname: '/(client)/bookings/[bookingId]',
+                  params: { bookingId: returnBooking.data },
+                });
+              } else {
+                router.replace({
+                  pathname: '/requests/[requestId]',
+                  params: { requestId: id.data },
+                });
+              }
             }}
             authorise={(input) =>
               authoriseBookingRequest(supabase, userId, input)

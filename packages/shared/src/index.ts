@@ -30,7 +30,10 @@ export {
   EARNING_STATUS_VALUE,
 } from './enums/earning-status.ts';
 export type { EarningStatus } from './enums/earning-status.ts';
-export { PAYMENT_STATUS } from './enums/payment-status.ts';
+export {
+  PAYMENT_STATUS,
+  PAYMENT_STATUS_VALUE,
+} from './enums/payment-status.ts';
 export type { PaymentStatus } from './enums/payment-status.ts';
 export { PAYOUT_STATUS } from './enums/payout-status.ts';
 export type { PayoutStatus } from './enums/payout-status.ts';
@@ -53,3 +56,4 @@ export { LOCATION_SOURCE, LOCATION_SOURCE_VALUE } from './location-source.ts';
 export { REQUEST_DECLINE_REASONS } from './request-decline-reason.ts';
 export type { LocationSource } from './location-source.ts';
 export { assertPostgresEnumValuesMatch } from './postgres-enum-parity.ts';
+export { CLIENT_BOOKING_SEGMENTS } from './client-booking-segments.ts';

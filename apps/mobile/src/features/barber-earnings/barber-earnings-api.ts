@@ -3,32 +3,28 @@ import {
   ownPayoutStatusSchema,
 } from '@quicktrimr/validation';
 
+import { readOwnedRpc } from '@/lib/api/read-owned-rpc';
+
 import type { BarberEarningsPage } from '@quicktrimr/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type EarningsCursor = BarberEarningsPage['nextCursor'];
 
 export function barberEarningsApi(supabase: SupabaseClient, userId: string) {
-  async function session(signal: AbortSignal) {
-    const { data, error } = await supabase.auth.getSession();
-    if (error || data.session?.user.id !== userId || signal.aborted)
-      throw new Error('Session changed.');
-    return data.session;
-  }
-
   async function read(
     functionName: string,
     params: Record<string, string>,
     signal: AbortSignal,
   ): Promise<unknown> {
-    const { access_token: token } = await session(signal);
-    const { data, error, status } = await supabase
-      .rpc(functionName, params)
-      .setHeader('Authorization', `Bearer ${token}`)
-      .abortSignal(signal);
+    const { data, error, status } = await readOwnedRpc(
+      supabase,
+      userId,
+      functionName,
+      params,
+      signal,
+    );
     if (error)
       throw Object.assign(new Error('Unable to load earnings.'), { status });
-    await session(signal);
     return data;
   }
 

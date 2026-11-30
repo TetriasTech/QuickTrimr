@@ -1,0 +1,183 @@
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Screen,
+  StatusBadge,
+  spacing,
+  useTheme,
+} from '@quicktrimr/ui';
+import { formatAudCents } from '@quicktrimr/ui/presentation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Text, View } from 'react-native';
+
+import {
+  BookingCancellationReceipt,
+  ClientCancellationControl,
+} from '@/features/booking-requests/cancellation-control';
+import { queryKeys } from '@/lib/query/query-keys';
+
+import {
+  bookingAppointment,
+  bookingNextStep,
+  bookingPaymentLabel,
+  bookingRequestDate,
+} from './booking-presentation';
+
+import type { ClientBookingsApi } from './client-bookings-api';
+import type { ClientCancellationApi } from '@/features/booking-requests/booking-request-api';
+import type {
+  CancelBookingReceipt,
+  ClientBookingDetail,
+} from '@quicktrimr/validation';
+
+export function ClientBookingDetailScreen({
+  api,
+  cancellationApi,
+  userId,
+  bookingId,
+  focused,
+  onRecovery,
+}: {
+  api: ClientBookingsApi;
+  cancellationApi: ClientCancellationApi;
+  userId: string;
+  bookingId: string;
+  focused: boolean;
+  onRecovery?: (requestId: string) => void;
+}) {
+  const { typography } = useTheme();
+  const cache = useQueryClient();
+  const queryKey = queryKeys.bookings.clientDetail(userId, bookingId);
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => api.detail(bookingId, signal),
+    enabled: focused,
+    staleTime: 0,
+  });
+  const booking = query.data;
+  const failed = query.isError || query.fetchStatus === 'paused';
+  const refresh = () => {
+    query.refetch().catch(() => undefined);
+  };
+
+  async function recorded(receipt?: CancelBookingReceipt) {
+    if (!receipt || receipt.bookingId !== bookingId) return;
+    await cache.cancelQueries({ queryKey });
+    cache.setQueryData<ClientBookingDetail | null>(queryKey, (previous) =>
+      previous
+        ? {
+            ...previous,
+            status: receipt.status,
+            cancellation: receipt,
+            actions: [],
+          }
+        : previous,
+    );
+    await Promise.all([
+      cache.invalidateQueries({
+        queryKey: queryKeys.bookings.clientLists(userId),
+      }),
+      cache.invalidateQueries({ queryKey: queryKeys.bookingRequests.all }),
+      query.refetch(),
+    ]);
+  }
+
+  return (
+    <Screen edges={['right', 'bottom', 'left']} scroll>
+      {failed ? (
+        <ErrorState message="Could not check this booking." onRetry={refresh} />
+      ) : null}
+      {booking === undefined && !failed ? (
+        <LoadingState message="Loading booking…" />
+      ) : null}
+      {booking === null ? (
+        <EmptyState message="This booking is unavailable." />
+      ) : null}
+      {booking ? (
+        <>
+          <Card style={{ gap: spacing.md }}>
+            <StatusBadge status={booking.status} />
+            <Text accessibilityRole="header" style={typography.editorial}>
+              {booking.serviceName ?? 'Barber service'}
+            </Text>
+            <Text style={typography.body}>
+              {booking.barberName ?? 'Barber details unavailable'}
+            </Text>
+            <Text style={typography.body}>
+              {bookingNextStep(booking, !!onRecovery && !failed)}
+            </Text>
+          </Card>
+          <Card variant="outlined">
+            <View>
+              <Text style={typography.caption}>Service address</Text>
+              <Text style={typography.body}>
+                {booking.serviceAddress ?? 'Service address unavailable'}
+              </Text>
+            </View>
+            <View>
+              <Text style={typography.caption}>
+                {booking.bookingType === 'scheduled'
+                  ? 'Appointment'
+                  : 'Requested at'}
+              </Text>
+              <Text style={typography.body}>
+                {booking.bookingType === 'scheduled'
+                  ? bookingAppointment(booking)
+                  : bookingRequestDate(booking)}
+              </Text>
+            </View>
+          </Card>
+          <Card variant="outlined">
+            <Text accessibilityRole="header" style={typography.headline}>
+              Payment
+            </Text>
+            <Text style={typography.caption}>Service price</Text>
+            <Text style={typography.price}>
+              {formatAudCents(booking.servicePriceCents)}
+            </Text>
+            <Text style={typography.body}>{bookingPaymentLabel(booking)}</Text>
+          </Card>
+          {booking.cancellation ? (
+            <BookingCancellationReceipt
+              receipt={booking.cancellation}
+              fetching={query.isFetching}
+              onRefresh={refresh}
+            />
+          ) : null}
+          {booking.status === 'accepted_pending_payment' ? (
+            <Button
+              label="Check payment status"
+              variant="secondary"
+              loading={query.isFetching}
+              onPress={refresh}
+            />
+          ) : null}
+          {booking.actions.includes('retry_payment') &&
+          onRecovery &&
+          !failed ? (
+            <Button
+              label="Retry payment"
+              onPress={() => onRecovery(booking.requestId)}
+            />
+          ) : null}
+          <ClientCancellationControl
+            key={booking.id}
+            api={cancellationApi}
+            target={
+              booking.actions.includes('cancel_booking') && !failed
+                ? { kind: 'booking', id: booking.id }
+                : null
+            }
+            onRecorded={(receipt) => {
+              recorded(receipt).catch(refresh);
+            }}
+            onRefresh={refresh}
+          />
+        </>
+      ) : null}
+    </Screen>
+  );
+}

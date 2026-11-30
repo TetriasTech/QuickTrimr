@@ -61,6 +61,7 @@ export default function ClientRoute() {
           })
         }
         onManageAddresses={() => router.push('/addresses')}
+        onViewBookings={() => router.push('/(client)/bookings')}
         onViewLatestRequest={() =>
           router.push({
             pathname: '/requests/[requestId]',

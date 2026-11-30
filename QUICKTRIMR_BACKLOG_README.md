@@ -5006,10 +5006,10 @@ owner: Andrew
 phase: 4
 priority: High
 jiraKey: TRIMR-73
-dependsOn: [P0-T14, P0-T15, P2-T09, P2-T15, P3-T06]
+dependsOn: [P0-T14, P0-T15, P2-T09, P2-T15, P3-T06, P3-T08]
 affects: [P4-T06, P4-T10, P4-T15]
-knowledgeBase: [ADR-010, RULE-COPY-01, ENUM-BOOKING-STATUS]
-blockedByTbc: []
+knowledgeBase: [ADR-010, RULE-COPY-01, ENUM-BOOKING-STATUS, RULE-CLIENT-BOOKING-VIEWS-01, CFG-CLIENT-BOOKING-PAGE-SIZE, RULE-PAY-17, RULE-CANCEL-08]
+blockedByTbc: [TBC-CLIENT-BOOKING-LIST-POLICY]
 labels: [quicktrimr, phase-4, mobile]
 ```
 
@@ -5021,20 +5021,22 @@ Where a client sees what is happening. `ENUM-BOOKING-STATUS` has fifteen values 
 
 **Scope**
 
-A booking list segmented into active, upcoming and past, and a detail screen.
+A combined client request and booking list segmented into Active, Upcoming and Past under
+`RULE-CLIENT-BOOKING-VIEWS-01`, and an owned booking detail screen.
 
 Detail shows: barber, service, price, address, time, current status, and the actions allowed in that status.
 
 Every `ENUM-BOOKING-STATUS` value maps to a client-facing label and an explanation of what happens next. `accepted_pending_payment` says the payment is being processed and what to do if it fails.
 
-Actions rendered per status: cancel when cancellable, confirm completion when prompted, dispute when in window, review when eligible.
+Render the existing cancellation and payment recovery actions when the server reports them
+available. The detail route is the entry point for the later completion, dispute and review actions.
 
 TanStack Query with the key factory from `P0-T15`, refetching on focus.
 
 **Acceptance criteria**
 
 - [ ] A client sees only their own bookings, verified at the API.
-- [ ] Bookings are segmented into active, upcoming and past.
+- [ ] Requests and bookings are grouped, deduplicated, ordered and paged under `RULE-CLIENT-BOOKING-VIEWS-01`.
 - [ ] **Every `ENUM-BOOKING-STATUS` value renders a client-facing label and a next-step explanation** — driven from the shared enum tuple so a new status fails the test until handled.
 - [ ] `accepted_pending_payment` explains the payment is processing and what happens on failure.
 - [ ] Available actions match the status; no action is offered that the backend will reject.
@@ -5045,6 +5047,50 @@ TanStack Query with the key factory from `P0-T15`, refetching on focus.
 **Tests** — a status-coverage test driven from the shared tuple; cross-client denial at the API; the action set asserted per status.
 
 **Out of scope** — completion actions (`P4-T10`); ETA (`P4-T06`); reviews (`P4-T15`).
+
+**Read contract examples**
+
+`list_client_bookings` takes `{ "p_segment": "upcoming", "p_cursor": null }`.
+The first page of one owned segment can return:
+
+```json
+{
+  "items": [{
+    "id": "a47bf128-940e-505f-9ddf-49053ad42b6b",
+    "kind": "booking",
+    "bookingType": "scheduled",
+    "status": "paid_confirmed",
+    "scheduledFor": "2026-12-04T01:30:00Z",
+    "statusChangedAt": "2026-12-01T02:15:00Z",
+    "barberName": "Jamie",
+    "serviceName": "Haircut",
+    "servicePriceCents": 4500,
+    "currency": "AUD"
+  }],
+  "nextCursor": null
+}
+```
+
+`get_client_booking` takes `{ "p_booking_id": "a47bf128-940e-505f-9ddf-49053ad42b6b" }`.
+It returns the same booking summary fields, plus the booking address snapshot, the server's verified
+payment and recovery state, and the currently supported owner actions. For the example above, those
+additional fields can be:
+
+```json
+{
+  "serviceAddress": "10 Example Street, Sydney NSW 2000",
+  "paymentPresentation": "captured",
+  "recoveryEndsAt": null,
+  "actions": ["cancel_booking"]
+}
+```
+
+The server derives ownership from the authenticated client. An unknown booking and another client's
+booking yield the same not-found response. List pages use a server-bounded cursor per segment and
+carry summary fields only. A `kind: "request"` row has no linked booking and opens in the existing
+owner request flow.
+The existing cancellation and payment recovery handlers continue to enforce action eligibility.
+Completion, dispute and review controls mount when the respective later slices supply those actions.
 
 **Sync notes** — three tickets mount surfaces inside this detail screen.
 
