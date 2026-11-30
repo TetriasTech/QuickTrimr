@@ -29,6 +29,11 @@ function stableFilters(filters: DiscoveryKeyFilters): DiscoveryKeyFilters {
  * instead of assembling arrays that can drift away from mutation invalidation.
  */
 export const queryKeys = {
+  earnings: {
+    history: (userId: string) => ['earnings', userId, 'history'] as const,
+    payouts: (userId: string, cursor: string | null) =>
+      ['earnings', userId, 'payouts', cursor] as const,
+  },
   availability: {
     state: (userId: string) => ['availability', userId, 'state'] as const,
   },

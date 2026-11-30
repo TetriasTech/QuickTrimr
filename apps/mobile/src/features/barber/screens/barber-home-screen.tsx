@@ -49,6 +49,11 @@ export function BarberHomeScreen() {
         }}
       >
         <Text style={typography.editorial}>Business essentials.</Text>
+        <Button
+          label="Earnings & balance"
+          variant="secondary"
+          onPress={() => router.push('/(barber)/earnings')}
+        />
         <ConnectCard />
       </View>
       <SignOutButton />
