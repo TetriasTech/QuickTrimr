@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import Stripe from 'stripe';
@@ -12,8 +13,8 @@ import { createStripeWebhookHandler } from '../../supabase/functions/stripe-webh
 import { apiJson, assertRawBody, makeUsers } from '../db/api-test-helpers.mjs';
 import { sqlValue as q } from '../db/core-fixtures.mjs';
 import { localStatus } from '../db/local-api.mjs';
-import { projectId } from '../db/local.mjs';
-import { queryLocal as sql } from '../db/verify.mjs';
+import { projectId as defaultProjectId } from '../db/local.mjs';
+import { queryLocal } from '../db/verify.mjs';
 
 const key = process.env.STRIPE_SECRET_KEY ?? '';
 const account = process.env.STRIPE_CONNECT_SANDBOX_ACCOUNT_ID ?? '';
@@ -32,7 +33,15 @@ async function sanitized(call) {
 assert.ok(
   (await sanitized(() => stripe.accounts.retrieveCurrent())).id === account,
 );
-const stack = localStatus();
+const workdir = process.env.QUICKTRIMR_BARBER_CANCEL_TEST_DIR;
+const projectId = workdir ? 'quicktrimr_barber_cancel_test' : defaultProjectId;
+if (workdir) {
+  const config = readFileSync(resolve(workdir, 'supabase/config.toml'), 'utf8');
+  assert.match(config, /^project_id = "quicktrimr_barber_cancel_test"$/m);
+  assert.match(config, /^port = 59321$/m);
+}
+const stack = localStatus(workdir ? { workdir, port: 59321 } : {});
+const sql = (text) => queryLocal(text, projectId);
 const { users, tokens } = await makeUsers(stack, {
   adversarialMetadata: true,
 });
@@ -174,7 +183,6 @@ const preview = (fixture, token = tokens.clientA) =>
 const confirm = (fixture, token, extra = {}) =>
   edge('cancel-booking', token, { bookingId: fixture.bookingId, ...extra });
 async function cancel(fixture, token = tokens.clientA, extra = {}) {
-  if (token !== tokens.clientA) return confirm(fixture, token, extra);
   const quote = await preview(fixture, token);
   if (quote.status !== 200) return quote;
   return confirm(fixture, token, {
@@ -391,7 +399,12 @@ try {
     'scheduledAtMs',
   ]);
   assert.equal((await preview(early, tokens.clientB)).status, 403);
-  assert.equal((await preview(early, tokens.barberA)).status, 403);
+  const earlyBarberQuote = await preview(early, tokens.barberA);
+  assert.equal(earlyBarberQuote.status, 200);
+  assert.equal(earlyBarberQuote.body.recordsReliabilityOffence, false);
+  assert.equal(earlyBarberQuote.body.ruleApplied, 'RULE-CANCEL-02');
+  assert.equal((await confirm(early, tokens.barberA)).status, 422);
+  assert.equal((await preview(early, tokens.barberB)).status, 403);
   assert.equal((await confirm(early, tokens.clientA)).status, 422);
   assert.equal((await stripeRefunds(early)).length, 0);
   const reviewed = { reviewToken: earlyQuote.body.reviewToken };
@@ -408,6 +421,15 @@ try {
   setFixtureAppointment(new Date(Date.now() + 6 * 3_600_000).toISOString());
   try {
     assertRawBody(
+      (
+        await confirm(early, tokens.barberA, {
+          reviewToken: earlyBarberQuote.body.reviewToken,
+        })
+      ).body,
+      { error: 'review_changed' },
+      'Reject an outside-window barber review after crossing the saved cutoff',
+    );
+    assertRawBody(
       (await confirm(early, tokens.clientA, reviewed)).body,
       { error: 'review_changed' },
       'Reject the older full refund quote inside the late window',
@@ -423,6 +445,15 @@ try {
     `update public.bookings set status='completed_by_barber' where id=${q(early.bookingId)};`,
   );
   try {
+    assertRawBody(
+      (
+        await confirm(early, tokens.barberA, {
+          reviewToken: earlyBarberQuote.body.reviewToken,
+        })
+      ).body,
+      { error: 'booking_not_cancellable' },
+      'The barber confirmation also rejects a booking that reached completion',
+    );
     const staleBooking = await confirm(early, tokens.clientA, reviewed);
     assert.equal(staleBooking.status, 409);
     assertRawBody(
@@ -475,6 +506,15 @@ try {
       ).status,
       403,
     );
+    assert.equal(
+      (
+        await rpc('review_barber_booking_cancellation', token, {
+          p_booking_id: early.bookingId,
+          p_actor_id: users.barberA,
+        })
+      ).status,
+      403,
+    );
   }
   pass(
     'API rejected missing auth, unrelated users, internal worker access, invalid identifiers and all private-table CRUD.',
@@ -483,7 +523,12 @@ try {
   for (const [index, actor] of ['clientA', 'barberA'].entries()) {
     const current = index === 0 ? early : await fixture();
     const terms =
-      actor === 'clientA' ? { reviewToken: earlyQuote.body.reviewToken } : {};
+      actor === 'clientA'
+        ? { reviewToken: earlyQuote.body.reviewToken }
+        : {
+            reviewToken: (await preview(current, tokens.barberA)).body
+              .reviewToken,
+          };
     const attempts = await Promise.all(
       Array.from({ length: 8 }, () => confirm(current, tokens[actor], terms)),
     );
@@ -539,7 +584,16 @@ try {
   );
 
   const barberLate = await fixture({ leadHours: 6 });
-  const barberCancelled = await cancel(barberLate, tokens.barberA);
+  const barberQuote = await preview(barberLate, tokens.barberA);
+  assert.equal(barberQuote.status, 200);
+  assert.equal(barberQuote.body.reliability.level, 'watch');
+  assert.equal(barberQuote.body.refundCents, 4503);
+  assert.equal(barberQuote.body.barberInconvenienceCents, 0);
+  assert.equal((await stripeRefunds(barberLate)).length, 0);
+  const barberCancelled = await confirm(barberLate, tokens.barberA, {
+    reviewToken: barberQuote.body.reviewToken,
+  });
+  assert.equal(barberCancelled.body.reliability?.level, 'watch');
   assert.equal(barberCancelled.status, 200);
   assert.equal(barberCancelled.body.ruleApplied, 'RULE-CANCEL-04');
   assert.equal((await cancel(barberLate, tokens.barberA)).status, 409);
@@ -582,6 +636,7 @@ try {
   sql(`insert into public.disputes(id,booking_id,status)
     values(${q(disputeId)},${q(delayed.bookingId)},'open');`);
 
+  localSqlInput('create extension if not exists pg_cron;');
   assert.equal(
     sql(`select count(*) from cron.job where jobname=${q(scheduler)}`),
     '0',
@@ -606,6 +661,9 @@ try {
         import.meta.url,
       ),
       'utf8',
+    ).replace(
+      'supabase_kong_quicktrimr:8000',
+      `supabase_kong_${projectId}:8000`,
     ),
   );
   installed = true;
@@ -664,6 +722,82 @@ try {
   assert.equal((await stripeRefunds(lateFailure)).length, 1);
   pass(
     'Stripe reported failure after success. The signed webhook reversed refund accounting, restored the earning hold, and created one review across replay.',
+  );
+
+  const penaltyFree = await fixture({ leadHours: 48 });
+  const penaltyFreeReceipt = await cancel(penaltyFree, tokens.barberA);
+  assert.equal(penaltyFreeReceipt.status, 200);
+  assert.equal(penaltyFreeReceipt.body.recordsReliabilityOffence, false);
+  assert.equal(penaltyFreeReceipt.body.reliability.level, 'watch');
+  await assertSettled(penaltyFree, 4503, 0, 0);
+
+  const race = await fixture({ leadHours: 6 });
+  const oldReview = await preview(race, tokens.barberA);
+  assert.equal(oldReview.body.reliability.level, 'limited');
+  // A different confirmed cancellation changes the result before the first
+  // booking is confirmed. The original review must have no money or state effect.
+  const secondOffence = await fixture({ leadHours: 5 });
+  assert.equal(
+    (await cancel(secondOffence, tokens.barberA)).body.reliability.level,
+    'limited',
+  );
+  const stale = await confirm(race, tokens.barberA, {
+    reviewToken: oldReview.body.reviewToken,
+  });
+  assertRawBody(
+    stale.body,
+    { error: 'review_changed' },
+    'Stale barber standing review',
+  );
+  assert.equal(stale.status, 409);
+  assert.equal(state(race).booking, 'paid_confirmed');
+  assert.equal(state(race).offences, 0);
+  assert.equal((await stripeRefunds(race)).length, 0);
+
+  const fresh = await preview(race, tokens.barberA);
+  assert.equal(fresh.body.reliability.level, 'restricted');
+  assert.equal(fresh.body.reliability.suspensionReviewEligible, false);
+  const results = await Promise.all(
+    Array.from({ length: 4 }, () =>
+      confirm(race, tokens.barberA, {
+        reviewToken: fresh.body.reviewToken,
+        refundCents: 1,
+        userId: users.barberB,
+      }),
+    ),
+  );
+  assert.deepEqual(
+    results.map((response) => response.status).sort(),
+    [200, 409, 409, 409],
+  );
+  const saved = results.find((response) => response.status === 200).body;
+  assert.equal(saved.reliability.level, fresh.body.reliability.level);
+  await assertSettled(race, 4503, 0, 1);
+  const readBarberStatus = (token) =>
+    rpc('get_barber_booking_status', token, { p_booking_id: race.bookingId });
+  assertRawBody(
+    (await readBarberStatus(tokens.barberA)).body.cancellation,
+    { ...saved, refundStatus: 'succeeded' },
+    'Owner receipt after refresh',
+  );
+  assert.equal((await readBarberStatus(tokens.barberB)).body, null);
+  assert.equal((await readBarberStatus(tokens.clientA)).body, null);
+  const clientView = await rpc('get_client_booking_request', tokens.clientA, {
+    p_request_id: race.requestId,
+  });
+  assert.ok(
+    !Object.hasOwn(clientView.body.booking.cancellation, 'reliability'),
+  );
+
+  const fourth = await fixture({ leadHours: 7 });
+  const fourthReview = await preview(fourth, tokens.barberA);
+  assert.equal(fourthReview.body.reliability.level, 'restricted');
+  assert.equal(fourthReview.body.reliability.suspensionReviewEligible, true);
+  assert.equal(fourthReview.body.reliability.requiresHumanReinstatement, false);
+  assert.equal((await cancel(fourth, tokens.barberA)).status, 200);
+  await assertSettled(fourth, 4503, 0, 1);
+  pass(
+    'Barber previews match actual Watch, Limited and Restricted standing. Early cancellation adds no offence; fourth offence triggers human review. Stale review and four concurrent confirmations prove one refund and one offence, with an owner-only durable receipt.',
   );
 } finally {
   if (installed)

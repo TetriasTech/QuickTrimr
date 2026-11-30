@@ -11,6 +11,7 @@ export async function apiRequest(status, path, token, options = {}) {
       'http://127.0.0.1:56321',
       'http://127.0.0.1:57321',
       'http://127.0.0.1:58321',
+      'http://127.0.0.1:59321',
     ].includes(status.API_URL),
     'Refusing a non-QuickTrimr API.',
   );

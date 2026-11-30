@@ -4675,7 +4675,7 @@ priority: High
 jiraKey: TRIMR-68
 dependsOn: [P0-D03, P0-D04, P0-T14, P3-T07, P3-T12]
 affects: []
-knowledgeBase: [RULE-CANCEL-02, RULE-CANCEL-04, RULE-CANCEL-06, RULE-CANCEL-07, RULE-RELY-01, RULE-RELY-03, RULE-RELY-06, RULE-COPY-01]
+knowledgeBase: [RULE-CANCEL-02, RULE-CANCEL-04, RULE-CANCEL-06, RULE-CANCEL-07, RULE-CANCEL-08, RULE-CANCEL-09, RULE-CANCEL-10, RULE-RELY-01, RULE-RELY-02, RULE-RELY-03, RULE-RELY-06, RULE-RELY-07, RULE-COPY-01]
 blockedByTbc: []
 labels: [quicktrimr, phase-3, mobile]
 ```
@@ -4713,7 +4713,52 @@ Handle a booking that became non-cancellable mid-decision.
 
 **Tests** — the displayed consequence matching what `P3-T12` actually applies; exactly one reliability event where `RULE-CANCEL-04` applies including under a double tap, and none for the outside-window Scheduled case; the mid-decision race.
 
-**Out of scope** — the backend (`P3-T07`); the reliability engine (`P3-T12`); admin reliability management (`P5-T13`).
+**Out of scope** — refund execution and reconciliation (`P3-T07`); standing policy, offence processing and recovery (`P3-T12`); admin reliability management (`P5-T13`).
+
+**Contract example — barber preview and receipt via `cancel-booking`**
+
+Andrew approved this owner-only extension on 2026-11-30 (`RULE-CANCEL-10`). The story owns
+preview, transaction review and receipt projection. The server uses the booking snapshot and
+existing reliability policy.
+
+```jsonc
+// Participating barber requests a read-only preview for an eligible paid booking.
+{ "bookingId": "33333333-3333-4333-8333-333333333333", "preview": true }
+
+// 200 — example of a cancellation that would move standing to Limited.
+{ "bookingId": "33333333-3333-4333-8333-333333333333",
+  "refundCents": 4500, "barberInconvenienceCents": 0,
+  "ruleApplied": "RULE-CANCEL-04", "recordsReliabilityOffence": true,
+  "reliability": { "level": "limited", "availableNowAllowed": false,
+    "cooldownUntil": "2026-11-30T05:00:00Z", "recoveryEligibleAt": "2026-12-30T04:00:00Z",
+    "reviewRequired": false, "suspensionReviewEligible": false, "requiresHumanReinstatement": false },
+  "reviewToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+
+// Confirm the preview. Refund amount and standing stay server-owned.
+{ "bookingId": "33333333-3333-4333-8333-333333333333",
+  "reviewToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+
+// 200 — recorded cancellation, with settlement still pending.
+{ "bookingId": "33333333-3333-4333-8333-333333333333", "status": "cancelled",
+  "refundCents": 4500, "refundStatus": "pending", "barberInconvenienceCents": 0,
+  "platformRetainedCents": 0, "capturedCents": 4500, "ruleApplied": "RULE-CANCEL-04",
+  "recordsReliabilityOffence": true,
+  "reliability": { "level": "limited", "availableNowAllowed": false,
+    "cooldownUntil": "2026-11-30T05:00:05Z", "recoveryEligibleAt": "2026-12-30T04:00:05Z",
+    "reviewRequired": false, "suspensionReviewEligible": false, "requiresHumanReinstatement": false } }
+
+// 409 — the consequence changed or the booking became ineligible.
+{ "error": "review_changed" }
+{ "error": "booking_not_cancellable" }
+```
+
+Preview deadlines are estimates based on the server evaluation time. The server
+rechecks the reviewed consequence in the cancellation transaction, using the engine's
+existing lock order. The confirmation receipt adds the actual owner-only standing and
+whether an offence was recorded to the existing cancellation receipt, while continuing to
+report `refundStatus` separately. An outside-window Scheduled preview uses
+`RULE-CANCEL-02` and `recordsReliabilityOffence: false`. No raw reliability history is
+returned to the mobile app.
 
 **Sync notes** — the consequence shown here is computed by `P3-T12`. If they diverge, the barber is warned of one outcome and given another.
 
