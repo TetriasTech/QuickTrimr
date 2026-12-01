@@ -66,7 +66,11 @@ export function barberBookingsApi(supabase: SupabaseClient, userId: string) {
         supabase,
         userId,
         'get_barber_booking',
-        { p_booking_id: bookingId, p_include_client: includeClient },
+        {
+          p_booking_id: bookingId,
+          p_include_client: includeClient,
+          p_include_travel_actions: true,
+        },
         signal,
       );
       if (error?.code === 'PT404') return null;

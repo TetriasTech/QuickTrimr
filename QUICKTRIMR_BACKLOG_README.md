@@ -5283,7 +5283,7 @@ The barber can tell the client they are on the way or have arrived. The first re
 
 **Scope**
 
-The booking view returns the server's eligible travel actions. Show **I'm on my way** for `mark_on_the_way` and **I've arrived** for `mark_arrived`. Read authoritative state after the request.
+The updated app requests the server's eligible travel actions with `p_include_travel_actions: true` on `get_barber_booking`. Show **I'm on my way** for `mark_on_the_way` and **I've arrived** for `mark_arrived`. Read authoritative state after the request.
 
 Submit only the booking ID. Show the new status and explain to the barber what the client sees. Show ETA unavailable. `P4-T05` adds the point-of-use consent and ETA presentation when the capability is ready.
 

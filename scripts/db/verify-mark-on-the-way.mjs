@@ -379,12 +379,37 @@ async function verifyArrival() {
   const arrive = (bookingId, token = tokens.barberA, extra = {}) =>
     post('/functions/v1/mark-arrived', { bookingId, ...extra }, token);
   const detail = async (id, token = tokens.barberA) => {
-    const result = await rpc('get_barber_booking', id, token);
+    const result = await post(
+      '/rest/v1/rpc/get_barber_booking',
+      {
+        p_booking_id: id,
+        p_include_client: true,
+        p_include_travel_actions: true,
+      },
+      token,
+    );
     assert.equal(result.status, 200);
     return result.body;
   };
   const trip = fixture({ kind: 'available_now' });
-  assert.ok((await detail(trip.id)).actions.includes('mark_on_the_way'));
+  const optedIn = await detail(trip.id);
+  assert.ok(optedIn.actions.includes('mark_on_the_way'));
+  const legacy = await rpc('get_barber_booking', trip.id, tokens.barberA);
+  assert.equal(legacy.status, 200);
+  assertRawBody(
+    legacy.body,
+    { ...optedIn, actions: [] },
+    'Legacy booking RPC response',
+  );
+  const legacyRedacted = await post(
+    '/rest/v1/rpc/get_barber_booking',
+    {
+      p_booking_id: trip.id,
+      p_include_client: false,
+    },
+    tokens.barberA,
+  );
+  assertRawBody(legacyRedacted, legacy, 'Legacy redacted booking RPC');
   assert.ok(
     !(await detail(fixture({ minutes: 180 }).id)).actions.includes(
       'mark_on_the_way',
@@ -473,7 +498,7 @@ async function verifyArrival() {
     );
   }
   console.log(
-    'PASS arrival API authentication, role and ownership denial, field validation, state and payment gates, and server action eligibility.',
+    'PASS legacy and opted-in booking reads, arrival API authentication, role and ownership denial, validation, state and payment gates, and eligibility.',
   );
 
   for (let round = 0; round < 4; round++) {

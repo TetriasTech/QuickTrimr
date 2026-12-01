@@ -85,7 +85,7 @@ returns jsonb language sql security definer set search_path = '' as $$
   select private.record_barber_travel_status(p_booking_id, true);
 $$;
 
-create or replace function public.get_barber_booking(p_booking_id uuid, p_include_client boolean default true)
+create function public.get_barber_booking(p_booking_id uuid, p_include_client boolean, p_include_travel_actions boolean)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   caller uuid := private.require_barber_booking_view();
@@ -137,10 +137,12 @@ begin
         and p.gross_cents = booking.gross_cents and p.commission_cents = booking.commission_cents
         and p.barber_net_cents = booking.barber_net_cents and p.refunded_cents = 0 and p.stripe_charge_id is not null
     );
-  if can_travel and booking.status = 'paid_confirmed' and within_window then
-    actions := array_append(actions, 'mark_on_the_way');
-  elsif can_travel and booking.status = 'on_the_way' then
-    actions := array_append(actions, 'mark_arrived');
+  if p_include_travel_actions and can_travel then
+    if booking.status = 'paid_confirmed' and within_window then
+      actions := array_append(actions, 'mark_on_the_way');
+    elsif booking.status = 'on_the_way' then
+      actions := array_append(actions, 'mark_arrived');
+    end if;
   end if;
 
   if p_include_client and can_travel and within_window then
@@ -168,9 +170,17 @@ begin
 end
 $$;
 
+-- Older mobile builds strictly validate the original action list.
+create or replace function public.get_barber_booking(p_booking_id uuid, p_include_client boolean default true)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select public.get_barber_booking(p_booking_id, p_include_client, false);
+$$;
+
 revoke all on function private.barber_travel_has_hold(uuid),
-  private.record_barber_travel_status(uuid, boolean), public.mark_booking_arrived(uuid)
+  private.record_barber_travel_status(uuid, boolean), public.mark_booking_arrived(uuid),
+  public.get_barber_booking(uuid, boolean, boolean)
   from public, anon, authenticated, service_role;
-grant execute on function public.mark_booking_arrived(uuid) to authenticated;
+grant execute on function public.mark_booking_arrived(uuid),
+  public.get_barber_booking(uuid, boolean, boolean) to authenticated;
 
 commit;
