@@ -34,6 +34,7 @@ export default function BarberBookingStatusRoute() {
           key={userId}
           read={bookings.detail}
           watch={bookings.watch}
+          travel={bookings.travel}
           cancellation={api.cancellation}
           bookingId={validId.success ? validId.data : null}
           userId={userId}

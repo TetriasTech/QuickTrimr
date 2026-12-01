@@ -38,7 +38,13 @@ export const barberBookingPageSchema = z.strictObject({
 export const barberBookingDetailSchema = summarySchema.extend({
   ...barberBookingStatusSchema.pick({ captureNotice: true, cancellation: true })
     .shape,
-  actions: z.array(z.literal('cancel_booking')),
+  actions: z.array(
+    z.union([
+      z.literal('cancel_booking'),
+      z.literal('mark_on_the_way'),
+      z.literal('mark_arrived'),
+    ]),
+  ),
   client: z
     .strictObject({
       displayName: nonEmptyStringSchema.nullable(),

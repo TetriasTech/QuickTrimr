@@ -199,7 +199,7 @@ assert.equal(ownerRecord.grossCents, 4503);
 assert.equal(ownerRecord.barberNetCents, 3603);
 assertRawBody(
   ownerRecord.actions,
-  ['cancel_booking'],
+  ['cancel_booking', 'mark_on_the_way'],
   'Paid cancellation action',
 );
 assert.ok(!JSON.stringify(ownerRecord).includes('Internal test request notes'));

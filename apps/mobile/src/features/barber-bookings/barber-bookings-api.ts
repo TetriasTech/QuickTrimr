@@ -3,7 +3,9 @@ import {
   barberBookingPageSchema,
 } from '@quicktrimr/validation';
 
-import { readOwnedRpc } from '@/lib/api/read-owned-rpc';
+import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
+import { readOwnedRpc, requireOwnedSession } from '@/lib/api/read-owned-rpc';
+import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 
 import type {
   BarberBookingPage,
@@ -13,6 +15,13 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
 export type BookingRefresh = 'connected' | 'unavailable' | 'changed';
 
+const travelFunctions = {
+  mark_on_the_way: 'mark-on-the-way',
+  mark_arrived: 'mark-arrived',
+} as const;
+
+export type BarberTravelAction = keyof typeof travelFunctions;
+
 // Supabase reuses a channel by topic until the previous unsubscribe finishes.
 const closingByClient = new WeakMap<
   SupabaseClient,
@@ -21,6 +30,18 @@ const closingByClient = new WeakMap<
 
 export function barberBookingsApi(supabase: SupabaseClient, userId: string) {
   return {
+    async travel(action: BarberTravelAction, bookingId: string) {
+      const session = await requireOwnedSession(supabase, userId);
+      const result = await invokeEdgeFunction(
+        supabaseEdgeTransport(supabase, session.access_token),
+        travelFunctions[action],
+        { bookingId },
+      );
+      await requireOwnedSession(supabase, userId);
+      if (result.bookingId !== bookingId)
+        throw new Error('Unexpected booking response.');
+      return result;
+    },
     async list(
       segment: ClientBookingSegment,
       cursor: BarberBookingPage['nextCursor'],

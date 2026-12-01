@@ -672,6 +672,22 @@ importers:
         specifier: 2.7.0
         version: 2.7.0
 
+  supabase/functions/mark-arrived:
+    dependencies:
+      '@quicktrimr/shared':
+        specifier: workspace:*
+        version: link:../../../packages/shared
+      '@quicktrimr/validation':
+        specifier: workspace:*
+        version: link:../../../packages/validation
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@types/deno':
+        specifier: 2.7.0
+        version: 2.7.0
+
   supabase/functions/mark-on-the-way:
     dependencies:
       '@quicktrimr/shared':

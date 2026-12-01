@@ -372,3 +372,167 @@ assertEffects(job.id, 'on_the_way', 1);
 console.log(
   'PASS event-write rollback, durable event RLS, and event reads and writes denied through REST.',
 );
+
+if (process.argv.includes('--arrival')) await verifyArrival();
+
+async function verifyArrival() {
+  const arrive = (bookingId, token = tokens.barberA, extra = {}) =>
+    post('/functions/v1/mark-arrived', { bookingId, ...extra }, token);
+  const detail = async (id, token = tokens.barberA) => {
+    const result = await rpc('get_barber_booking', id, token);
+    assert.equal(result.status, 200);
+    return result.body;
+  };
+  const trip = fixture({ kind: 'available_now' });
+  assert.ok((await detail(trip.id)).actions.includes('mark_on_the_way'));
+  assert.ok(
+    !(await detail(fixture({ minutes: 180 }).id)).actions.includes(
+      'mark_on_the_way',
+    ),
+  );
+  assert.ok(
+    !(await detail(fixture({ proof: false }).id)).actions.includes(
+      'mark_on_the_way',
+    ),
+  );
+  assertRawBody(
+    await arrive(trip.id),
+    expectedError(409, 'invalid_status_transition'),
+    'Arrival before departure',
+  );
+  assert.equal((await mark({ bookingId: trip.id })).status, 200);
+  assertRawBody(
+    (await detail(trip.id)).actions,
+    ['mark_arrived'],
+    'On-the-way action eligibility',
+  );
+  assert.equal((await arrive(trip.id, null)).status, 401);
+  assert.equal((await arrive(trip.id, 'bad-jwt')).status, 401);
+  for (const token of [tokens.clientA, tokens.admin]) {
+    assertRawBody(
+      await arrive(trip.id, token),
+      expectedError(403, 'forbidden'),
+      'Role denial',
+    );
+  }
+  assertRawBody(
+    await arrive(trip.id, tokens.barberB),
+    expectedError(404, 'booking_not_found'),
+    'Other barber denial',
+  );
+  assert.equal(
+    (await rpc('mark_booking_arrived', trip.id, tokens.barberB)).status,
+    404,
+  );
+  assert.equal(
+    (await rpc('mark_booking_arrived', trip.id, tokens.clientA)).status,
+    403,
+  );
+  for (const [id, extra, field] of [
+    ['bad-id', {}, 'bookingId'],
+    [trip.id, { lat: -33, lng: 151 }, '_request'],
+  ]) {
+    const invalid = await arrive(id, tokens.barberA, extra);
+    assert.equal(invalid.status, 422);
+    assert.equal(invalid.body.error, 'validation_failed');
+    assertRawBody(
+      Object.keys(invalid.body.fields),
+      [field],
+      'Arrival field-level validation',
+    );
+  }
+
+  const unpaid = fixture({ status: 'on_the_way', proof: false });
+  const dispute = fixture({ status: 'on_the_way' });
+  const hold = fixture({ status: 'on_the_way' });
+  sql(`insert into public.disputes(booking_id,status) values (${q(dispute.id)}, 'open');
+    insert into private.stripe_payment_reviews(payment_id,source,object_id,observed_cents,provider_status)
+      values(${q(hold.paymentId)}, 'bank_dispute', ${q('dp_' + hold.paymentId.replaceAll('-', ''))}, 4503, 'needs_response');`);
+  for (const { id } of [
+    unpaid,
+    dispute,
+    hold,
+    fixture({ status: 'on_the_way', requestStatus: 'cancelled' }),
+  ]) {
+    assert.ok(!(await detail(id)).actions.includes('mark_arrived'));
+    assertRawBody(
+      await arrive(id),
+      expectedError(409, 'invalid_status_transition'),
+      'Ineligible arrival',
+    );
+  }
+  for (const status of BOOKING_STATUS.filter(
+    (status) => status !== 'on_the_way',
+  )) {
+    const { id } = fixture({ status });
+    assert.ok(!(await detail(id)).actions.includes('mark_arrived'));
+    assertRawBody(
+      await arrive(id),
+      expectedError(409, 'invalid_status_transition'),
+      status,
+    );
+  }
+  console.log(
+    'PASS arrival API authentication, role and ownership denial, field validation, state and payment gates, and server action eligibility.',
+  );
+
+  for (let round = 0; round < 4; round++) {
+    const id = round === 0 ? trip.id : fixture({ status: 'on_the_way' }).id;
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => arrive(id)),
+    );
+    assert.equal(results.filter(({ status }) => status === 200).length, 1);
+    for (const result of results) {
+      assertRawBody(
+        result,
+        result.status === 200
+          ? { status: 200, body: { bookingId: id, status: 'arrived' } }
+          : expectedError(409, 'invalid_status_transition'),
+        'Parallel arrival',
+      );
+    }
+    const effects = JSON.parse(
+      sql(`select jsonb_build_object(
+      'history', (select jsonb_agg(jsonb_build_array(from_status,to_status,actor_id,actor_role,reason))
+        from public.booking_status_history where booking_id=${q(id)} and to_status='arrived'),
+      'audit', (select jsonb_agg(jsonb_build_array(actor_id, actor_role, previous_value, new_value, reason, metadata))
+        from public.audit_logs where entity_id=${q(id)} and action='booking.arrived'),
+      'newNoticeCount', (select count(*) from private.booking_on_the_way_events where booking_id=${q(id)})
+    );`),
+    );
+    assertRawBody(
+      effects,
+      {
+        history: [
+          ['on_the_way', 'arrived', users.barberA, 'barber', 'RULE-ETA-08'],
+        ],
+        audit: [
+          [
+            users.barberA,
+            'barber',
+            { status: 'on_the_way' },
+            { status: 'arrived' },
+            'RULE-ETA-08',
+            null,
+          ],
+        ],
+        newNoticeCount: round === 0 ? 1 : 0,
+      },
+      'One arrival and safe history and audit',
+    );
+    const clientRead = await rpc('get_client_booking', id, tokens.clientA);
+    assert.equal(clientRead.status, 200);
+    assert.equal(
+      clientBookingDetailSchema.parse(clientRead.body).status,
+      'arrived',
+    );
+    assert.equal(
+      (await rpc('get_client_booking', id, tokens.clientB)).status,
+      404,
+    );
+    assert.ok(!(await detail(id)).actions.includes('mark_arrived'));
+  }
+  console.log(
+    'PASS four five-way arrival races. Owning client read Arrived, and each race produced a single history and audit record.',
+  );
+}
