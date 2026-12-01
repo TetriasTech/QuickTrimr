@@ -171,3 +171,6 @@ verify_jwt = true
 
 [functions.mark-on-the-way]
 verify_jwt = true
+
+[functions.mark-arrived]
+verify_jwt = true

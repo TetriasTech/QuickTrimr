@@ -17,6 +17,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import * as Linking from 'expo-linking';
 import { Alert } from 'react-native';
 
 import { BarberBookingStatusScreen } from '../src/features/barber-inbox/barber-booking-status-screen';
@@ -32,6 +33,11 @@ import type {
   BarberRequestInboxWithJobSlot,
   OwnAvailableNowState,
 } from '@quicktrimr/validation';
+
+jest.mock('expo-linking', () => ({
+  ...jest.requireActual('expo-linking'),
+  openURL: jest.fn().mockResolvedValue(undefined),
+}));
 
 const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const bookingId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -827,6 +833,153 @@ const privateClient = {
   },
   accessNotes: 'Use the synthetic side entry.',
 };
+
+async function openTravelBooking() {
+  const initial = barberBookingDetailSchema.parse({
+    ...bookingDetail,
+    status: 'paid_confirmed',
+    actions: ['mark_on_the_way'],
+    client: privateClient,
+  });
+  const api = mockApi();
+  const travel = jest.fn<
+    ReturnType<BarberBookingsApi['travel']>,
+    Parameters<BarberBookingsApi['travel']>
+  >();
+  let event!: (value: BookingRefresh) => void;
+  const watch: BarberBookingsApi['watch'] = (_id, notify) => {
+    event = notify;
+    return () => undefined;
+  };
+  api.readBookingDetail.mockResolvedValue(initial);
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  await render(
+    <QueryClientProvider client={cache}>
+      <BarberBookingStatusScreen
+        read={api.readBookingDetail}
+        watch={watch}
+        travel={travel}
+        bookingId={bookingId}
+        userId={userId}
+        focused
+        onInbox={jest.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  await act(async () => event('connected'));
+  await screen.findByRole('button', { name: 'Directions' });
+  return { api, travel, event, initial };
+}
+
+test('travel actions wait for server results, reconcile a failure, and report arrival', async () => {
+  const { api, travel, initial } = await openTravelBooking();
+  const departureLabel = 'I’m on my way';
+  const arrivalLabel = 'I’ve arrived';
+  let rejectDeparture!: (error: Error) => void;
+  travel.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        rejectDeparture = reject;
+      }),
+  );
+  expect(screen.queryByRole('button', { name: arrivalLabel })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: departureLabel }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: departureLabel })).toBeDisabled(),
+  );
+  await act(async () => rejectDeparture(new Error('Synthetic failure')));
+  expect(
+    await screen.findByText(/Could not confirm the update/),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText(/ETA unavailable/)).toBeNull();
+
+  travel.mockImplementationOnce(async () => {
+    api.readBookingDetail.mockResolvedValue({
+      ...initial,
+      status: 'on_the_way',
+      actions: ['mark_arrived'],
+    });
+    return {
+      bookingId,
+      status: 'on_the_way',
+      etaMinutes: null,
+      etaUnavailable: true,
+    };
+  });
+  await fireEvent.press(
+    await screen.findByRole('button', { name: departureLabel }),
+  );
+  expect(travel).toHaveBeenLastCalledWith('mark_on_the_way', bookingId);
+  expect(
+    await screen.findByText(
+      /ETA unavailable\. Your client can see that you’re on the way/,
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: departureLabel })).toBeNull();
+
+  travel.mockImplementationOnce(async () => {
+    api.readBookingDetail.mockResolvedValue({
+      ...initial,
+      status: 'arrived',
+      actions: [],
+    });
+    return { bookingId, status: 'arrived' };
+  });
+  await fireEvent.press(
+    await screen.findByRole('button', { name: arrivalLabel }),
+  );
+  expect(travel).toHaveBeenLastCalledWith('mark_arrived', bookingId);
+  expect(
+    await screen.findByText(/Your client can see that you’ve arrived/),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: arrivalLabel })).toBeNull();
+});
+
+test('directions use the freshly authorized street destination alone and stop after redaction', async () => {
+  const { api, event, initial } = await openTravelBooking();
+  const openURL = jest.mocked(Linking.openURL);
+  openURL.mockClear();
+  api.readBookingDetail.mockResolvedValueOnce({
+    ...initial,
+    client: {
+      ...privateClient,
+      address: { ...privateClient.address, line1: '20 Example Street' },
+    },
+  });
+  await fireEvent.press(screen.getByRole('button', { name: 'Directions' }));
+  await waitFor(() =>
+    expect(openURL).toHaveBeenCalledWith(
+      'https://www.google.com/maps/dir/?api=1&destination=20%20Example%20Street%2C%20Carlton%20VIC%203053%2C%20Australia',
+    ),
+  );
+  api.readBookingDetail.mockResolvedValue({
+    ...bookingDetail,
+    status: 'cancelled',
+  });
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Directions' }),
+  );
+  expect(
+    await screen.findByText(/Could not open directions/),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Directions' })).toBeNull();
+  expect(openURL).toHaveBeenCalledTimes(1);
+  await act(async () => event('unavailable'));
+  expect(screen.queryByRole('button', { name: 'I’m on my way' })).toBeNull();
+});
+
+test('paid status alone does not make the travel action eligible', async () => {
+  const { api, event, initial, travel } = await openTravelBooking();
+  api.readBookingDetail.mockResolvedValue({ ...initial, actions: [] });
+  await act(async () => event('changed'));
+  expect(
+    await screen.findByRole('button', { name: 'Directions' }),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'I’m on my way' })).toBeNull();
+  expect(travel).not.toHaveBeenCalled();
+});
 
 test('removes contact details while rechecking a remote booking change', async () => {
   const api = mockApi();

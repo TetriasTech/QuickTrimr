@@ -525,11 +525,18 @@ export const CONTRACT_DETAILS = {
     [notFound, transition],
   ),
   'mark-arrived': user(
-    'P4-T03',
+    'P4-T04',
     [b],
-    ['ADR-010', 'RULE-ETA-01'],
-    'Assigned barber and valid active transition only; history/audit server-side. No client-selected status.',
-    [notFound, transition],
+    ['ADR-010', 'ADR-013', 'RULE-ETA-08'],
+    'Assigned barber only, from on_the_way with verified captured payment and no open dispute or payment review hold. Accepts the booking ID without location. Writes status history and audit atomically.',
+    [
+      error(
+        404,
+        'booking_not_found',
+        'Booking is missing or belongs to another barber.',
+      ),
+      transition,
+    ],
   ),
   'mark-job-complete-by-barber': user(
     'P4-T07',

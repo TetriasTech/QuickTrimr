@@ -10,8 +10,14 @@ import {
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
-import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  focusManager,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Text } from 'react-native';
 
 import { BarberBookingMoney } from '@/features/barber-bookings/barber-money';
@@ -25,7 +31,10 @@ import {
 } from './barber-cancellation-control';
 
 import type { BarberInboxApi } from './barber-inbox-api';
-import type { BarberBookingsApi } from '@/features/barber-bookings/barber-bookings-api';
+import type {
+  BarberBookingsApi,
+  BarberTravelAction,
+} from '@/features/barber-bookings/barber-bookings-api';
 import type { BarberBookingDetail } from '@quicktrimr/validation';
 
 const subscribeAppFocus = (listener: () => void) =>
@@ -35,6 +44,7 @@ const isForeground = () => focusManager.isFocused();
 type Props = {
   read: BarberBookingsApi['detail'];
   watch?: BarberBookingsApi['watch'];
+  travel?: BarberBookingsApi['travel'];
   cancellation?: BarberInboxApi['cancellation'];
   bookingId: string | null;
   userId: string;
@@ -44,8 +54,12 @@ type Props = {
 
 function ClientDetails({
   client,
+  onDirections,
+  opening,
 }: {
   client: NonNullable<BarberBookingDetail['client']>;
+  onDirections: () => void;
+  opening: boolean;
 }) {
   const { typography } = useTheme();
   const { address } = client;
@@ -72,6 +86,12 @@ function ClientDetails({
           <Text style={typography.body}>{client.accessNotes}</Text>
         </>
       ) : null}
+      <Button
+        label="Directions"
+        variant="secondary"
+        loading={opening}
+        onPress={onDirections}
+      />
     </Card>
   );
 }
@@ -110,11 +130,13 @@ function ForegroundBooking({
   userId,
   read,
   watch,
+  travel,
   cancellation,
   onInbox,
 }: Omit<Props, 'bookingId' | 'focused'> & { bookingId: string }) {
   const { typography } = useTheme();
   const cache = useQueryClient();
+  const addressRevision = useRef(0);
   const [view, setView] = useState<{
     connection: 'connecting' | 'connected' | 'unavailable';
     revision: number;
@@ -123,14 +145,17 @@ function ForegroundBooking({
     if (!watch) return;
     let watching = true;
     const stop = watch(bookingId, (event) => {
-      if (watching)
+      if (watching) {
+        addressRevision.current += 1;
         setView((previous) => ({
           connection: event === 'changed' ? previous.connection : event,
           revision: previous.revision + 1,
         }));
+      }
     });
     return () => {
       watching = false;
+      addressRevision.current += 1;
       stop();
     };
   }, [watch, bookingId]);
@@ -150,14 +175,61 @@ function ForegroundBooking({
   });
   const booking = query.data;
   const failed = query.isError || query.fetchStatus === 'paused';
+  const verifiedView =
+    query.isFetchedAfterMount && !query.isFetching && !failed;
   const client =
-    view.connection === 'connected' &&
-    query.isFetchedAfterMount &&
-    !query.isFetching &&
-    !failed
+    view.connection === 'connected' && verifiedView
       ? booking?.client
       : undefined;
   const refresh = () => query.refetch().catch(() => undefined);
+  const transition = useMutation({
+    mutationFn: async (action: BarberTravelAction) => {
+      if (!travel) throw new Error('Travel action unavailable.');
+      return travel(action, bookingId);
+    },
+    onSettled: () =>
+      Promise.all([
+        cache.invalidateQueries({ queryKey: statusKey.slice(0, -1) }),
+        cache.invalidateQueries({
+          queryKey: queryKeys.bookings.barberLists(userId),
+        }),
+      ]),
+    networkMode: 'always',
+    retry: false,
+  });
+  const directions = useMutation({
+    mutationFn: async () => {
+      const revision = addressRevision.current;
+      const { data } = await query.refetch({ throwOnError: true });
+      if (
+        !isForeground() ||
+        revision !== addressRevision.current ||
+        !data?.client
+      )
+        throw new Error('Service address unavailable.');
+      const { line1, suburb, state, postcode } = data.client.address;
+      const destination = `${line1}, ${suburb} ${state} ${postcode}, Australia`;
+      await Linking.openURL(
+        'https://www.google.com/maps/dir/?api=1&destination=' +
+          encodeURIComponent(destination),
+      );
+    },
+    networkMode: 'always',
+    retry: false,
+  });
+  const statusAction =
+    booking?.status === BOOKING_STATUS_VALUE.PAID_CONFIRMED
+      ? 'mark_on_the_way'
+      : booking?.status === BOOKING_STATUS_VALUE.ON_THE_WAY
+        ? 'mark_arrived'
+        : null;
+  const action =
+    travel &&
+    verifiedView &&
+    statusAction &&
+    booking?.actions.includes(statusAction)
+      ? statusAction
+      : null;
 
   return (
     <Screen edges={['right', 'bottom', 'left']} scroll>
@@ -183,6 +255,16 @@ function ForegroundBooking({
             {bookingAppointment(booking)}
           </Text>
           <BarberBookingMoney booking={booking} />
+          {booking.status === BOOKING_STATUS_VALUE.ON_THE_WAY ? (
+            <Text style={typography.body}>
+              ETA unavailable. Your client can see that you’re on the way.
+            </Text>
+          ) : null}
+          {booking.status === BOOKING_STATUS_VALUE.ARRIVED ? (
+            <Text style={typography.body}>
+              Your client can see that you’ve arrived.
+            </Text>
+          ) : null}
           {booking.captureNotice &&
           booking.status !== BOOKING_STATUS_VALUE.CANCELLED ? (
             <PaymentCaptureNotice
@@ -198,7 +280,36 @@ function ForegroundBooking({
           ) : null}
         </Card>
       ) : null}
-      {client ? <ClientDetails client={client} /> : null}
+      {action ? (
+        <Button
+          label={
+            action === 'mark_on_the_way' ? 'I’m on my way' : 'I’ve arrived'
+          }
+          loading={transition.isPending}
+          disabled={directions.isPending}
+          onPress={() => transition.mutate(action)}
+        />
+      ) : null}
+      {transition.isError ? (
+        <Text accessibilityRole="alert" style={typography.body}>
+          Could not confirm the update. Check the booking status before trying
+          again.
+        </Text>
+      ) : null}
+      {client ? (
+        <ClientDetails
+          client={client}
+          opening={directions.isPending}
+          onDirections={() => directions.mutate()}
+        />
+      ) : directions.isPending ? (
+        <LoadingState message="Checking service address…" />
+      ) : null}
+      {directions.isError ? (
+        <Text accessibilityRole="alert" style={typography.body}>
+          Could not open directions. Check the service address and try again.
+        </Text>
+      ) : null}
       {booking && watch && view.connection === 'unavailable' && !failed ? (
         <Text style={typography.caption}>
           Client details need a live connection.
@@ -216,7 +327,11 @@ function ForegroundBooking({
           key={bookingId}
           api={cancellation}
           bookingId={bookingId}
-          eligible={!failed && booking.actions.includes('cancel_booking')}
+          eligible={
+            !failed &&
+            !transition.isPending &&
+            booking.actions.includes('cancel_booking')
+          }
           onRecorded={async (receipt) => {
             await cache.cancelQueries({ queryKey: statusKey, exact: true });
             cache.setQueryData<BarberBookingDetail | null>(

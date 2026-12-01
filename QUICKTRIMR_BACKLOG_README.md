@@ -5271,37 +5271,38 @@ phase: 4
 priority: High
 jiraKey: TRIMR-76
 dependsOn: [P4-T02, P4-T03]
-affects: [P4-T05]
-knowledgeBase: [ADR-004, RULE-ETA-01, RULE-ETA-05, RULE-ETA-07, RULE-COPY-01]
-blockedByTbc: []
+affects: [P4-T05, P4-T07]
+knowledgeBase: [ADR-004, ADR-010, ADR-013, RULE-BARBER-BOOKING-DETAILS-01, RULE-ETA-01, RULE-ETA-05, RULE-ETA-06, RULE-ETA-07, RULE-ETA-08, RULE-COPY-01]
+blockedByTbc: [TBC-MARK-ARRIVED-POLICY]
 labels: [quicktrimr, phase-4, mobile, maps]
 ```
 
 **Context**
 
-The barber can tell the client they are on the way. The first release shares booking status under `RULE-ETA-07`.
+The barber can tell the client they are on the way or have arrived. The first release shares booking status under `RULE-ETA-07` and `RULE-ETA-08`.
 
 **Scope**
 
-An "I'm on my way" action on an eligible booking, visible only in a valid status.
+The updated app requests the server's eligible travel actions with `p_include_travel_actions: true` on `get_barber_booking`. Show **I'm on my way** for `mark_on_the_way` and **I've arrived** for `mark_arrived`. Read authoritative state after the request.
 
 Submit only the booking ID. Show the new status and explain to the barber what the client sees. Show ETA unavailable. `P4-T05` adds the point-of-use consent and ETA presentation when the capability is ready.
 
-A route or navigation handoff to the client's address.
+**Directions** opens an external map only after an explicit tap and a fresh, authorized read of the service address. Send the routing destination with contact information and access notes excluded.
 
-Marking arrived where that transition is used.
+Implement `mark-arrived` under `RULE-ETA-08`. The assigned barber sends `{ "bookingId": "33333333-3333-4333-8333-333333333333" }`. Success returns `{ "bookingId": "33333333-3333-4333-8333-333333333333", "status": "arrived" }`. Otherwise return the shared error envelope, including `409 invalid_status_transition` for invalid or repeated transitions.
 
 **Acceptance criteria**
 
-- [ ] The action appears only when the booking status permits it.
-- [ ] The action submits only the booking ID and requests no location permission.
+- [ ] Each travel action appears only when the server permits it for the current booking status.
+- [ ] Both actions submit only the booking ID and request no location permission.
 - [ ] The result shows ETA unavailable and explains that the client can see the booking status.
-- [ ] Navigation handoff to the address works.
+- [ ] Navigation handoff works with a freshly authorized destination and excludes contact information and access notes.
 - [ ] Loading and error states exist; a failed call does not leave the UI showing on-the-way.
+- [ ] An eligible arrival writes the status, history and audit exactly once, and the owning client reads `arrived`. Other roles and barbers, ineligible bookings and repeat requests are rejected.
 
-**Tests** — status change with location permission untouched; action visibility per status; no copy implying live tracking.
+**Tests** — status changes with location permission untouched, action visibility per status, no copy implying live tracking, navigation handoff and revocation, invalid transitions and direct API role and ownership denial, and parallel arrival requests.
 
-**Out of scope** — the function (`P4-T03`); location consent and ETA (`P4-T05`).
+**Out of scope** — changes to the approved on-the-way behavior (`P4-T03`), location consent and ETA (`P4-T05`), and job completion (`P4-T07`).
 
 ---
 

@@ -1498,11 +1498,11 @@ Request (decoded envelope only for Stripe):
 
 ### mark-arrived
 
-Owner ticket: P4-T03. Caller: **user**. Roles: barber.
+Owner ticket: P4-T04. Caller: **user**. Roles: barber.
 
-Rules: `ADR-010`, `RULE-ETA-01`.
+Rules: `ADR-010`, `ADR-013`, `RULE-ETA-08`.
 
-Assigned barber and valid active transition only; history/audit server-side. No client-selected status.
+Assigned barber only, from on_the_way with verified captured payment and no open dispute or payment review hold. Accepts the booking ID without location. Writes status history and audit atomically.
 
 Shared request schema: `markArrivedRequestSchema`.
 Shared response schema: `markArrivedResponseSchema`.
@@ -1531,7 +1531,7 @@ Request (decoded envelope only for Stripe):
 | 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
-| 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
+| 404 | `{"error":"booking_not_found"}` | Booking is missing or belongs to another barber. |
 | 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
 
 ### mark-job-complete-by-barber
