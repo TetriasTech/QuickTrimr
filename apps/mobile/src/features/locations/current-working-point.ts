@@ -5,6 +5,10 @@ import * as Location from 'expo-location';
 export async function currentWorkingPoint() {
   const permission = await Location.requestForegroundPermissionsAsync();
   if (!permission.granted) return null;
+  return readCurrentForegroundPoint();
+}
+
+export async function readCurrentForegroundPoint() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const position = await Promise.race([

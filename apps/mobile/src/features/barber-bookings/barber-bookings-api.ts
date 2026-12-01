@@ -10,10 +10,12 @@ import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 import type {
   BarberBookingPage,
   ClientBookingSegment,
+  ContractRequest,
 } from '@quicktrimr/validation';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
-export type BookingRefresh = 'connected' | 'unavailable' | 'changed';
+export type BookingRefresh =
+  'connected' | 'unavailable' | 'changed' | 'eta-due';
 
 const travelFunctions = {
   mark_on_the_way: 'mark-on-the-way',
@@ -29,7 +31,45 @@ const closingByClient = new WeakMap<
 >();
 
 export function barberBookingsApi(supabase: SupabaseClient, userId: string) {
+  const pausing = new Map<string, Promise<unknown>>();
+
+  async function requestEta(
+    input: ContractRequest<'update-eta'>,
+    signal?: AbortSignal,
+  ) {
+    const session = await requireOwnedSession(supabase, userId);
+    if (signal?.aborted) throw signal.reason;
+    const result = await invokeEdgeFunction(
+      supabaseEdgeTransport(supabase, session.access_token, signal),
+      'update-eta',
+      input,
+    );
+    await requireOwnedSession(supabase, userId);
+    if (result.bookingId !== input.bookingId)
+      throw new Error('Unexpected booking response.');
+    return result;
+  }
+
   return {
+    async eta(input: ContractRequest<'update-eta'>, signal?: AbortSignal) {
+      const { bookingId } = input;
+      const previousPause = pausing.get(bookingId);
+      if (input.action !== 'pause') {
+        await previousPause;
+        return requestEta(input, signal);
+      }
+      // The next foreground visit must not race this visit's cleanup.
+      const request = (previousPause ?? Promise.resolve()).then(() =>
+        requestEta(input, signal),
+      );
+      const settled = request.catch(() => undefined);
+      pausing.set(bookingId, settled);
+      try {
+        return await request;
+      } finally {
+        if (pausing.get(bookingId) === settled) pausing.delete(bookingId);
+      }
+    },
     async travel(action: BarberTravelAction, bookingId: string) {
       const session = await requireOwnedSession(supabase, userId);
       const result = await invokeEdgeFunction(
@@ -100,6 +140,9 @@ export function barberBookingsApi(supabase: SupabaseClient, userId: string) {
         channel
           .on('broadcast', { event: 'booking-changed' }, () => {
             if (active) onRefresh('changed');
+          })
+          .on('broadcast', { event: 'eta-due' }, () => {
+            if (active) onRefresh('eta-due');
           })
           .subscribe((state) => {
             if (active)

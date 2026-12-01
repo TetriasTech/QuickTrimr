@@ -1,0 +1,20 @@
+{
+  "name": "@quicktrimr/function-update-eta",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@quicktrimr/domain": "workspace:*",
+    "@quicktrimr/shared": "workspace:*",
+    "@quicktrimr/validation": "workspace:*",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/deno": "2.7.0"
+  }
+}

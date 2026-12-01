@@ -18,6 +18,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import * as Linking from 'expo-linking';
+import * as Location from 'expo-location';
 import { Alert } from 'react-native';
 
 import { BarberBookingStatusScreen } from '../src/features/barber-inbox/barber-booking-status-screen';
@@ -37,6 +38,12 @@ import type {
 jest.mock('expo-linking', () => ({
   ...jest.requireActual('expo-linking'),
   openURL: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock('expo-location', () => ({
+  Accuracy: { High: 4 },
+  requestForegroundPermissionsAsync: jest.fn(),
+  getForegroundPermissionsAsync: jest.fn(),
+  getCurrentPositionAsync: jest.fn(),
 }));
 
 const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -834,7 +841,7 @@ const privateClient = {
   accessNotes: 'Use the synthetic side entry.',
 };
 
-async function openTravelBooking() {
+async function openTravelBooking(eta?: BarberBookingsApi['eta']) {
   const initial = barberBookingDetailSchema.parse({
     ...bookingDetail,
     status: 'paid_confirmed',
@@ -861,6 +868,7 @@ async function openTravelBooking() {
         read={api.readBookingDetail}
         watch={watch}
         travel={travel}
+        {...(eta ? { eta } : {})}
         bookingId={bookingId}
         userId={userId}
         focused
@@ -872,6 +880,88 @@ async function openTravelBooking() {
   await screen.findByRole('button', { name: 'Directions' });
   return { api, travel, event, initial };
 }
+
+test('foreground ETA needs permission, a fresh permit and a successful route', async () => {
+  const permission = jest.mocked(Location.requestForegroundPermissionsAsync);
+  const currentPermission = jest.mocked(Location.getForegroundPermissionsAsync);
+  const gps = jest.mocked(Location.getCurrentPositionAsync);
+  const granted = { granted: true } as Location.LocationPermissionResponse;
+  const denied = { ...granted, granted: false };
+  currentPermission.mockResolvedValue(granted);
+  gps.mockResolvedValue({
+    coords: { latitude: -33.8687, longitude: 151.206 },
+  } as Location.LocationObject);
+  const samplePermit = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const unavailable = {
+    bookingId,
+    etaMinutes: null,
+    etaUpdatedAt: null,
+    etaExpiresAt: null,
+    sharing: false,
+  } as const;
+  const eta = jest.fn<
+    ReturnType<BarberBookingsApi['eta']>,
+    Parameters<BarberBookingsApi['eta']>
+  >();
+  eta.mockImplementation(async (input) => {
+    if (input.action === 'start')
+      return { ...unavailable, sharing: true, samplePermit };
+    if (input.action === 'sample')
+      return {
+        bookingId,
+        etaMinutes: 3,
+        etaUpdatedAt: new Date().toISOString(),
+        etaExpiresAt: new Date(Date.now() + 180000).toISOString(),
+      };
+    return unavailable;
+  });
+  const { api, event, initial } = await openTravelBooking(eta);
+  api.readBookingDetail.mockResolvedValue({
+    ...initial,
+    status: 'on_the_way',
+    actions: ['mark_arrived'],
+  });
+  await act(async () => event('changed'));
+  const shareButton = () => screen.getByRole('button', { name: 'Share ETA' });
+  await waitFor(() => expect(shareButton()).toBeEnabled());
+  expect(permission).not.toHaveBeenCalled();
+  expect(gps).not.toHaveBeenCalled();
+
+  permission.mockResolvedValueOnce(denied);
+  await fireEvent.press(shareButton());
+  expect(
+    await screen.findByText(/Location permission is needed/),
+  ).toBeVisible();
+  expect(gps).not.toHaveBeenCalled();
+  expect(eta.mock.calls.map(([input]) => input.action)).toEqual(['prepare']);
+  expect(screen.getByRole('button', { name: 'I’ve arrived' })).toBeVisible();
+
+  permission.mockResolvedValueOnce(granted);
+  await fireEvent.press(shareButton());
+  expect(await screen.findByText('3 min')).toBeVisible();
+  expect(screen.getByText('Google Maps')).toBeVisible();
+  expect(eta.mock.calls.map(([input]) => input.action)).toEqual([
+    'prepare',
+    'start',
+    'sample',
+  ]);
+  expect(eta.mock.calls.at(-1)?.[0]).toEqual({
+    bookingId,
+    action: 'sample',
+    samplePermit,
+    lat: -33.8687,
+    lng: 151.206,
+  });
+  expect(gps).toHaveBeenCalledTimes(1);
+  await act(async () => event('eta-due'));
+  expect(await screen.findByText('ETA unavailable.')).toBeVisible();
+  expect(screen.queryByText('3 min')).toBeNull();
+  expect(gps).toHaveBeenCalledTimes(1);
+
+  await act(async () => focusManager.setFocused(false));
+  await waitFor(() => expect(eta.mock.calls.at(-1)?.[0].action).toBe('pause'));
+  expect(screen.queryByRole('button', { name: 'Share ETA' })).toBeNull();
+});
 
 test('travel actions wait for server results, reconcile a failure, and report arrival', async () => {
   const { api, travel, initial } = await openTravelBooking();

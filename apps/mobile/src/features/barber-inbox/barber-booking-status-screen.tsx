@@ -17,9 +17,17 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import * as Location from 'expo-location';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Text } from 'react-native';
 
+import { BarberEtaCard } from '@/features/barber-bookings/barber-eta-card';
 import { BarberBookingMoney } from '@/features/barber-bookings/barber-money';
 import { bookingAppointment } from '@/features/bookings/booking-time';
 import { PaymentCaptureNotice } from '@/features/payment-authorisation/payment-capture-notice';
@@ -41,10 +49,13 @@ const subscribeAppFocus = (listener: () => void) =>
   focusManager.subscribe(listener);
 const isForeground = () => focusManager.isFocused();
 
+type EtaPermission = 'pending' | 'granted' | 'denied' | null;
+
 type Props = {
   read: BarberBookingsApi['detail'];
   watch?: BarberBookingsApi['watch'];
   travel?: BarberBookingsApi['travel'];
+  eta?: BarberBookingsApi['eta'];
   cancellation?: BarberInboxApi['cancellation'];
   bookingId: string | null;
   userId: string;
@@ -97,17 +108,54 @@ function ClientDetails({
 }
 
 export function BarberBookingStatusScreen(props: Props) {
+  return (
+    <BookingFocusScope
+      key={JSON.stringify([props.userId, props.bookingId, props.focused])}
+      {...props}
+    />
+  );
+}
+
+function BookingFocusScope(props: Props) {
   const foreground = useSyncExternalStore(
     subscribeAppFocus,
     isForeground,
     isForeground,
   );
+  const [permission, setPermission] = useState<EtaPermission>(null);
+  const permissionRequest = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      permissionRequest.current?.abort();
+      permissionRequest.current = null;
+    },
+    [],
+  );
+  const shareEta = useCallback(async () => {
+    if (permissionRequest.current) return;
+    const request = new AbortController();
+    permissionRequest.current = request;
+    setPermission('pending');
+    try {
+      const result = await Location.requestForegroundPermissionsAsync();
+      if (!request.signal.aborted)
+        setPermission(result.granted ? 'granted' : 'denied');
+    } catch {
+      if (!request.signal.aborted) setPermission('denied');
+    } finally {
+      if (permissionRequest.current === request)
+        permissionRequest.current = null;
+    }
+  }, []);
+  const clearEtaPermission = useCallback(() => setPermission(null), []);
   if (props.focused && foreground && props.bookingId)
     return (
       <ForegroundBooking
-        key={props.userId + props.bookingId}
         {...props}
         bookingId={props.bookingId}
+        etaPermission={permission}
+        onShareEta={shareEta}
+        onConsumePermission={clearEtaPermission}
       />
     );
 
@@ -131,12 +179,22 @@ function ForegroundBooking({
   read,
   watch,
   travel,
+  eta,
   cancellation,
   onInbox,
-}: Omit<Props, 'bookingId' | 'focused'> & { bookingId: string }) {
+  etaPermission,
+  onShareEta,
+  onConsumePermission,
+}: Omit<Props, 'bookingId' | 'focused'> & {
+  bookingId: string;
+  etaPermission: EtaPermission;
+  onShareEta: () => Promise<void>;
+  onConsumePermission: () => void;
+}) {
   const { typography } = useTheme();
   const cache = useQueryClient();
   const addressRevision = useRef(0);
+  const [etaRevision, setEtaRevision] = useState(0);
   const [view, setView] = useState<{
     connection: 'connecting' | 'connected' | 'unavailable';
     revision: number;
@@ -145,6 +203,10 @@ function ForegroundBooking({
     if (!watch) return;
     let watching = true;
     const stop = watch(bookingId, (event) => {
+      if (event === 'eta-due') {
+        if (watching) setEtaRevision((previous) => previous + 1);
+        return;
+      }
       if (watching) {
         addressRevision.current += 1;
         setView((previous) => ({
@@ -255,11 +317,6 @@ function ForegroundBooking({
             {bookingAppointment(booking)}
           </Text>
           <BarberBookingMoney booking={booking} />
-          {booking.status === BOOKING_STATUS_VALUE.ON_THE_WAY ? (
-            <Text style={typography.body}>
-              ETA unavailable. Your client can see that you’re on the way.
-            </Text>
-          ) : null}
           {booking.status === BOOKING_STATUS_VALUE.ARRIVED ? (
             <Text style={typography.body}>
               Your client can see that you’ve arrived.
@@ -279,6 +336,25 @@ function ForegroundBooking({
             </Text>
           ) : null}
         </Card>
+      ) : null}
+      {booking?.status === BOOKING_STATUS_VALUE.ON_THE_WAY ? (
+        eta &&
+        view.connection === 'connected' &&
+        !failed &&
+        booking.actions.includes('mark_arrived') ? (
+          <BarberEtaCard
+            bookingId={bookingId}
+            api={eta}
+            refreshRevision={etaRevision}
+            permission={etaPermission}
+            onShare={onShareEta}
+            onConsumePermission={onConsumePermission}
+          />
+        ) : (
+          <Text style={typography.body}>
+            ETA unavailable. Your client can see that you’re on the way.
+          </Text>
+        )
       ) : null}
       {action ? (
         <Button

@@ -124,27 +124,41 @@ export const markArrivedResponseSchema = z.strictObject({
 });
 export type MarkArrivedResponse = z.infer<typeof markArrivedResponseSchema>;
 
-export const updateEtaRequestSchema = requestObject({
-  bookingId: postgresUuidSchema,
-  ...geographicPointSchema.shape,
-});
+export const updateEtaRequestSchema = z.union([
+  requestObject({
+    bookingId: postgresUuidSchema,
+    action: z.union([
+      z.literal('start'),
+      z.literal('prepare'),
+      z.literal('pause'),
+      z.literal('stop'),
+    ]),
+  }),
+  requestObject({
+    bookingId: postgresUuidSchema,
+    action: z.literal('sample'),
+    samplePermit: postgresUuidSchema,
+    ...geographicPointSchema.shape,
+  }),
+]);
 export type UpdateEtaRequest = z.infer<typeof updateEtaRequestSchema>;
 
-const updateEtaResponseFields = {
+export const freshEtaSchema = z.strictObject({
   bookingId: postgresUuidSchema,
-  cached: z.boolean().optional(),
-};
+  etaMinutes: nonNegativeIntegerSchema,
+  etaUpdatedAt: timestampSchema,
+  etaExpiresAt: timestampSchema,
+});
 
 export const updateEtaResponseSchema = z.union([
+  freshEtaSchema,
   z.strictObject({
-    ...updateEtaResponseFields,
-    etaMinutes: nonNegativeIntegerSchema,
-    etaUpdatedAt: timestampSchema,
-  }),
-  z.strictObject({
-    ...updateEtaResponseFields,
+    bookingId: postgresUuidSchema,
     etaMinutes: z.null(),
     etaUpdatedAt: z.null(),
+    etaExpiresAt: z.null(),
+    sharing: z.boolean(),
+    samplePermit: postgresUuidSchema.optional(),
   }),
 ]);
 export type UpdateEtaResponse = z.infer<typeof updateEtaResponseSchema>;

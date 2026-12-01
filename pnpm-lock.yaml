@@ -848,6 +848,25 @@ importers:
         specifier: 2.7.0
         version: 2.7.0
 
+  supabase/functions/update-eta:
+    dependencies:
+      '@quicktrimr/domain':
+        specifier: workspace:*
+        version: link:../../../packages/domain
+      '@quicktrimr/shared':
+        specifier: workspace:*
+        version: link:../../../packages/shared
+      '@quicktrimr/validation':
+        specifier: workspace:*
+        version: link:../../../packages/validation
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@types/deno':
+        specifier: 2.7.0
+        version: 2.7.0
+
   supabase/functions/update-service-category:
     dependencies:
       '@quicktrimr/shared':
