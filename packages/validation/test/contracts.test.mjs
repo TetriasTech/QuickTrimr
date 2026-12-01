@@ -221,6 +221,8 @@ test('ETA and its timestamp are returned together', () => {
       ...valid,
       etaMinutes: null,
       etaUpdatedAt: null,
+      etaExpiresAt: null,
+      sharing: false,
     }).success,
     true,
   );

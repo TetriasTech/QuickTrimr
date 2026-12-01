@@ -174,3 +174,6 @@ verify_jwt = true
 
 [functions.mark-arrived]
 verify_jwt = true
+
+[functions.update-eta]
+verify_jwt = true

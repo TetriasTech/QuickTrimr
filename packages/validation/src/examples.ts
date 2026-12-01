@@ -305,7 +305,13 @@ export const CONTRACT_EXAMPLES = {
     ],
   ),
   'update-eta': contractExamples(
-    { bookingId: BOOKING_ID, lat: -37.8136, lng: 144.9631 },
+    {
+      bookingId: BOOKING_ID,
+      action: 'sample',
+      samplePermit: BOOKING_ID,
+      lat: -37.8136,
+      lng: 144.9631,
+    },
     [
       ['bookingId', 'not-a-uuid'],
       ['lat', -91],
@@ -315,7 +321,7 @@ export const CONTRACT_EXAMPLES = {
       bookingId: BOOKING_ID,
       etaMinutes: 12,
       etaUpdatedAt: CREATED_AT,
-      cached: false,
+      etaExpiresAt: '2026-08-05T04:14:22Z',
     },
     [
       ['bookingId', 'not-a-uuid'],

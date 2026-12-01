@@ -2140,9 +2140,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P4-T05. Caller: **user**. Roles: barber.
 
-Rules: `RULE-ETA-02`, `RULE-ETA-03`, `RULE-ETA-04`, `RULE-ETA-05`.
+Rules: `RULE-ETA-02`, `RULE-ETA-03`, `RULE-ETA-04`, `RULE-ETA-05`, `RULE-ETA-09`, `RULE-ETA-10`.
 
-Assigned barber on an active booking only. Server may invoke the same service from due-work scans. Coordinate pair is input-only; response has paired ETA/timestamp or both null. Refresh is throttled by server config, Google calls/keys server-side, stop when inactive.
+Assigned barber only. Start or prepare requests obtain a single-use foreground sampling permit when due. Sample uses private destination and server-side Google Routes. Fresh ETA has calculation and expiry timestamps and is delivered without replay. Pause stops this foreground session; stop revokes sharing. Neither coordinates nor duration are persisted.
 
 Shared request schema: `updateEtaRequestSchema`.
 Shared response schema: `updateEtaResponseSchema`.
@@ -2153,6 +2153,8 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "bookingId": "33333333-3333-4333-8333-333333333333",
+  "action": "sample",
+  "samplePermit": "33333333-3333-4333-8333-333333333333",
   "lat": -37.8136,
   "lng": 144.9631
 }
@@ -2163,9 +2165,9 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "bookingId": "33333333-3333-4333-8333-333333333333",
-  "cached": false,
   "etaMinutes": 12,
-  "etaUpdatedAt": "2026-08-05T04:11:22Z"
+  "etaUpdatedAt": "2026-08-05T04:11:22Z",
+  "etaExpiresAt": "2026-08-05T04:14:22Z"
 }
 ```
 

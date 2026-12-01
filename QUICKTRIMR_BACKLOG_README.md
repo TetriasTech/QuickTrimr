@@ -5219,7 +5219,7 @@ labels: [quicktrimr, phase-4, backend, maps]
 
 **Context**
 
-The client can see that the assigned barber is on the way. Andrew approved the status-only release under `RULE-ETA-06` and `RULE-ETA-07`. ETA begins in `P4-T05` once storage permission is documented.
+The client can see that the assigned barber is on the way. Andrew approved the status-only release under `RULE-ETA-06` and `RULE-ETA-07`. The separate, consented ETA begins in `P4-T05` under `RULE-ETA-10`.
 
 **Scope**
 
@@ -5318,70 +5318,68 @@ priority: High
 jiraKey: TRIMR-77
 dependsOn: [P0-D06, P0-D07, P0-T20, P4-T03, P4-T04]
 affects: [P4-T06]
-knowledgeBase: [ADR-004, ADR-008, ADR-011, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-DISCOVERY-05, RULE-ETA-02, RULE-ETA-03, RULE-ETA-04, RULE-ETA-05, RULE-ETA-07, CFG-ETA-REFRESH-MIN]
-blockedByTbc: [TBC-ETA-ROUTING-STORAGE]
+knowledgeBase: [ADR-004, ADR-008, ADR-011, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-DISCOVERY-05, RULE-ETA-02, RULE-ETA-03, RULE-ETA-04, RULE-ETA-05, RULE-ETA-07, RULE-ETA-09, RULE-ETA-10, CFG-ETA-REFRESH-MIN]
+blockedByTbc: [TBC-ETA-ROUTING-STORAGE, TBC-ETA-FRESH-ORIGIN]
 labels: [quicktrimr, phase-4, backend, maps, security]
 ```
 
 **Context**
 
-Google Routes is called **from the server only** (`RULE-ETA-02`, `ADR-008`). The server key never reaches the mobile bundle, and a leaked key is billed to QuickTrimr until someone notices.
-
-Throttling is both a cost control and a privacy control: each refresh is a Routes call and a location read. `CFG-ETA-REFRESH-MIN` comes from `P0-D06`, which is why this ticket waits on it.
-
-**The stop condition matters as much as the refresh.** `RULE-ETA-04` stops updates when the booking is no longer active — an ETA job still running against a completed booking is reading a barber's location for no reason.
+Andrew approved a fresh-only ETA from Google Routes. The server delivers the fresh result
+to the authorized participants while they have the booking open. They see ETA unavailable
+when a fresh result cannot be delivered. Keep the server-only routing credential boundary
+under `ADR-008`. [Google Routes policies](https://developers.google.com/maps/documentation/routes/policies)
 
 **Scope**
 
-Resolve `TBC-ETA-ROUTING-STORAGE` upstream before enabling the feature. Have the `update-eta` Edge Function use the approved routing source and keep its credential server-only. If the approved source changes, synchronize the existing Google Routes references before implementation.
+After **I'm on my way** succeeds, explain foreground location sharing for ETA and request
+permission at the point of use. An opted-in foreground booking takes a fresh sample only
+after the server issues an eligible sampling permit. Stop sharing on user request and end
+ETA at arrival, completion, cancellation, dispute or loss of eligibility.
 
-Integrate the point-of-use location explanation and consent into the action delivered by `P4-T04`. Denying consent still permits the transition with ETA unavailable. With consent, calculate the first ETA and display its last-updated time to the barber.
+Calculate from the new origin and the booking's saved destination. Return the duration in
+whole minutes rounded up with its calculation time and Google Maps attribution. Deliver
+fresh results to an active authorized client connection using server-side private ephemeral
+broadcast. Keep route results and origin out of durable data, replay, application caches,
+logs and persistent device storage. The server stores only consent, sampling permits and
+attempt metadata for the throttle and scheduling.
 
-The first ETA is calculated immediately when the booking enters `on_the_way`. Later scheduled
-refreshes use the fixed interval from `CFG-ETA-REFRESH-MIN`; the cadence does not scale with
-distance or remaining ETA.
+Enforce `CFG-ETA-REFRESH-MIN` between provider attempts per booking, including failures or
+unknown outcomes. A request inside the interval cannot sample again or return a previous
+estimate. Use Supabase `pg_cron` for bounded, indexed due scans. The versioned schedule
+and its permissions keep worker controls server-only. Empty ticks make no Routes calls.
+After an interrupted sweep, recovery does not replay missed historical refreshes in a burst.
+Opening an eligible foreground booking can recheck due state after a missed signal.
+Exercise the schedule and independent heartbeat, failed-run and overdue-work alerts in
+a disposable deployed development stack.
 
-Store the ETA and its `updated_at` together (`RULE-ETA-03`) — an ETA without a timestamp is unusable, because a client cannot tell a fresh estimate from a ten-minute-old one.
-
-Throttle to `CFG-ETA-REFRESH-MIN`. A call inside the window returns the cached value rather than calling Routes.
-
-Refresh through Supabase `pg_cron` bounded indexed due-ETA sweeps (`ADR-011`), re-checking
-booking state and the configured throttle at execution. This slice owns versioned schedule
-setup, server-only handler permissions, interrupted-work recovery and independent heartbeat/
-overdue-refresh alerts. Concurrent claims must not turn one due refresh into multiple Routes
-calls. Empty ticks make no Routes calls, and recovery does not replay missed historical refreshes
-in a burst; it requests only a currently eligible update under the existing throttle. Record
-operational settings and exercise the actual scheduled path in the deployed test environment.
-
-**Stop when the booking leaves `on_the_way` or `arrived`** — completed, cancelled or disputed all halt refreshes, and the stop is verified rather than assumed.
-
-Routes failures are logged safely and leave the last known ETA with its timestamp, rather than clearing it.
-
-Location updates accepted only from the booking's barber, and only while the booking is active.
-The barber's origin coordinate and the route polyline stay server-side; the client response contains
-only the ETA and its last-updated timestamp.
+**Contract example** — the assigned barber submits the booking ID and a server-issued
+sample permit with current coordinates. A fresh response contains the booking ID,
+integer `etaMinutes`, `etaUpdatedAt` and `etaExpiresAt`. An unavailable response sets all
+three ETA fields to null.
 
 **Acceptance criteria**
 
-- [ ] ETA is calculated server-side using a routing source whose terms permit the required storage.
-- [ ] The barber is asked for location only when marking on the way. Denial results in ETA unavailable and keeps the status transition. The barber sees the ETA and last-updated time when available.
-- [ ] The first ETA is calculated immediately on the transition to `on_the_way`; later refreshes use the fixed configured interval rather than a distance-scaled cadence.
-- [ ] **The Google server key does not appear in the mobile bundle** — asserted by `P0-T03`'s client-env check.
-- [ ] ETA and its last-updated timestamp are stored and returned together.
-- [ ] **Calls inside `CFG-ETA-REFRESH-MIN` return the cached value without calling Routes** — asserted by counting outbound calls.
-- [ ] The interval comes from config; no literal appears in the logic.
-- [ ] **Refreshes stop when the booking is completed, cancelled or disputed** — demonstrated by asserting no further Routes calls after each transition.
-- [ ] A Routes failure leaves the last known ETA with its timestamp and logs safely.
-- [ ] A location update from anyone other than the booking's barber is rejected.
-- [ ] A location update for an inactive booking is rejected.
-- [ ] The raw client response contains no barber coordinate, route origin or route polyline.
-- [ ] No PII or coordinate is written to logs.
+- [ ] The first accepted sample after confirmed departure returns a fresh ETA or unavailable. Denied permission preserves the status transition.
+- [ ] The booking's assigned barber provides the origin while the screen is in use. The destination comes from the saved booking snapshot.
+- [ ] The server enforces the configured interval against parallel and repeated attempts. A foreground barber can respond to the server's due signal and recover a missed signal on focus.
+- [ ] ETA output contains its calculation time, is transient, and carries the required Google Maps attribution in the booking UI. The authorized client can receive the fresh result without replay.
+- [ ] Early requests, denial, GPS or Routes failure, loss of a fresh update, and backgrounding show ETA unavailable without falling back to a previous estimate.
+- [ ] Stop conditions invalidate pending permits and prevent new provider calls. In-flight results are discarded when the booking becomes ineligible.
+- [ ] Direct calls from another user, role or cancelled booking are rejected. Neither client payloads nor logs contain coordinates, addresses or route geometry.
+- [ ] The Google server key stays out of client bundles. Verify a real Routes call using synthetic positions.
+- [ ] An independent monitor detects a stopped scheduler, failed runs and overdue wake-ups. Recovery resumes current work.
 
-**Tests** — immediate first calculation on `on_the_way`; outbound Routes call counting under rapid repeat calls, asserting the fixed three-minute throttle; refreshes ceasing after each terminal transition; raw response asserted field by field for absence of coordinates, origin and polyline; a foreign barber's location update rejected; Routes failure preserving the last ETA; the bundle check asserting key absence; parallel due claims, stopped-cron/missing-work recovery without a refresh burst, no outbound calls on empty ticks, worker API denial and independent alerts.
+**Tests** — duration ceiling and malformed provider responses; consent denied, granted,
+and revoked; exact server throttle and real parallel submissions; no stored result or replay;
+safe error, abort and absence of previous estimate; fresh authenticated client delivery,
+foreign subscriber denial; background and terminal stop conditions; missed schedule recovery;
+and client-env checks.
 
-**Out of scope** — the client display (`P4-T06`); live tracking, forbidden by `ADR-004`.
+**Out of scope** — the client booking screen (`P4-T06`), continuous background location and
+the external Maps navigation handoff.
 
-**Sync notes** — `P4-T06` renders what this stores, including staleness.
+**Sync notes** — `P4-T06` displays the transient result and unavailable state.
 
 ---
 
@@ -5397,44 +5395,32 @@ priority: Medium
 jiraKey: TRIMR-78
 dependsOn: [P0-D06, P0-T15, P4-T01, P4-T05]
 affects: []
-knowledgeBase: [ADR-004, RULE-DISCOVERY-05, RULE-ETA-03, RULE-ETA-04, RULE-ETA-05, RULE-COPY-01, CFG-ETA-REFRESH-MIN, CFG-ETA-STALE-MIN]
+knowledgeBase: [ADR-004, RULE-DISCOVERY-05, RULE-ETA-03, RULE-ETA-04, RULE-ETA-05, RULE-ETA-09, RULE-ETA-10, RULE-COPY-01, CFG-ETA-REFRESH-MIN]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, mobile, maps]
 ```
 
-**Context**
-
-The client is waiting at home for a stranger. The screen must be honest about what it knows: `RULE-ETA-03` requires the last-updated time to be shown, because "14 minutes" calculated eleven minutes ago is misinformation presented as fact.
-
-`RULE-ETA-05` and `ADR-004` forbid implying live tracking. No moving marker.
-
 **Scope**
 
-An ETA surface on the client booking detail when the booking is on the way.
-
-Show the ETA **and** its last-updated time together, always.
-
-A stale state when the last update reaches `CFG-ETA-STALE-MIN` — six minutes, or two missed
-refresh intervals. At exactly six minutes the number stops being presented as current and says so.
-
-An unavailable state when no ETA could be calculated, which is normal and not an error.
-
-No moving marker and no live position. A static destination map is acceptable; a barber marker that moves is not.
-
-Polling aligned to the refresh interval — a client polling every second gets nothing new and drains their battery.
+While the owning client views a live on-the-way booking, subscribe to the private fresh ETA
+channel from `P4-T05`. Show a delivered ETA with its calculation time and Google Maps
+attribution. Start with ETA unavailable and return to that state when an estimate expires,
+the connection drops, or no fresh result is available. Clear the estimate on backgrounding,
+leaving the detail or the booking leaving `on_the_way`. An `eta-unavailable` event clears the
+estimate. Ignore delayed estimates with `etaUpdatedAt` at or before that event's server
+`invalidatedAt`. Keep booking status visible on its normal read path. Preserve the location
+privacy in `RULE-DISCOVERY-05`.
 
 **Acceptance criteria**
 
-- [ ] The ETA appears on the client booking detail when the booking is on the way.
-- [ ] **The ETA and its last-updated time are always shown together** (`RULE-ETA-03`).
-- [ ] An ETA becomes visibly stale at exactly `CFG-ETA-STALE-MIN`; the boundary and both sides are covered.
-- [ ] An unavailable ETA renders a defined state, not an error.
-- [ ] **No moving barber marker and no live position** (`ADR-004`, `RULE-ETA-05`).
-- [ ] The display stops when the booking is completed, cancelled or disputed.
-- [ ] Polling is aligned to the refresh interval, not tighter.
-- [ ] Loading and error states exist.
+- [ ] The owning client sees a fresh delivered ETA with calculation time and Google Maps attribution while the booking is on the way.
+- [ ] ETA unavailable is the initial state, and returns after a dropped connection, missed refresh or any unavailable result. Reopening the view does not use an older estimate.
+- [ ] The display clears on arrival, completion, cancellation, dispute, backgrounding and consent revocation.
+- [ ] The UI requires no periodic location or Routes requests from the client and shows no moving marker, position or route-origin details.
+- [ ] Booking detail preserves normal status, loading, error and empty states.
 
-**Tests** — stale rendering at 5:59, 6:00 and 6:01; unavailable state; polling interval asserted by counting requests; raw data and rendered UI contain no live barber position or marker.
+**Tests** — fresh delivery, expiry and unavailable states; reconnect without replay;
+background and booking status changes; absence of barber location from payload and UI.
 
 **Out of scope** — ETA calculation (`P4-T05`); the map view (`P2-T07`).
 

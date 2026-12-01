@@ -19,7 +19,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow QuickTrimr to suggest service addresses near you while adding an address.",
+          "locationWhenInUsePermission": "QuickTrimr uses your location to suggest nearby service addresses or to calculate an arrival estimate when you choose to share one.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false
         }
