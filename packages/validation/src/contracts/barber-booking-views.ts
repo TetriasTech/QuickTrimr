@@ -43,8 +43,10 @@ export const barberBookingDetailSchema = summarySchema.extend({
       z.literal('cancel_booking'),
       z.literal('mark_on_the_way'),
       z.literal('mark_arrived'),
+      z.literal('mark_job_complete'),
     ]),
   ),
+  clientRespondBy: timestampSchema.optional(),
   client: z
     .strictObject({
       displayName: nonEmptyStringSchema.nullable(),

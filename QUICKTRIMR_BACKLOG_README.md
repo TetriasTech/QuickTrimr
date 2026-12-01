@@ -5545,6 +5545,11 @@ After completing, show: the client has `CFG-COMPLETION-RESPONSE-MIN` to confirm 
 
 Handle a booking whose status changed mid-decision, including a client who completed first (`RULE-COMPLETE-03`).
 
+The owned booking detail can opt into the `mark_job_complete` action and the
+persisted `clientRespondBy` deadline. The action follows the completion
+endpoint’s eligibility checks. Existing booking detail callers keep their
+original response contract.
+
 **Acceptance criteria**
 
 - [ ] The action appears only in a valid status.

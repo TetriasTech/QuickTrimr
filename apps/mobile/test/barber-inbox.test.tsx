@@ -23,6 +23,7 @@ import { Alert } from 'react-native';
 
 import { BarberBookingStatusScreen } from '../src/features/barber-inbox/barber-booking-status-screen';
 import { BarberInboxScreen } from '../src/features/barber-inbox/barber-inbox-screen';
+import { formatBookingTime } from '../src/features/bookings/booking-time';
 import { EdgeFunctionError } from '../src/lib/api/invoke-edge-function';
 
 import type {
@@ -841,11 +842,16 @@ const privateClient = {
   accessNotes: 'Use the synthetic side entry.',
 };
 
-async function openTravelBooking(eta?: BarberBookingsApi['eta']) {
+async function openTravelBooking(
+  eta?: BarberBookingsApi['eta'],
+  complete?: BarberBookingsApi['complete'],
+) {
   const initial = barberBookingDetailSchema.parse({
     ...bookingDetail,
     status: 'paid_confirmed',
-    actions: ['mark_on_the_way'],
+    actions: complete
+      ? ['mark_on_the_way', 'mark_job_complete']
+      : ['mark_on_the_way'],
     client: privateClient,
   });
   const api = mockApi();
@@ -869,6 +875,7 @@ async function openTravelBooking(eta?: BarberBookingsApi['eta']) {
         watch={watch}
         travel={travel}
         {...(eta ? { eta } : {})}
+        {...(complete ? { complete } : {})}
         bookingId={bookingId}
         userId={userId}
         focused
@@ -880,6 +887,146 @@ async function openTravelBooking(eta?: BarberBookingsApi['eta']) {
   await screen.findByRole('button', { name: 'Directions' });
   return { api, travel, event, initial };
 }
+
+test('only server-authorized bookings offer completion', async () => {
+  const { api, event, initial } = await openTravelBooking(undefined, jest.fn());
+  expect(
+    screen.getByRole('button', { name: 'Mark job complete' }),
+  ).toBeTruthy();
+
+  for (const status of BOOKING_STATUS.filter(
+    (value) => value !== 'paid_confirmed',
+  )) {
+    api.readBookingDetail.mockResolvedValue({
+      ...bookingDetail,
+      status,
+      actions: [],
+    });
+    await act(async () => event('changed'));
+    await waitFor(() =>
+      expect(
+        screen.getByText(getBookingStatusPresentation(status).label),
+      ).toBeTruthy(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Mark job complete' }),
+    ).toBeNull();
+  }
+  api.readBookingDetail.mockResolvedValue({
+    ...initial,
+    actions: ['mark_on_the_way'],
+  });
+  await act(async () => event('changed'));
+  await screen.findByRole('button', { name: 'I’m on my way' });
+  expect(
+    screen.queryByRole('button', { name: 'Mark job complete' }),
+  ).toBeNull();
+});
+
+test('completion requires confirmation and explains the persisted deadline and balance', async () => {
+  const alert = alertSpy();
+  const clientRespondBy = '2026-11-23T01:43:00Z';
+  const receipt = {
+    bookingId,
+    status: 'completed_by_barber',
+    clientRespondBy,
+    earningStatus: 'pending',
+  } as const;
+  let finish!: () => void;
+  const complete = jest.fn(
+    () =>
+      new Promise<typeof receipt>((resolve) => {
+        finish = () => resolve(receipt);
+      }),
+  );
+  const { api } = await openTravelBooking(undefined, complete);
+  const action = { name: 'Mark job complete' };
+  await fireEvent.press(screen.getByRole('button', action));
+  expect(alert.mock.lastCall?.[0]).toBe('Mark this job complete?');
+  expect(complete).not.toHaveBeenCalled();
+  await act(async () => alert.mock.lastCall?.[2]?.[0]?.onPress?.());
+  expect(complete).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole('button', action));
+  const confirm = alert.mock.lastCall?.[2]?.[1]?.onPress;
+  await act(async () => {
+    confirm?.();
+    confirm?.();
+  });
+  expect(complete).toHaveBeenCalledTimes(1);
+  expect(complete).toHaveBeenCalledWith(bookingId);
+  expect(
+    screen.getByRole('button', { name: 'Marking job complete…' }),
+  ).toBeDisabled();
+  expect(screen.queryByText('Completed by barber')).toBeNull();
+
+  api.readBookingDetail.mockResolvedValue({
+    ...bookingDetail,
+    status: 'completed_by_barber',
+    clientRespondBy,
+  });
+  await act(async () => finish());
+  await screen.findByText('Waiting for client response');
+  expect(
+    screen.getByText(
+      `Your client can confirm or dispute by ${formatBookingTime(clientRespondBy)}.`,
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      /completes automatically.*QuickTrimr balance\. Bank payouts are processed separately\./s,
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      'If your client disputes, the earning stays pending during review.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', action)).toBeNull();
+});
+
+test('a client completing while the dialog is open is reconciled from the owned booking', async () => {
+  const alert = alertSpy();
+  const complete = jest
+    .fn()
+    .mockRejectedValue(
+      new EdgeFunctionError(409, { error: 'invalid_status_transition' }),
+    );
+  const { api, event } = await openTravelBooking(undefined, complete);
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Mark job complete' }),
+  );
+  const confirm = alert.mock.lastCall?.[2]?.[1]?.onPress;
+
+  api.readBookingDetail.mockResolvedValue({
+    ...bookingDetail,
+    status: 'completed',
+  });
+  await act(async () => event('changed'));
+  await screen.findByText('Completed');
+  await act(async () => confirm?.());
+  await screen.findByText('This booking has already been completed.');
+  expect(complete).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Waiting for client response')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Mark job complete' }),
+  ).toBeNull();
+});
+
+test('a failed submission leaves the authoritative status and allows another attempt', async () => {
+  const alert = alertSpy();
+  const complete = jest.fn().mockRejectedValue(new Error('Unavailable'));
+  await openTravelBooking(undefined, complete);
+  const action = { name: 'Mark job complete' };
+  await fireEvent.press(screen.getByRole('button', action));
+  await act(async () => alert.mock.lastCall?.[2]?.[1]?.onPress?.());
+  await screen.findByText(
+    'Could not confirm completion. Check the booking status before trying again.',
+  );
+  expect(screen.getByText('Confirmed')).toBeTruthy();
+  expect(screen.queryByText('Completed by barber')).toBeNull();
+  expect(screen.getByRole('button', action)).toBeEnabled();
+});
 
 test('foreground ETA needs permission, a fresh permit and a successful route', async () => {
   const permission = jest.mocked(Location.requestForegroundPermissionsAsync);

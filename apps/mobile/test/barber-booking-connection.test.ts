@@ -2,7 +2,7 @@ import { barberBookingsApi } from '../src/features/barber-bookings/barber-bookin
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-test('booking detail explicitly requests the current travel action contract', async () => {
+test('booking detail explicitly requests travel and completion actions', async () => {
   const rpc = jest.fn(() => ({
     setHeader: () => ({
       abortSignal: async () => ({ error: { code: 'PT404' } }),
@@ -24,6 +24,7 @@ test('booking detail explicitly requests the current travel action contract', as
     p_booking_id: 'booking',
     p_include_client: false,
     p_include_travel_actions: true,
+    p_include_completion: true,
   });
 });
 

@@ -2,6 +2,7 @@ import { BOOKING_STATUS_VALUE } from '@quicktrimr/shared';
 import {
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -29,8 +30,12 @@ import { Text } from 'react-native';
 
 import { BarberEtaCard } from '@/features/barber-bookings/barber-eta-card';
 import { BarberBookingMoney } from '@/features/barber-bookings/barber-money';
-import { bookingAppointment } from '@/features/bookings/booking-time';
+import {
+  bookingAppointment,
+  formatBookingTime,
+} from '@/features/bookings/booking-time';
 import { PaymentCaptureNotice } from '@/features/payment-authorisation/payment-capture-notice';
+import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { queryKeys } from '@/lib/query/query-keys';
 
 import {
@@ -55,6 +60,7 @@ type Props = {
   read: BarberBookingsApi['detail'];
   watch?: BarberBookingsApi['watch'];
   travel?: BarberBookingsApi['travel'];
+  complete?: BarberBookingsApi['complete'];
   eta?: BarberBookingsApi['eta'];
   cancellation?: BarberInboxApi['cancellation'];
   bookingId: string | null;
@@ -179,6 +185,7 @@ function ForegroundBooking({
   read,
   watch,
   travel,
+  complete,
   eta,
   cancellation,
   onInbox,
@@ -194,6 +201,14 @@ function ForegroundBooking({
   const { typography } = useTheme();
   const cache = useQueryClient();
   const addressRevision = useRef(0);
+  const completionDialogOpen = useRef(false);
+  const [confirmingCompletion, setConfirmingCompletion] = useState(false);
+  useEffect(
+    () => () => {
+      completionDialogOpen.current = false;
+    },
+    [],
+  );
   const [etaRevision, setEtaRevision] = useState(0);
   const [view, setView] = useState<{
     connection: 'connecting' | 'connected' | 'unavailable';
@@ -244,18 +259,28 @@ function ForegroundBooking({
       ? booking?.client
       : undefined;
   const refresh = () => query.refetch().catch(() => undefined);
+  const refreshBooking = () =>
+    Promise.all([
+      cache.invalidateQueries({ queryKey: statusKey.slice(0, -1) }),
+      cache.invalidateQueries({
+        queryKey: queryKeys.bookings.barberLists(userId),
+      }),
+    ]);
   const transition = useMutation({
     mutationFn: async (action: BarberTravelAction) => {
       if (!travel) throw new Error('Travel action unavailable.');
       return travel(action, bookingId);
     },
-    onSettled: () =>
-      Promise.all([
-        cache.invalidateQueries({ queryKey: statusKey.slice(0, -1) }),
-        cache.invalidateQueries({
-          queryKey: queryKeys.bookings.barberLists(userId),
-        }),
-      ]),
+    onSettled: refreshBooking,
+    networkMode: 'always',
+    retry: false,
+  });
+  const completion = useMutation({
+    mutationFn: async () => {
+      if (!complete) throw new Error('Completion unavailable.');
+      await complete(bookingId);
+    },
+    onSettled: refreshBooking,
     networkMode: 'always',
     retry: false,
   });
@@ -292,6 +317,24 @@ function ForegroundBooking({
     booking?.actions.includes(statusAction)
       ? statusAction
       : null;
+  const canComplete =
+    complete && verifiedView && booking?.actions.includes('mark_job_complete');
+  const responseDeadline =
+    verifiedView && booking?.status === BOOKING_STATUS_VALUE.COMPLETED_BY_BARBER
+      ? booking.clientRespondBy
+      : undefined;
+  const completionConflict =
+    completion.error instanceof EdgeFunctionError &&
+    completion.error.status === 409;
+  const alreadyComplete =
+    verifiedView &&
+    (booking?.status === BOOKING_STATUS_VALUE.COMPLETED ||
+      booking?.status === BOOKING_STATUS_VALUE.COMPLETED_BY_CLIENT);
+
+  function closeCompletionDialog() {
+    completionDialogOpen.current = false;
+    setConfirmingCompletion(false);
+  }
 
   return (
     <Screen edges={['right', 'bottom', 'left']} scroll>
@@ -356,15 +399,73 @@ function ForegroundBooking({
           </Text>
         )
       ) : null}
+      {responseDeadline ? (
+        <Card variant="outlined">
+          <Text accessibilityRole="header" style={typography.headline}>
+            Waiting for client response
+          </Text>
+          <Text style={typography.body}>
+            Your client can confirm or dispute by{' '}
+            {formatBookingTime(responseDeadline)}.
+          </Text>
+          <Text style={typography.body}>
+            If your client confirms or the booking completes automatically after
+            the response window, the earning becomes available in your
+            QuickTrimr balance. Bank payouts are processed separately.
+          </Text>
+          <Text style={typography.body}>
+            If your client disputes, the earning stays pending during review.
+          </Text>
+        </Card>
+      ) : null}
       {action ? (
         <Button
           label={
             action === 'mark_on_the_way' ? 'I’m on my way' : 'I’ve arrived'
           }
           loading={transition.isPending}
-          disabled={directions.isPending}
+          disabled={directions.isPending || completion.isPending}
           onPress={() => transition.mutate(action)}
         />
+      ) : null}
+      {canComplete || completion.isPending ? (
+        <Button
+          label={
+            completion.isPending ? 'Marking job complete…' : 'Mark job complete'
+          }
+          variant={action ? 'secondary' : 'primary'}
+          disabled={transition.isPending || confirmingCompletion}
+          loading={completion.isPending}
+          onPress={() => {
+            if (completionDialogOpen.current) return;
+            completion.reset();
+            completionDialogOpen.current = true;
+            setConfirmingCompletion(true);
+          }}
+        />
+      ) : null}
+      <ConfirmDialog
+        visible={confirmingCompletion}
+        title="Mark this job complete?"
+        consequence="Only mark the job complete once you’ve finished the service. Your client will be asked to confirm or dispute."
+        confirmLabel="Mark complete"
+        cancelLabel="Keep booking open"
+        onCancel={closeCompletionDialog}
+        onConfirm={() => {
+          if (!completionDialogOpen.current || !isForeground()) return;
+          closeCompletionDialog();
+          // The server checks the current booking under lock before changing it.
+          completion.mutate();
+        }}
+      />
+      {completion.isError && !responseDeadline ? (
+        <Text accessibilityRole="alert" style={typography.body}>
+          {completionConflict
+            ? alreadyComplete
+              ? 'This booking has already been completed.'
+              : 'The booking changed. Check its latest status before marking it complete.'
+            : 'Could not confirm completion. Check the booking status before trying again.'}
+        </Text>
       ) : null}
       {transition.isError ? (
         <Text accessibilityRole="alert" style={typography.body}>
@@ -406,6 +507,7 @@ function ForegroundBooking({
           eligible={
             !failed &&
             !transition.isPending &&
+            !completion.isPending &&
             booking.actions.includes('cancel_booking')
           }
           onRecorded={async (receipt) => {
