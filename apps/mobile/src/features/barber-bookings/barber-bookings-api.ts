@@ -6,13 +6,14 @@ import {
 import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
 import { readOwnedRpc, requireOwnedSession } from '@/lib/api/read-owned-rpc';
 import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
+import { watchPrivateBroadcast } from '@/lib/api/watch-private-broadcast';
 
 import type {
   BarberBookingPage,
   ClientBookingSegment,
   ContractRequest,
 } from '@quicktrimr/validation';
-import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type BookingRefresh =
   'connected' | 'unavailable' | 'changed' | 'eta-due';
@@ -23,12 +24,6 @@ const travelFunctions = {
 } as const;
 
 export type BarberTravelAction = keyof typeof travelFunctions;
-
-// Supabase reuses a channel by topic until the previous unsubscribe finishes.
-const closingByClient = new WeakMap<
-  SupabaseClient,
-  Map<string, Promise<void>>
->();
 
 export function barberBookingsApi(supabase: SupabaseClient, userId: string) {
   const pausing = new Map<string, Promise<unknown>>();
@@ -118,55 +113,15 @@ export function barberBookingsApi(supabase: SupabaseClient, userId: string) {
       return barberBookingDetailSchema.parse(data);
     },
     watch(bookingId: string, onRefresh: (event: BookingRefresh) => void) {
-      const topic = `barber-booking:${bookingId}`;
-      const closing =
-        closingByClient.get(supabase) ?? new Map<string, Promise<void>>();
-      closingByClient.set(supabase, closing);
-      let active = true;
-      let channel: RealtimeChannel | undefined;
-
-      async function open() {
-        await closing.get(topic);
-        if (!active) return;
-        if (
-          supabase
-            .getChannels()
-            .some((existing) => existing.topic === `realtime:${topic}`)
-        ) {
-          onRefresh('unavailable');
-          return;
-        }
-        channel = supabase.channel(topic, { config: { private: true } });
-        channel
-          .on('broadcast', { event: 'booking-changed' }, () => {
-            if (active) onRefresh('changed');
-          })
-          .on('broadcast', { event: 'eta-due' }, () => {
-            if (active) onRefresh('eta-due');
-          })
-          .subscribe((state) => {
-            if (active)
-              onRefresh(state === 'SUBSCRIBED' ? 'connected' : 'unavailable');
-          });
-      }
-
-      open().catch(() => {
-        if (active) onRefresh('unavailable');
-      });
-      return () => {
-        active = false;
-        if (!channel) return;
-        const removal = supabase.removeChannel(channel).then(
-          () => undefined,
-          () => undefined,
-        );
-        closing.set(topic, removal);
-        removal
-          .then(() => {
-            if (closing.get(topic) === removal) closing.delete(topic);
-          })
-          .catch(() => undefined);
-      };
+      return watchPrivateBroadcast(
+        supabase,
+        `barber-booking:${bookingId}`,
+        {
+          'booking-changed': () => onRefresh('changed'),
+          'eta-due': () => onRefresh('eta-due'),
+        },
+        (connected) => onRefresh(connected ? 'connected' : 'unavailable'),
+      );
     },
   };
 }

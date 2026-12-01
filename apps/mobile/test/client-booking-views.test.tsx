@@ -4,8 +4,13 @@ import {
   clientBookingDetailSchema,
   clientBookingPageSchema,
 } from '@quicktrimr/validation';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  act,
   fireEvent,
   render,
   screen,
@@ -16,7 +21,11 @@ import { clientBookingNextStep } from '../src/features/client-bookings/booking-p
 import { ClientBookingDetailScreen } from '../src/features/client-bookings/client-booking-detail-screen';
 import { ClientBookingsScreen } from '../src/features/client-bookings/client-bookings-screen';
 
-import type { ClientBookingsApi } from '../src/features/client-bookings/client-bookings-api';
+import type {
+  ClientBookingsApi,
+  ClientEtaEvent,
+} from '../src/features/client-bookings/client-bookings-api';
+import type { ClientBookingDetail } from '@quicktrimr/validation';
 import type { ReactNode } from 'react';
 
 jest.mock('@expo/ui/community/segmented-control', () => {
@@ -99,6 +108,18 @@ function makeApi() {
         Parameters<ClientBookingsApi['detail']>
       >()
       .mockResolvedValue(booking),
+    watchEta: jest
+      .fn<
+        ReturnType<ClientBookingsApi['watchEta']>,
+        Parameters<ClientBookingsApi['watchEta']>
+      >()
+      .mockImplementation(() => jest.fn()),
+    watchStatus: jest
+      .fn<
+        ReturnType<ClientBookingsApi['watchStatus']>,
+        Parameters<ClientBookingsApi['watchStatus']>
+      >()
+      .mockImplementation(() => jest.fn()),
   };
 }
 
@@ -298,4 +319,197 @@ test('Unavailable booking has an empty state and no actions', async () => {
   );
   expect(await screen.findByText('This booking is unavailable.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull();
+});
+
+async function openEtaBooking(
+  status: ClientBookingDetail['status'] = 'on_the_way',
+) {
+  const api = makeApi();
+  api.detail.mockResolvedValue({ ...booking, status, actions: [] });
+  const renderBooking = (focused: boolean) => (
+    <ClientBookingDetailScreen
+      {...{ api, cancellationApi, bookingId, userId, focused }}
+    />
+  );
+  const view = await render(renderBooking(true), { wrapper: wrapper() });
+  await screen.findByText(getBookingStatusPresentation(status).label);
+  const emit = async (event: ClientEtaEvent) => {
+    const receive = api.watchEta.mock.calls.at(-1)?.[1];
+    if (!receive) throw new Error('No client ETA subscription.');
+    await act(async () => receive(event));
+  };
+  const signalStatus = async (next: ClientBookingDetail['status']) => {
+    api.detail.mockResolvedValue({ ...booking, status: next, actions: [] });
+    const refresh = api.watchStatus.mock.calls.at(-1)?.[1];
+    if (!refresh) throw new Error('No booking status subscription.');
+    await act(async () => refresh());
+    await screen.findByText(getBookingStatusPresentation(next).label);
+  };
+  return {
+    api,
+    emit,
+    signalStatus,
+    setFocused: (focused: boolean) => view.rerender(renderBooking(focused)),
+  };
+}
+
+function etaEvent(
+  etaMinutes: number,
+  updated: number,
+  expiry = updated + 180_000,
+): ClientEtaEvent {
+  return {
+    type: 'estimate',
+    estimate: {
+      bookingId,
+      etaMinutes,
+      etaUpdatedAt: new Date(updated).toISOString(),
+      etaExpiresAt: new Date(expiry).toISOString(),
+    },
+  };
+}
+
+test('Confirmed detail enters ETA on a fresh status read and shows a valid estimate with source and time', async () => {
+  const { api, emit, signalStatus } = await openEtaBooking('paid_confirmed');
+  expect(api.watchEta).not.toHaveBeenCalled();
+  expect(screen.queryByText('Arrival estimate')).toBeNull();
+  await signalStatus('on_the_way');
+  expect(screen.getByText('ETA unavailable.')).toBeVisible();
+  await emit({ type: 'connection', connected: true });
+  const now = Date.now();
+  await emit(etaEvent(7, now));
+  expect(screen.getByText('7 min')).toBeVisible();
+  expect(screen.getByText(/Updated/)).toBeVisible();
+  expect(screen.getByText('Google Maps')).toBeVisible();
+  // A new message can't overwrite a newer estimate with an earlier calculation.
+  await emit(etaEvent(33, now - 1));
+  expect(screen.queryByText('33 min')).toBeNull();
+  expect(api.detail).toHaveBeenCalledTimes(2);
+});
+
+test('A status signal supersedes an earlier read that captured the old status', async () => {
+  const { api, signalStatus } = await openEtaBooking('paid_confirmed');
+  let finish!: (detail: ClientBookingDetail) => void;
+  let interrupted!: AbortSignal;
+  api.detail.mockImplementationOnce(
+    (_id, signal) =>
+      new Promise((resolve) => {
+        interrupted = signal;
+        finish = resolve;
+      }),
+  );
+  const refresh = api.watchStatus.mock.calls[0]?.[1];
+  if (!refresh) throw new Error('No booking status subscription.');
+  await act(async () => refresh());
+  await signalStatus('on_the_way');
+  expect(interrupted.aborted).toBe(true);
+  await act(async () => finish(booking));
+  expect(screen.getByText('ETA unavailable.')).toBeVisible();
+  expect(
+    screen.queryByText(getBookingStatusPresentation('paid_confirmed').label),
+  ).toBeNull();
+});
+
+test('Disconnect, consent revision and server expiry clear the ETA without a stale fallback', async () => {
+  jest.useFakeTimers();
+  try {
+    const { api, emit } = await openEtaBooking();
+    const now = Date.now();
+    await emit({ type: 'connection', connected: true });
+    await emit(etaEvent(6, now - 4));
+    expect(screen.getByText('6 min')).toBeVisible();
+
+    await emit({ type: 'connection', connected: false });
+    expect(screen.getByText('ETA unavailable.')).toBeVisible();
+    expect(
+      screen.getByText(getBookingStatusPresentation('on_the_way').label),
+    ).toBeVisible();
+    await emit({ type: 'connection', connected: true });
+    await emit(etaEvent(6, now - 4));
+    expect(screen.queryByText('6 min')).toBeNull();
+
+    await emit(etaEvent(5, now - 3));
+    await emit({
+      type: 'unavailable',
+      invalidatedAt: new Date(now - 2).toISOString(),
+    });
+    expect(screen.queryByText('5 min')).toBeNull();
+    await emit(etaEvent(5, now - 2));
+    expect(screen.getByText('ETA unavailable.')).toBeVisible();
+    await emit(etaEvent(4, now - 1, now + 10_000));
+    expect(screen.getByText('4 min')).toBeVisible();
+    await act(async () => jest.advanceTimersByTime(9999));
+    expect(screen.getByText('4 min')).toBeVisible();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(screen.getByText('ETA unavailable.')).toBeVisible();
+    expect(screen.queryByText('Google Maps')).toBeNull();
+    expect(api.detail).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('Backgrounding or leaving the route disposes the ETA and reopening starts unavailable', async () => {
+  const { api, emit, setFocused } = await openEtaBooking();
+  await emit({ type: 'connection', connected: true });
+  await emit(etaEvent(8, Date.now()));
+  expect(screen.getByText('8 min')).toBeVisible();
+  try {
+    await act(async () => focusManager.setFocused(false));
+    expect(api.watchEta.mock.results[0]?.value).toHaveBeenCalled();
+    expect(screen.getByText('ETA unavailable.')).toBeVisible();
+    await act(async () => focusManager.setFocused(true));
+    await waitFor(() => expect(api.watchEta).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('8 min')).toBeNull();
+
+    await emit({ type: 'connection', connected: true });
+    await emit(etaEvent(9, Date.now()));
+    await setFocused(false);
+    expect(api.watchEta.mock.results[1]?.value).toHaveBeenCalled();
+    await setFocused(true);
+    expect(screen.getByText('ETA unavailable.')).toBeVisible();
+    expect(screen.queryByText('9 min')).toBeNull();
+  } finally {
+    await act(async () => focusManager.setFocused(undefined));
+  }
+});
+
+test.each(['arrived', 'completed', 'cancelled', 'disputed'] as const)(
+  'leaving on the way for %s removes the estimate while preserving booking status',
+  async (status) => {
+    const { api, emit, signalStatus } = await openEtaBooking();
+    await emit({ type: 'connection', connected: true });
+    await emit(etaEvent(8, Date.now()));
+    expect(screen.getByText('8 min')).toBeVisible();
+    await signalStatus(status);
+    expect(screen.queryByText('Arrival estimate')).toBeNull();
+    expect(api.watchEta.mock.results[0]?.value).toHaveBeenCalled();
+  },
+);
+
+test('Booking detail keeps loading and retry states while ETA is unavailable', async () => {
+  const api = makeApi();
+  let fail!: (value: Error) => void;
+  api.detail.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+  );
+  await render(
+    <ClientBookingDetailScreen
+      {...{ api, cancellationApi, bookingId, userId }}
+      focused
+    />,
+    { wrapper: wrapper() },
+  );
+  expect(screen.getByText('Loading booking…')).toBeVisible();
+  expect(api.watchEta).not.toHaveBeenCalled();
+  await act(async () => fail(new Error('Offline')));
+  expect(
+    await screen.findByText('Could not check this booking.'),
+  ).toBeVisible();
+  api.detail.mockResolvedValue({ ...booking, status: 'on_the_way' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('ETA unavailable.')).toBeVisible();
 });

@@ -1,15 +1,14 @@
-import { Button, Card, useTheme } from '@quicktrimr/ui';
+import { Button, useTheme } from '@quicktrimr/ui';
 import { focusManager } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 
+import { ArrivalEstimate } from '@/features/bookings/arrival-estimate';
 import { readCurrentForegroundPoint } from '@/features/locations/current-working-point';
 
 import type { BarberBookingsApi } from './barber-bookings-api';
-import type { ContractResponse } from '@quicktrimr/validation';
-
-type Estimate = Extract<ContractResponse<'update-eta'>, { etaMinutes: number }>;
+import type { FreshEta } from '@quicktrimr/validation';
 
 export function BarberEtaCard({
   api,
@@ -29,7 +28,7 @@ export function BarberEtaCard({
   const { typography } = useTheme();
   const foreground = useRef<AbortController | null>(null);
   const busy = useRef(false);
-  const [estimate, setEstimate] = useState<Estimate | null>(null);
+  const [estimate, setEstimate] = useState<FreshEta | null>(null);
   const [sharing, setSharing] = useState(false);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -118,25 +117,7 @@ export function BarberEtaCard({
   }, [estimate]);
 
   return (
-    <Card variant="outlined">
-      <Text accessibilityRole="header" style={typography.headline}>
-        Arrival estimate
-      </Text>
-      {estimate ? (
-        <>
-          <Text style={typography.body}>{estimate.etaMinutes} min</Text>
-          <Text style={typography.caption}>
-            Updated{' '}
-            {new Date(estimate.etaUpdatedAt).toLocaleTimeString([], {
-              hour: 'numeric',
-              minute: '2-digit',
-            })}
-          </Text>
-          <Text style={typography.body}>Google Maps</Text>
-        </>
-      ) : (
-        <Text style={typography.body}>ETA unavailable.</Text>
-      )}
+    <ArrivalEstimate estimate={estimate}>
       {sharing ? null : (
         <Text style={typography.body}>
           Share an arrival estimate while this booking is open. Your client sees
@@ -157,6 +138,6 @@ export function BarberEtaCard({
           (sharing ? update('stop') : onShare()).catch(() => undefined)
         }
       />
-    </Card>
+    </ArrivalEstimate>
   );
 }

@@ -149,6 +149,12 @@ export const freshEtaSchema = z.strictObject({
   etaUpdatedAt: timestampSchema,
   etaExpiresAt: timestampSchema,
 });
+export type FreshEta = z.infer<typeof freshEtaSchema>;
+
+export const etaUnavailableSignalSchema = z.strictObject({
+  id: postgresUuidSchema.optional(),
+  invalidatedAt: timestampSchema,
+});
 
 export const updateEtaResponseSchema = z.union([
   freshEtaSchema,
