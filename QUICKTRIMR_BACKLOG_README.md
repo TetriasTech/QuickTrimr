@@ -5443,9 +5443,9 @@ owner: Andrew
 phase: 4
 priority: Highest
 jiraKey: TRIMR-79
-dependsOn: [P0-T06, P0-T07, P3-T04, P4-T02]
+dependsOn: [P0-T06, P0-T07, P3-T04, P4-T02, P4-T05]
 affects: [P4-T08, P4-T09, P4-T11]
-knowledgeBase: [ADR-010, ADR-013, RULE-COMPLETE-01, RULE-COMPLETE-02, RULE-EARN-02, ENUM-BOOKING-STATUS, CFG-COMPLETION-RESPONSE-MIN]
+knowledgeBase: [ADR-010, ADR-011, ADR-013, RULE-COMPLETE-01, RULE-COMPLETE-02, RULE-EARN-02, RULE-EARN-03, RULE-ETA-04, RULE-NOTIF-03, ENUM-BOOKING-STATUS, CFG-COMPLETION-RESPONSE-MIN]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, backend]
 ```
@@ -5464,11 +5464,12 @@ Validate the barber owns the booking and it is in a valid status — `paid_confi
 
 Status to `completed_by_barber`, with the client response deadline computed server-side from config.
 
-Schedule the auto-completion check via `P4-T11` on the engine from `P0-D07`.
+Record `bookings.client_respond_by` and index due `completed_by_barber` bookings.
+This deadline is the durable scheduling handoff to `P4-T11` under `ADR-011`.
 
 Stop ETA refreshes (`RULE-ETA-04`).
 
-Notify the client (`P6-T02`).
+Write one durable client notification event with the transition. `P6-T02` owns push delivery.
 
 Earning remains `pending`.
 
@@ -5505,7 +5506,11 @@ Audit log and status history.
 
 **Out of scope** — the UI (`P4-T08`); client response (`P4-T09`); auto-completion (`P4-T11`).
 
-**Sync notes** — `P4-T09` and `P4-T11` both race against the deadline this sets.
+**Sync notes** — `P4-T08` consumes the completion endpoint and receipt. `P4-T09`
+and `P4-T11` both race against the persisted `bookings.client_respond_by`. Repeating a
+recorded completion while the booking is still `completed_by_barber` returns the original
+deadline as long as the verified capture and pending earning still qualify. `P6-T02`
+consumes `private.booking_barber_completed_events`, keyed by booking ID.
 
 ---
 
@@ -5725,7 +5730,8 @@ Both flows use Supabase `pg_cron` bounded indexed due-booking sweeps (`ADR-011`)
 stage deadlines, not one recurring cron job per booking. Own versioned schedules/permissions,
 operational settings, protected handlers and independent heartbeat/overdue-stage monitoring.
 
-Flow 1: at the deadline, if still `completed_by_barber`, complete and release the earning.
+Flow 1: sweep the persisted `bookings.client_respond_by` from `P4-T07`. At the deadline,
+if still `completed_by_barber`, complete and release the earning.
 
 Flow 2: at `CFG-NO-ACTION-WARNING-HOURS` after the appointment, if the booking is still active and neither party has acted, move to `completion_prompt_sent`, notify the client, and schedule the final check at `CFG-FINAL-DISPUTE-WINDOW-MIN`. At that check, if no dispute, complete and release.
 
@@ -6886,6 +6892,8 @@ A shared notification helper used by every triggering ticket, covering every eve
 Integrate `P3-T11`'s durable payout/balance-change events and action-required/uncertain-outcome alerts for barber/admin (`RULE-EARN-07`). Payment success means bank-payout confirmation, not transfer funding. Processing dates and arrival estimates are labelled distinctly; holds require corrective guidance, not an unconditional next-run promise. Do not add bank details to payloads, and keep the in-app/admin state available when push is denied or fails.
 
 Reuse the durable capture outcome events from `P3-T02` for client and barber push delivery under `RULE-PAY-15`. Reuse the owning client’s durable on-the-way event from `P4-T03` under `RULE-ETA-06`.
+Consume `private.booking_barber_completed_events` from `P4-T07` for the owning client's
+barber-completion notification. Use the booking ID as its event identity.
 
 Payloads carrying an identifier and minimal display text, with detail fetched in-app on open.
 

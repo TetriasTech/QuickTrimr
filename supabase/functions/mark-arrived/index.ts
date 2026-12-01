@@ -1,3 +1,3 @@
-import { bookingTravelHandler } from '../_shared/bookings/travel-handler.ts';
+import { bookingActionHandler } from '../_shared/bookings/action-handler.ts';
 
-Deno.serve(bookingTravelHandler('mark-arrived', (name) => Deno.env.get(name)));
+Deno.serve(bookingActionHandler('mark-arrived', (name) => Deno.env.get(name)));

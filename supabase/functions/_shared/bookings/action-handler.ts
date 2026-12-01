@@ -6,10 +6,11 @@ import { json } from '../responses/json.mts';
 const procedures = {
   'mark-on-the-way': 'mark_booking_on_the_way',
   'mark-arrived': 'mark_booking_arrived',
+  'mark-job-complete-by-barber': 'mark_booking_complete_by_barber',
 } as const;
 const rpcFailure = z.object({ message: z.string() });
 
-export function bookingTravelHandler(
+export function bookingActionHandler(
   action: keyof typeof procedures,
   environment: (name: string) => string | undefined,
 ) {
@@ -68,7 +69,7 @@ export function bookingTravelHandler(
           (action === 'mark-on-the-way' && message === 'already_on_the_way'))
       )
         return json({ error: message }, 409);
-      throw new Error('booking_travel_rpc_failed');
+      throw new Error('booking_action_rpc_failed');
     } catch {
       console.error(`booking.${action}_internal_error`);
       return json({ error: 'internal_error' }, 500);

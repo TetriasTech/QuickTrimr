@@ -548,9 +548,23 @@ export const CONTRACT_DETAILS = {
   'mark-job-complete-by-barber': user(
     'P4-T07',
     [b],
-    ['RULE-COMPLETE-01', 'RULE-COMPLETE-02', 'RULE-EARN-03'],
-    'Assigned barber only. Start the configured server-derived client response window; earning stays pending, not released by this action.',
-    [transition],
+    [
+      'RULE-COMPLETE-01',
+      'RULE-COMPLETE-02',
+      'RULE-EARN-02',
+      'RULE-EARN-03',
+      'RULE-ETA-04',
+      'RULE-NOTIF-03',
+    ],
+    'Assigned barber on an accepted paid_confirmed, on_the_way or arrived booking with verified capture and a pending earning. Records the configured server-side response deadline and a client notification intent and revokes ETA. An eligible repeat returns the original deadline.',
+    [
+      error(
+        404,
+        'booking_not_found',
+        'Booking is missing or belongs to another barber.',
+      ),
+      transition,
+    ],
   ),
   'confirm-job-complete-by-client': user(
     'P4-T09',

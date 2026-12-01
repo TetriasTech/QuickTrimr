@@ -1538,9 +1538,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P4-T07. Caller: **user**. Roles: barber.
 
-Rules: `RULE-COMPLETE-01`, `RULE-COMPLETE-02`, `RULE-EARN-03`.
+Rules: `RULE-COMPLETE-01`, `RULE-COMPLETE-02`, `RULE-EARN-02`, `RULE-EARN-03`, `RULE-ETA-04`, `RULE-NOTIF-03`.
 
-Assigned barber only. Start the configured server-derived client response window; earning stays pending, not released by this action.
+Assigned barber on an accepted paid_confirmed, on_the_way or arrived booking with verified capture and a pending earning. Records the configured server-side response deadline and a client notification intent and revokes ETA. An eligible repeat returns the original deadline.
 
 Shared request schema: `markJobCompleteByBarberRequestSchema`.
 Shared response schema: `markJobCompleteByBarberResponseSchema`.
@@ -1571,6 +1571,7 @@ Request (decoded envelope only for Stripe):
 | 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+| 404 | `{"error":"booking_not_found"}` | Booking is missing or belongs to another barber. |
 | 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
 
 ### mark-on-the-way
