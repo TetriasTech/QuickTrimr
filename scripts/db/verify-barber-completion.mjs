@@ -38,8 +38,9 @@ sql(`begin;
     (${barber},'barber','verified',now()),(${q(users.barberB)},'barber','verified',now()),
     (${q(users.admin)},'admin','not_started',now());
   insert into public.client_profiles(id) values(${client}),(${q(users.clientB)});
-  insert into public.barber_profiles(id,display_name) values
-    (${barber},'Synthetic Completion Barber'),(${q(users.barberB)},'Other Synthetic Barber');
+  insert into public.barber_profiles(id,display_name,service_area) values
+    (${barber},'Synthetic Completion Barber','SRID=4326;POINT(151.2 -33.8)'::extensions.geography),
+    (${q(users.barberB)},'Other Synthetic Barber',null);
   commit;`);
 
 const activeStatuses = ['paid_confirmed', 'on_the_way', 'arrived'];
@@ -48,14 +49,33 @@ function fixture({
   requestStatus = 'accepted',
   captured = true,
   proof = true,
+  withContact = false,
 } = {}) {
   const id = randomUUID();
   const request = randomUUID();
   const payment = randomUUID();
+  const address = randomUUID();
   const suffix = payment.replaceAll('-', '');
   sql(`begin;
     insert into public.booking_requests(id,client_id,barber_id,booking_type,status,scheduled_for,expires_at)
-      values(${q(request)},${client},${barber},'scheduled',${q(requestStatus)},now()+interval '1 hour',now()+interval '1 hour');
+      values(${q(request)},${client},${barber},'scheduled',${q(requestStatus)},
+        ${withContact ? 'now()' : "now()+interval '1 hour'"},now()+interval '1 hour');
+    ${
+      withContact
+        ? `
+    insert into public.client_addresses(id,client_id,location)
+      values(${q(address)},${client},'SRID=4326;POINT(151.2 -33.8)'::extensions.geography);
+    insert into private.booking_request_snapshots(request_id,service_price_cents,commission_pct_snapshot,
+      gross_cents,commission_cents,barber_net_cents,cancellation_refund_pct,cancellation_inconvenience_pct,
+      late_cancel_window_hours,client_address_id,address_snapshot,address_location,client_snapshot,
+      barber_snapshot,service_snapshot,created_at)
+      select ${q(request)},4503,20,4503,900,3603,75,25,12,id,
+        '{"line1":"10 Example Street","unit":"2","suburb":"Sydney","state":"NSW","postcode":"2000","accessNotes":"Synthetic side entry"}',
+        location,'{"displayName":"Synthetic Client","mobile":"+61400000000"}','{}','{"displayName":"Haircut"}',now()
+      from public.client_addresses where id=${q(address)};
+    `
+        : ''
+    }
     insert into public.bookings(id,request_id,client_id,barber_id,booking_type,status,service_price_cents,
       commission_pct_snapshot,gross_cents,commission_cents,barber_net_cents)
       values(${q(id)},${q(request)},${client},${barber},'scheduled',${q(status)},4503,20,4503,900,3603);
@@ -86,6 +106,20 @@ const edge = (input, token = tokens.barberA) =>
 const complete = ({ id }, token = tokens.barberA) =>
   edge({ bookingId: id }, token);
 const rpc = (name, input, token) => post('/rest/v1/rpc/' + name, input, token);
+const detailArgs = (book) => ({
+  p_booking_id: book.id,
+  p_include_client: true,
+  p_include_travel_actions: true,
+});
+const detail = (book, token = tokens.barberA) =>
+  rpc(
+    'get_barber_booking',
+    {
+      ...detailArgs(book),
+      p_include_completion: true,
+    },
+    token,
+  );
 const conflict = { status: 409, body: { error: 'invalid_status_transition' } };
 const missing = { status: 404, body: { error: 'booking_not_found' } };
 
@@ -109,18 +143,31 @@ function effects({ id }) {
 
 const probe = fixture();
 assert.equal((await complete(probe, null)).status, 401);
+assert.equal((await detail(probe, null)).status, 401);
 for (const role of ['clientA', 'admin']) {
   assertRawBody(
     await complete(probe, tokens[role]),
     { status: 403, body: { error: 'forbidden' } },
     'Non-barber denial',
   );
+  const response = await detail(probe, tokens[role]);
+  assert.equal(response.status, 403);
+  assert.equal(response.body.message, 'booking_view_forbidden');
 }
 assertRawBody(
   await complete(probe, tokens.barberB),
   missing,
   'Foreign booking',
 );
+const foreignDetail = await detail(probe, tokens.barberB);
+assert.equal(foreignDetail.status, 404);
+assert.equal(foreignDetail.body.message, 'booking_not_found');
+assert.deepEqual(Object.keys(foreignDetail.body).sort(), [
+  'code',
+  'details',
+  'hint',
+  'message',
+]);
 assertRawBody(await complete({ id: randomUUID() }), missing, 'Unknown booking');
 const invalid = await edge({ bookingId: 'wrong' });
 assert.equal(invalid.status, 422);
@@ -134,14 +181,24 @@ for (const status of BOOKING_STATUS.filter(
 )) {
   const book = fixture({ status });
   const before = effects(book);
+  const response = await detail(book);
+  assert.equal(response.status, 200);
+  assert.equal('clientRespondBy' in response.body, false);
+  assert.equal(
+    barberBookingDetailSchema
+      .parse(response.body)
+      .actions.includes('mark_job_complete'),
+    false,
+  );
   assertRawBody(await complete(book), conflict, status);
   assertRawBody(effects(book), before, 'Unchanged after rejection');
 }
-for (const book of [
+const unmatchedCapture = [
   fixture({ proof: false }),
   fixture({ captured: false }),
   fixture({ requestStatus: 'cancelled' }),
-]) {
+];
+for (const book of unmatchedCapture) {
   assertRawBody(
     await complete(book),
     conflict,
@@ -170,6 +227,22 @@ assertRawBody(
   conflict,
   'Missing verified pending earning',
 );
+for (const book of [
+  ...unmatchedCapture,
+  disputed,
+  underReview,
+  partiallyRefunded,
+  missingEarning,
+]) {
+  const response = await detail(book);
+  assert.equal(response.status, 200);
+  assert.equal(
+    barberBookingDetailSchema
+      .parse(response.body)
+      .actions.includes('mark_job_complete'),
+    false,
+  );
+}
 console.log(
   'PASS authorization, field-level errors, every ineligible status and financial prerequisites',
 );
@@ -188,7 +261,54 @@ const original = readMinimum();
 assert.equal(original, 60, 'Default matches CFG-COMPLETION-RESPONSE-MIN');
 try {
   for (const [index, status] of activeStatuses.entries()) {
-    const book = fixture({ status });
+    const withContact = status === 'arrived';
+    const book = fixture({ status, withContact });
+    const beforeDetail = await detail(book);
+    assert.equal(beforeDetail.status, 200);
+    const eligible = barberBookingDetailSchema.parse(beforeDetail.body);
+    assert.equal(eligible.status, status);
+    assert.equal(eligible.actions.includes('mark_job_complete'), true);
+    assert.equal('clientRespondBy' in beforeDetail.body, false);
+    if (withContact) {
+      assert.equal(eligible.client?.address.line1, '10 Example Street');
+      assert.equal(eligible.client?.phone, '+61400000000');
+      const hidden = await rpc(
+        'get_barber_booking',
+        {
+          ...detailArgs(book),
+          p_include_completion: true,
+          p_include_client: false,
+        },
+        tokens.barberA,
+      );
+      const { client: _contact, ...redacted } = beforeDetail.body;
+      assertRawBody(hidden, { status: 200, body: redacted }, 'Contact opt-out');
+    }
+    const { actions, ...previousFields } = beforeDetail.body;
+    assertRawBody(
+      await rpc('get_barber_booking', detailArgs(book), tokens.barberA),
+      {
+        status: 200,
+        body: {
+          ...previousFields,
+          actions: actions.filter((action) => action !== 'mark_job_complete'),
+        },
+      },
+      'Travel-enabled callers receive the previous contract',
+    );
+    const earlier = await rpc(
+      'get_barber_booking',
+      {
+        p_booking_id: book.id,
+        p_include_client: true,
+      },
+      tokens.barberA,
+    );
+    assert.equal(earlier.status, 200);
+    assert.deepEqual(earlier.body, {
+      ...previousFields,
+      actions: actions.filter((action) => action === 'cancel_booking'),
+    });
     const prior = effects(book);
     const minutes = original + index + 1;
     updateMinimum(minutes);
@@ -303,11 +423,7 @@ try {
     );
     const barberDetail = await rpc(
       'get_barber_booking',
-      {
-        p_booking_id: book.id,
-        p_include_client: true,
-        p_include_travel_actions: true,
-      },
+      detailArgs(book),
       tokens.barberA,
     );
     assert.equal(
@@ -315,12 +431,28 @@ try {
       'completed_by_barber',
     );
     assert.equal('client' in barberDetail.body, false);
+    assert.equal('clientRespondBy' in barberDetail.body, false);
+    const reopened = await detail(book);
+    assertRawBody(
+      reopened,
+      {
+        status: 200,
+        body: {
+          ...barberDetail.body,
+          clientRespondBy: receipt.clientRespondBy,
+        },
+      },
+      'Owned detail shows the persisted deadline and omits contact and completion action',
+    );
   }
 } finally {
   updateMinimum(original);
 }
 console.log(
   'PASS 18 parallel calls across three valid states, server-clock configuration, one history/audit/notification and unchanged earnings',
+);
+console.log(
+  'PASS owned completion projection, legacy payloads, financial eligibility and persisted deadline',
 );
 
 const eta = fixture({ status: 'on_the_way' });

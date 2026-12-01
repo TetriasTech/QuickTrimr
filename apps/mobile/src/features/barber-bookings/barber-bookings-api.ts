@@ -77,6 +77,18 @@ export function barberBookingsApi(supabase: SupabaseClient, userId: string) {
         throw new Error('Unexpected booking response.');
       return result;
     },
+    async complete(bookingId: string) {
+      const session = await requireOwnedSession(supabase, userId);
+      const result = await invokeEdgeFunction(
+        supabaseEdgeTransport(supabase, session.access_token),
+        'mark-job-complete-by-barber',
+        { bookingId },
+      );
+      await requireOwnedSession(supabase, userId);
+      if (result.bookingId !== bookingId)
+        throw new Error('Unexpected booking response.');
+      return result;
+    },
     async list(
       segment: ClientBookingSegment,
       cursor: BarberBookingPage['nextCursor'],
@@ -105,6 +117,7 @@ export function barberBookingsApi(supabase: SupabaseClient, userId: string) {
           p_booking_id: bookingId,
           p_include_client: includeClient,
           p_include_travel_actions: true,
+          p_include_completion: true,
         },
         signal,
       );
