@@ -5411,6 +5411,13 @@ estimate. Ignore delayed estimates with `etaUpdatedAt` at or before that event's
 `invalidatedAt`. Keep booking status visible on its normal read path. Preserve the location
 privacy in `RULE-DISCOVERY-05`.
 
+**Subscription contracts** — `client-booking-eta:<booking ID>` signals `eta`
+with `bookingId`, `etaMinutes`, `etaUpdatedAt` and `etaExpiresAt`, and
+`eta-unavailable` with `invalidatedAt` and the transport's optional message ID.
+An owner-only `client-booking-status:<booking ID>` signal `booking-changed` carries
+no booking fields. It prompts a fresh `get_client_booking` read on entry to or
+exit from `on_the_way`, including when consent was never granted.
+
 **Acceptance criteria**
 
 - [ ] The owning client sees a fresh delivered ETA with calculation time and Google Maps attribution while the booking is on the way.

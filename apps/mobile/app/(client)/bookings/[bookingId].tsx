@@ -2,6 +2,7 @@ import { EmptyState, Screen } from '@quicktrimr/ui';
 import { postgresUuidSchema } from '@quicktrimr/validation';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
+import { useMemo } from 'react';
 import { Platform } from 'react-native';
 
 import { clientCancellationApi } from '@/features/booking-requests/booking-request-api';
@@ -16,6 +17,10 @@ export default function ClientBookingDetailRoute() {
   const id = postgresUuidSchema.safeParse(bookingId);
   const router = useRouter();
   const focused = useIsFocused();
+  const api = useMemo(
+    () => (userId ? clientBookingsApi(supabase, userId) : null),
+    [supabase, userId],
+  );
   const paymentAvailable =
     __DEV__ && Platform.OS !== 'web' && !!readStripeSandboxPublishableKey();
 
@@ -28,10 +33,10 @@ export default function ClientBookingDetailRoute() {
           headerBackButtonDisplayMode: 'minimal',
         }}
       />
-      {userId && id.success ? (
+      {userId && api && id.success ? (
         <ClientBookingDetailScreen
           key={userId + id.data}
-          api={clientBookingsApi(supabase, userId)}
+          api={api}
           cancellationApi={clientCancellationApi(supabase, userId)}
           userId={userId}
           bookingId={id.data}

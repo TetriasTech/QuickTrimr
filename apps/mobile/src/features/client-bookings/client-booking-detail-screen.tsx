@@ -1,3 +1,4 @@
+import { BOOKING_STATUS_VALUE } from '@quicktrimr/shared';
 import {
   Button,
   Card,
@@ -10,13 +11,15 @@ import {
   useTheme,
 } from '@quicktrimr/ui';
 import { formatAudCents } from '@quicktrimr/ui/presentation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
 
 import {
   BookingCancellationReceipt,
   ClientCancellationControl,
 } from '@/features/booking-requests/cancellation-control';
+import { ArrivalEstimate } from '@/features/bookings/arrival-estimate';
 import { bookingAppointment } from '@/features/bookings/booking-time';
 import { queryKeys } from '@/lib/query/query-keys';
 
@@ -25,6 +28,7 @@ import {
   bookingPaymentLabel,
   bookingRequestDate,
 } from './booking-presentation';
+import { ClientBookingEta } from './client-booking-eta';
 
 import type { ClientBookingsApi } from './client-bookings-api';
 import type { ClientCancellationApi } from '@/features/booking-requests/booking-request-api';
@@ -32,6 +36,10 @@ import type {
   CancelBookingReceipt,
   ClientBookingDetail,
 } from '@quicktrimr/validation';
+
+const subscribeForeground = (listener: () => void) =>
+  focusManager.subscribe(listener);
+const isForeground = () => focusManager.isFocused();
 
 export function ClientBookingDetailScreen({
   api,
@@ -59,6 +67,24 @@ export function ClientBookingDetailScreen({
   });
   const booking = query.data;
   const failed = query.isError || query.fetchStatus === 'paused';
+  const foreground = useSyncExternalStore(
+    subscribeForeground,
+    isForeground,
+    isForeground,
+  );
+  const onTheWay = booking?.status === BOOKING_STATUS_VALUE.ON_THE_WAY;
+  const live = focused && foreground && query.isFetchedAfterMount && !failed;
+  const watchStatus =
+    live &&
+    (onTheWay || booking?.status === BOOKING_STATUS_VALUE.PAID_CONFIRMED);
+  const { refetch } = query;
+  const refreshStatus = useCallback(() => {
+    refetch().catch(() => undefined);
+  }, [refetch]);
+  useEffect(() => {
+    if (watchStatus) return api.watchStatus(bookingId, refreshStatus);
+  }, [api, bookingId, refreshStatus, watchStatus]);
+
   const refresh = () => {
     query.refetch().catch(() => undefined);
   };
@@ -110,6 +136,13 @@ export function ClientBookingDetailScreen({
               {bookingNextStep(booking, !!onRecovery && !failed)}
             </Text>
           </Card>
+          {onTheWay ? (
+            live ? (
+              <ClientBookingEta bookingId={bookingId} watch={api.watchEta} />
+            ) : (
+              <ArrivalEstimate estimate={null} />
+            )
+          ) : null}
           <Card variant="outlined">
             <View>
               <Text style={typography.caption}>Service address</Text>
