@@ -57,3 +57,5 @@ PASS approved mixed peak on real pg_cron; no early transition, one shared batch 
 $ node scripts/auto-completion/verify-monitor.mjs "$test_root"
 PASS independent loopback delivery of stale heartbeat, overdue work and failed run alerts
 PASS real reconciliation with primary stopped, retention of workflow history, and independent recovery delivery
+
+PASS iPhone 17 on iOS 26.5 displayed both automatically completed bookings. The Available Now case showed its countdown first. PostgreSQL confirmed one earning release per booking and verified publication before final release.
