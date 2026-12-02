@@ -5905,7 +5905,7 @@ priority: Medium
 jiraKey: TRIMR-85
 dependsOn: [P0-T14, P4-T10, P4-T12]
 affects: []
-knowledgeBase: [RULE-COMPLETE-08, RULE-DISPUTE-01, RULE-DISPUTE-03, RULE-COPY-01]
+knowledgeBase: [RULE-COMPLETE-08, RULE-DISPUTE-01, RULE-DISPUTE-03, RULE-DISPUTE-04, RULE-DISPUTE-09, RULE-COPY-01, CFG-CLIENT-DISPUTE-DESCRIPTION-LENGTH]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, mobile]
 ```
@@ -5916,13 +5916,17 @@ A client using this is already unhappy. The form should be short, tell them what
 
 **Scope**
 
-A dispute form on the guarded `/report-issue/[bookingId]` route from `P4-T10`: reason category from a defined list, and a description with validated length. Verify that submitting from this route calls the existing `open-dispute` endpoint.
+A dispute form on the guarded `/report-issue/[bookingId]` route from `P4-T10`: reason category from `RULE-DISPUTE-09` and a description validated against `CFG-CLIENT-DISPUTE-DESCRIPTION-LENGTH`. Submit through the existing `open-dispute` contract and examples in `P4-T12`.
 
 Before submitting, state what happens: the booking is marked disputed, the barber is not paid pending review, and an admin reviews it. No promised timeframe unless one is committed to.
 
 Submission disabled while in flight; a `409 dispute_already_open` routes to the existing dispute rather than showing an error.
 
-A confirmation showing the dispute reference and its status.
+A confirmation showing the dispute reference and its status. Use the existing owned
+dispute projection for recovery, filtered by booking and limited to the newest record.
+For example, the authenticated booking owner receives `[{ "id": "f77c...", "status": "under_review" }]`
+from `GET /rest/v1/disputes?select=id,status&booking_id=eq.<booking-id>&order=created_at.desc,id.desc&limit=1`.
+An unrelated client receives an empty array. The form never fetches the dispute text.
 
 **Acceptance criteria**
 
@@ -5936,7 +5940,7 @@ A confirmation showing the dispute reference and its status.
 
 **Tests** — double submit producing one dispute; validation messages; the already-open route; no outcome-promising copy.
 
-**Out of scope** — the backend (`P4-T12`); photo evidence, out of scope per `KB §16`; admin resolution (`P5-T08`).
+**Out of scope** — the backend (`P4-T12`); photo evidence, out of scope per `KB §16`; admin resolution (`P5-T07`, `P5-T08`).
 
 ---
 

@@ -127,6 +127,15 @@ export function ClientBookingDetailScreen({
               reconcile={reconcileCompletion}
             />
           ) : null}
+          {live &&
+          booking.status === BOOKING_STATUS_VALUE.DISPUTED &&
+          onReportIssue ? (
+            <Button
+              label="View dispute"
+              variant="secondary"
+              onPress={() => onReportIssue(booking.id)}
+            />
+          ) : null}
           {onTheWay ? (
             live ? (
               <ClientBookingEta bookingId={bookingId} watch={api.watchEta} />

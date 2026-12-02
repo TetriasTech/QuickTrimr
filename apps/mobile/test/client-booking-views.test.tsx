@@ -1,4 +1,7 @@
-import { BOOKING_STATUS } from '@quicktrimr/shared';
+import {
+  BOOKING_STATUS,
+  clientDisputeDescriptionLength,
+} from '@quicktrimr/shared';
 import { getBookingStatusPresentation } from '@quicktrimr/ui/presentation';
 import {
   clientBookingDetailSchema,
@@ -21,7 +24,7 @@ import { Alert } from 'react-native';
 import { clientBookingNextStep } from '../src/features/client-bookings/booking-presentation';
 import { ClientBookingDetailScreen } from '../src/features/client-bookings/client-booking-detail-screen';
 import { ClientBookingsScreen } from '../src/features/client-bookings/client-bookings-screen';
-import { ReportIssueHandoffScreen } from '../src/features/client-bookings/report-issue-handoff-screen';
+import { ReportIssueScreen } from '../src/features/client-bookings/report-issue-screen';
 import { EdgeFunctionError } from '../src/lib/api/invoke-edge-function';
 
 import type {
@@ -30,6 +33,16 @@ import type {
 } from '../src/features/client-bookings/client-bookings-api';
 import type { ClientBookingDetail } from '@quicktrimr/validation';
 import type { ReactNode } from 'react';
+
+jest.mock('@expo/ui', () => {
+  const native =
+    jest.requireActual<typeof import('react-native')>('react-native');
+  const Picker = Object.assign(
+    (props: Record<string, unknown>) => <native.View {...props} />,
+    { Item: () => null },
+  );
+  return { Host: native.View, Picker };
+});
 
 jest.mock('@expo/ui/community/segmented-control', () => {
   const { Pressable, Text } =
@@ -97,6 +110,8 @@ const active = clientBookingPageSchema.parse({
   nextCursor: cursor,
 });
 
+const disputeId = '981e50b7-1554-4c3a-8d8a-0635a5c8ffca';
+
 function makeApi() {
   return {
     list: jest
@@ -115,6 +130,18 @@ function makeApi() {
       ReturnType<ClientBookingsApi['complete']>,
       Parameters<ClientBookingsApi['complete']>
     >(),
+    openDispute: jest
+      .fn<
+        ReturnType<ClientBookingsApi['openDispute']>,
+        Parameters<ClientBookingsApi['openDispute']>
+      >()
+      .mockResolvedValue({ id: disputeId, status: 'open' }),
+    latestDispute: jest
+      .fn<
+        ReturnType<ClientBookingsApi['latestDispute']>,
+        Parameters<ClientBookingsApi['latestDispute']>
+      >()
+      .mockResolvedValue(null),
     watchEta: jest
       .fn<
         ReturnType<ClientBookingsApi['watchEta']>,
@@ -348,7 +375,6 @@ test('an in-flight confirmation is disabled and a failed request preserves the b
 });
 
 test.each([
-  [responseBooking, 'The dispute form is unavailable in this build.'],
   [closedBooking, 'The response window has closed.'],
   [booking, 'This booking is unavailable for issue reporting.'],
   [null, 'This booking is unavailable.'],
@@ -360,7 +386,7 @@ test.each([
     const back = jest.fn();
     const bookings = jest.fn();
     await render(
-      <ReportIssueHandoffScreen
+      <ReportIssueScreen
         api={api}
         userId={userId}
         bookingId={bookingId}
@@ -381,6 +407,158 @@ test.each([
     expect(api.complete).not.toHaveBeenCalled();
   },
 );
+
+async function openReportScreen(api = makeApi(), detail = responseBooking) {
+  api.detail.mockResolvedValue(detail);
+  await render(
+    <ReportIssueScreen
+      {...{ api, userId, bookingId }}
+      focused
+      onBack={jest.fn()}
+      onBookings={jest.fn()}
+    />,
+    { wrapper: wrapper() },
+  );
+  return api;
+}
+
+async function fillReport(
+  description: string,
+  reason = 'service_not_provided',
+) {
+  await screen.findByText('Tell us what happened');
+  await fireEvent(screen.getByTestId('dispute-reason'), 'valueChange', reason);
+  await fireEvent.changeText(screen.getByLabelText('Description'), description);
+}
+
+test('checks both required fields and the inclusive trimmed description length', async () => {
+  const api = await openReportScreen();
+  const submit = await screen.findByRole('button', { name: 'Submit report' });
+  await fireEvent.press(submit);
+  expect(screen.getByText('Choose a reason for your report.')).toBeTruthy();
+  expect(screen.getByText('Describe what happened.')).toBeTruthy();
+
+  const tooLong = 'x'.repeat(clientDisputeDescriptionLength.max + 1);
+  await fillReport(tooLong);
+  await fireEvent.press(submit);
+  expect(screen.getByText('Use 1,000 characters or fewer.')).toBeTruthy();
+  expect(api.openDispute).not.toHaveBeenCalled();
+
+  const atLimit = 'x'.repeat(clientDisputeDescriptionLength.max);
+  await fillReport(' ' + atLimit + ' ');
+  await fireEvent.press(submit);
+  await screen.findByText('Report submitted');
+  expect(api.openDispute).toHaveBeenCalledWith({
+    bookingId,
+    reasonCategory: 'service_not_provided',
+    description: atLimit,
+  });
+});
+
+test('sends one request for a double tap and reads the successful receipt', async () => {
+  const api = await openReportScreen();
+  const request = Promise.withResolvers<{ id: string; status: 'open' }>();
+  api.openDispute.mockReturnValueOnce(request.promise);
+  await fillReport('   The service did not take place.  ');
+  const submit = screen.getByRole('button', { name: 'Submit report' });
+  expect(
+    screen.getByText(
+      /mark the booking as disputed and hold the barber’s earning while an admin reviews/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/refund|guarantee|business days/i)).toBeNull();
+  await act(async () => {
+    await fireEvent.press(submit);
+    await fireEvent.press(submit);
+  });
+  expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled();
+  expect(api.openDispute).toHaveBeenCalledTimes(1);
+  expect(api.openDispute).toHaveBeenCalledWith({
+    bookingId,
+    reasonCategory: 'service_not_provided',
+    description: 'The service did not take place.',
+  });
+  await act(async () => request.resolve({ id: disputeId, status: 'open' }));
+  await screen.findByText('Report submitted');
+  expect(screen.getByText(disputeId)).toBeTruthy();
+  expect(screen.getByText('Open')).toBeTruthy();
+  expect(api.latestDispute).not.toHaveBeenCalled();
+});
+
+test('shows the existing owned receipt after a duplicate error, and retries only the read', async () => {
+  const api = await openReportScreen();
+  api.openDispute.mockRejectedValueOnce(
+    new EdgeFunctionError(409, { error: 'dispute_already_open' }),
+  );
+  api.latestDispute
+    .mockRejectedValueOnce(new Error('Unavailable'))
+    .mockResolvedValueOnce({ id: disputeId, status: 'under_review' });
+  await fillReport('The service did not take place.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+  await screen.findByText('Could not load the existing dispute.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('Dispute details')).toBeTruthy();
+  expect(screen.getByText(disputeId)).toBeTruthy();
+  expect(screen.getByText('Under review')).toBeTruthy();
+  expect(screen.queryByText('Report submitted')).toBeNull();
+  expect(api.openDispute).toHaveBeenCalledTimes(1);
+  expect(api.latestDispute).toHaveBeenCalledWith(
+    bookingId,
+    expect.any(AbortSignal),
+  );
+});
+
+test('failed submission leaves the draft and lets the client retry', async () => {
+  const api = await openReportScreen();
+  api.openDispute.mockRejectedValueOnce(new Error('Unavailable'));
+  const text = 'The booking was missed.';
+  await fillReport(text);
+  await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+  await screen.findByText(/Your description is still here/);
+  expect(screen.getByLabelText('Description')).toHaveProp('value', text);
+  await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+  await screen.findByText('Report submitted');
+  expect(api.openDispute).toHaveBeenCalledTimes(2);
+});
+
+test('server cutoff while sending replaces the form with the closed state', async () => {
+  const api = await openReportScreen();
+  api.openDispute.mockRejectedValueOnce(
+    new EdgeFunctionError(409, { error: 'dispute_window_closed' }),
+  );
+  await fillReport('The service did not take place.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+  await screen.findByText('The response window has closed.');
+  expect(screen.queryByRole('button', { name: 'Submit report' })).toBeNull();
+  expect(api.latestDispute).not.toHaveBeenCalled();
+});
+
+test('View dispute on an owned disputed booking leads back to the existing receipt', async () => {
+  const api = makeApi();
+  const disputed = { ...booking, status: 'disputed', actions: [] } as const;
+  api.detail.mockResolvedValue({ ...disputed, actions: [] });
+  const onReportIssue = jest.fn();
+  const view = await render(
+    <ClientBookingDetailScreen
+      {...{ api, cancellationApi, bookingId, userId, onReportIssue }}
+      focused
+    />,
+    { wrapper: wrapper() },
+  );
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'View dispute' }),
+  );
+  expect(onReportIssue).toHaveBeenCalledWith(bookingId);
+  await view.unmount();
+  api.latestDispute.mockResolvedValue({
+    id: disputeId,
+    status: 'under_review',
+  });
+  await openReportScreen(api, { ...disputed, actions: [] });
+  expect(await screen.findByText(disputeId)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Submit report' })).toBeNull();
+  expect(api.openDispute).not.toHaveBeenCalled();
+});
 
 test.each(BOOKING_STATUS)(
   'renders a client label and next step for %s',

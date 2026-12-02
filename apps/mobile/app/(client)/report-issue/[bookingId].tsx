@@ -5,7 +5,7 @@ import { useIsFocused } from 'expo-router/react-navigation';
 import { useMemo } from 'react';
 
 import { clientBookingsApi } from '@/features/client-bookings/client-bookings-api';
-import { ReportIssueHandoffScreen } from '@/features/client-bookings/report-issue-handoff-screen';
+import { ReportIssueScreen } from '@/features/client-bookings/report-issue-screen';
 import { useMobileSession } from '@/features/session/session-provider';
 
 export default function ReportIssueRoute() {
@@ -29,7 +29,7 @@ export default function ReportIssueRoute() {
         }}
       />
       {userId && api && id.success ? (
-        <ReportIssueHandoffScreen
+        <ReportIssueScreen
           key={userId + id.data}
           api={api}
           userId={userId}

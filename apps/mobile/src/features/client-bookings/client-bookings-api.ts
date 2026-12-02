@@ -1,6 +1,8 @@
 import {
   clientBookingDetailSchema,
   clientBookingPageSchema,
+  clientDisputeFormSchema,
+  clientDisputeReceiptSchema,
   etaUnavailableSignalSchema,
   freshEtaSchema,
 } from '@quicktrimr/validation';
@@ -14,6 +16,7 @@ import type {
   ClientBookingPage,
   ClientBookingSegment,
   FreshEta,
+  OpenDisputeRequest,
 } from '@quicktrimr/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -83,6 +86,34 @@ export function clientBookingsApi(supabase: SupabaseClient, userId: string) {
       if (error?.code === 'PT404') return null;
       if (error) throw error;
       return clientBookingDetailSchema.parse(data);
+    },
+    async openDispute({ bookingId, ...form }: OpenDisputeRequest) {
+      const input = clientDisputeFormSchema.parse(form);
+      const session = await requireOwnedSession(supabase, userId);
+      const result = await invokeEdgeFunction(
+        supabaseEdgeTransport(supabase, session.access_token),
+        'open-dispute',
+        { bookingId, ...input },
+      );
+      await requireOwnedSession(supabase, userId);
+      return { id: result.disputeId, status: result.status };
+    },
+    async latestDispute(bookingId: string, signal: AbortSignal) {
+      const session = await requireOwnedSession(supabase, userId, signal);
+      // The existing dispute RLS binds the result to the verified owner.
+      const { data, error } = await supabase
+        .from('disputes')
+        .select('id,status')
+        .eq('booking_id', bookingId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(1)
+        .setHeader('Authorization', `Bearer ${session.access_token}`)
+        .abortSignal(signal)
+        .maybeSingle();
+      await requireOwnedSession(supabase, userId, signal);
+      if (error) throw error;
+      return clientDisputeReceiptSchema.nullable().parse(data);
     },
     async complete(bookingId: string) {
       const session = await requireOwnedSession(supabase, userId);

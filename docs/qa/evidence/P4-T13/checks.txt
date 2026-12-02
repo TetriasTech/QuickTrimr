@@ -1,0 +1,11 @@
+TRIMR-85 / P4-T13 — 2026-12-03, local verification with synthetic data
+
+$ node scripts/db/verify-client-dispute-form.mjs "$test_root"
+PASS both live submission windows, persisted approved reason and trimmed text, parallel duplicate rejection, one pending earning and owned reference recovery
+PASS owner sees the current status, foreign clients and barbers receive no dispute data, and both late submissions leave no dispute
+
+$ pnpm test
+packages/validation test: ✔ the owned dispute receipt contains only a valid reference and a server status (0.570209ms)
+apps/mobile test: PASS test/client-booking-views.test.tsx (5.528 s)
+apps/mobile test: Test Suites: 18 passed, 18 total
+apps/mobile test: Tests:       197 passed, 197 total
