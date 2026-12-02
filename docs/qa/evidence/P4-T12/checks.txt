@@ -1,0 +1,35 @@
+TRIMR-84 / P4-T12 — 2026-12-03, isolated QuickTrimr development verification
+
+$ node scripts/db/verify-dispute-creation.mjs "$test_root"
+PASS migration backfills the pre-existing client dispute and retains its original opening time
+PASS role and session checks, JWT metadata denial, foreign client denial and private notice RLS for every API verb
+PASS both client windows, exact cutoff comparison and unchanged 409; admin can intervene after cutoff while earning is pending
+PASS admin can open pre-window disputes; terminal, uncaptured, refunded, unaccepted and released cases are rejected
+PASS 18 parallel client/admin requests, one hold and notice per booking, same database constraint rejects direct duplicates
+PASS four real admin-versus-worker lock races, both stages and both winners, with one financial outcome
+PASS newest active notice, current status, fallback after resolution, immutable event and closed-session denial
+
+$ node scripts/db/verify-client-completion.mjs "$test_root"
+
+$ node scripts/db/verify-client-completion-ui.mjs "$test_root"
+PASS authentication, stored roles, owner-only mutations, RPC denial and field errors
+PASS illegal transitions, capture proof, amount reconciliation, review holds and rollback
+PASS 25 parallel confirms, all five valid stages, client-first receipts and one release per booking
+PASS both dispute windows, unique active disputes, pending hold, raw response privacy and audit
+PASS server cutoff at equality, immediately before and after, and closed window error contracts
+PASS eight real races in two stages. Both calls wait on the request lock. Exactly one outcome wins.
+PASS private outcome events have RLS and deny API reads and writes for every tested role
+PASS completion actions, canonical deadline and original payload across every status
+PASS capture, pending earning and dispute gates preserve the separate right to report
+PASS owner-only clock and actions, cross-role denial and unchanged raw column access
+
+$ node scripts/db/verify-dispute-admin-ui.mjs "$test_root"
+PASS authorized browser sign-in, empty and loading states, then a live client-created dispute notice with reference and status only
+PASS current dispute status, safe error and retry, sign-out and direct client read denial
+
+EXPLAIN (COSTS OFF), index eligibility with sequential scans disabled for the small fixture
+Limit
+  ->  Nested Loop
+        ->  Index Scan using disputes_active_newest_idx on disputes d
+        ->  Index Only Scan using dispute_admin_notice_events_pkey on dispute_admin_notice_events n
+              Index Cond: (dispute_id = d.id)

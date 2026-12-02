@@ -1662,11 +1662,11 @@ Request (decoded envelope only for Stripe):
 
 ### open-dispute
 
-Owner ticket: P4-T09 / P4-T12. Caller: **user**. Roles: client.
+Owner ticket: P4-T09 / P4-T12. Caller: **user**. Roles: client, admin.
 
-Rules: `RULE-DISPUTE-01`, `RULE-DISPUTE-02`, `RULE-COMPLETE-06`, `RULE-EARN-03`.
+Rules: `RULE-DISPUTE-01`, `RULE-DISPUTE-02`, `RULE-DISPUTE-07`, `RULE-DISPUTE-08`, `RULE-COMPLETE-06`, `RULE-EARN-03`.
 
-The booking client can submit within either server response window. P4-T12 adds the admin path for operational cases. One active dispute per booking. The earning stays pending and the reason category and description are stored as trimmed text.
+The booking client can submit within either server response window. A verified admin with an active dashboard session may open an operational dispute on an eligible fully captured booking while its earning remains pending, including outside the client window. The server writes one active dispute, its audit history and a durable admin notice atomically. Reason category and description are stored as trimmed text.
 
 Shared request schema: `openDisputeRequestSchema`.
 Shared response schema: `openDisputeResponseSchema`.

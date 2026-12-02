@@ -17,6 +17,18 @@ import {
 } from '../primitives.ts';
 import { requestObject } from '../request-object.ts';
 
+export const latestDisputeNoticeResponseSchema = z.strictObject({
+  notice: z
+    .strictObject({
+      disputeId: postgresUuidSchema,
+      status: z.union([
+        z.literal(DISPUTE_STATUS_VALUE.OPEN),
+        z.literal(DISPUTE_STATUS_VALUE.UNDER_REVIEW),
+      ]),
+    })
+    .nullable(),
+});
+
 const reasonSchema = nonEmptyStringSchema.refine(
   (value) => value.trim().length > 0,
   'Reason is required',

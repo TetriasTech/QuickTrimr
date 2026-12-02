@@ -9,7 +9,12 @@ import { GET as forbiddenResponse } from '../app/forbidden/route';
 import Loading from '../app/loading';
 import LoginPage from '../app/login/page';
 
-afterEach(cleanup);
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+afterEach(() => {
+  cleanup();
+  refresh.mockClear();
+});
 vi.mock('@/lib/auth/actions', () => ({
   signInAdmin: vi.fn(),
   signOutAdmin: vi.fn(),
@@ -43,7 +48,7 @@ it('announces loading without rendering private placeholder content', () => {
   );
 });
 
-it('shows a generic error, hides raw error details, and retries through the boundary callback', () => {
+it('shows a generic error, hides raw error details, and requests a fresh server response when retrying', () => {
   const reset = vi.fn();
   render(
     <ErrorBoundary
@@ -54,6 +59,7 @@ it('shows a generic error, hides raw error details, and retries through the boun
   expect(screen.getByRole('alert')).toBeTruthy();
   expect(screen.queryByText(/sensitive backend diagnostic/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(refresh).toHaveBeenCalledOnce();
   expect(reset).toHaveBeenCalledOnce();
 });
 

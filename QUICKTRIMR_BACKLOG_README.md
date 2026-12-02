@@ -5805,16 +5805,16 @@ owner: Andrew
 phase: 4
 priority: High
 jiraKey: TRIMR-84
-dependsOn: [P0-T10, P3-T04, P4-T09]
-affects: [P4-T13, P5-T06, P5-T07]
-knowledgeBase: [ADR-010, ADR-013, RULE-COMPLETE-06, RULE-COMPLETE-07, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-03, RULE-DISPUTE-06, RULE-EARN-03, ENUM-DISPUTE-STATUS, ENUM-BOOKING-STATUS]
+dependsOn: [P0-T10, P1-T02, P3-T04, P4-T09]
+affects: [P4-T13, P5-T06, P5-T07, P6-T02]
+knowledgeBase: [ADR-010, ADR-013, RULE-COMPLETE-06, RULE-COMPLETE-07, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-03, RULE-DISPUTE-06, RULE-DISPUTE-07, RULE-DISPUTE-08, RULE-ADMIN-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-EARN-03, ENUM-DISPUTE-STATUS, ENUM-BOOKING-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, backend]
 ```
 
 **Context**
 
-A dispute holds money. `RULE-DISPUTE-02` and `RULE-EARN-03` mean opening one stops the barber being paid, which makes it the client's only real protection and something that must not be creatable by anyone else.
+A dispute holds money. `RULE-DISPUTE-02` and `RULE-EARN-03` mean opening one stops the barber being paid, which protects the client while the report is reviewed. Verified admins can also hold an eligible earning for an operational case.
 
 `RULE-DISPUTE-03` — one open dispute per booking, enforced by a constraint. A double-tapped form must not create two disputes for admin to reconcile.
 
@@ -5830,7 +5830,9 @@ A unique constraint preventing a second open dispute per booking (`RULE-DISPUTE-
 
 Preserve the client cutoff from `P4-T09` in both response stages (`RULE-COMPLETE-06`).
 
-Admin visibility (`P5-T06`) and notification.
+Allow verified admin operations under `RULE-DISPUTE-07` through the active `P1-T02` dashboard session. Keep required, trimmed reason and description validation from `P4-T09`.
+
+Persist one durable admin notice with either creation path. Show the newest active dispute reference and status on the verified admin home (`RULE-DISPUTE-08`). The full queue and details belong to `P5-T06`. Push delivery belongs to `P6-T02`.
 
 Audit log (`RULE-DISPUTE-06`).
 
@@ -5848,11 +5850,27 @@ Audit log (`RULE-DISPUTE-06`).
 // 409 — RULE-DISPUTE-03
 { "error": "dispute_already_open" }
 
-// 409 — outside the window
+// 409 — client outside the window
 { "error": "dispute_window_closed" }
 
-// 403 — not the booking's client
+// 409 — ineligible admin booking or earning
+{ "error": "invalid_status_transition" }
+
+// 403 — caller is neither the booking client nor a verified admin
 { "error": "forbidden" }
+```
+
+**Contract example** — `get_latest_dispute_notice` (admin-home RPC, authenticated admin only)
+
+```jsonc
+// 200
+{ "notice": { "disputeId": "f77c...", "status": "open" } }
+
+// 200 — nothing active
+{ "notice": null }
+
+// 403 — non-admin (PostgREST envelope)
+{ "code": "42501", "message": "forbidden", "details": null, "hint": null }
 ```
 
 **Acceptance criteria**
@@ -5861,16 +5879,17 @@ Audit log (`RULE-DISPUTE-06`).
 - [ ] **Only the booking's client or an admin can create one** — another client is rejected with 403.
 - [ ] The booking moves to `disputed` and the earning is held at `pending`.
 - [ ] **A second open dispute for a booking is rejected by a database constraint**, proven under parallel calls and in direct SQL.
-- [ ] A dispute outside the allowed windows returns `409 dispute_window_closed`.
+- [ ] A client dispute outside the allowed windows returns `409 dispute_window_closed`.
+- [ ] A verified admin can create a dispute outside a client window on an eligible booking and cannot reopen a terminal booking or hold a released earning.
 - [ ] Reason category and description are validated.
-- [ ] Admin can see the dispute and is notified.
+- [ ] Each dispute commits one durable admin notice. A verified admin sees the newest active reference and status on the home page. Other roles receive no notice data.
 - [ ] Status history and audit log are written.
 
-**Tests** — parallel creation producing one dispute; a foreign client rejected; window boundaries at and either side; the earning asserted still `pending`.
+**Tests** — parallel creation producing one dispute; a foreign client rejected; window boundaries at and either side; the earning asserted still `pending`; admin eligibility and role denial, admin versus client/worker races, and notice privacy, newest-active selection and empty/error states.
 
-**Out of scope** — the form (`P4-T13`); resolution (`P5-T07`); Stripe chargebacks, which arrive via `P3-T03`.
+**Out of scope** — the client form (`P4-T13`); full admin dispute list and detail (`P5-T06`); push delivery (`P6-T02`); resolution (`P5-T07`); Stripe chargebacks, which arrive via `P3-T03`.
 
-**Sync notes** — `P5-T07` resolves these and is the only path that releases a held earning.
+**Sync notes** — `P4-T13` keeps using the client request and receipt. `P6-T02` uses the dispute ID as the admin notice identity. `P5-T07` resolves these and is the only path that releases a held earning.
 
 ---
 
@@ -6355,7 +6374,7 @@ priority: Highest
 jiraKey: null
 dependsOn: [P0-T17, P1-T02, P4-T12]
 affects: [P5-T08]
-knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-EARN-03, ENUM-DISPUTE-STATUS]
+knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-08, RULE-EARN-03, ENUM-DISPUTE-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin]
 ```
@@ -6365,6 +6384,8 @@ labels: [quicktrimr, phase-5, admin]
 Every open dispute is a barber not being paid and a client waiting. Age is the metric that matters, so the list leads with it rather than burying it.
 
 **Scope**
+
+Extend the minimal notice on the admin home from `P4-T12` with the full operational view.
 
 A dispute list with server-side filter and pagination, filterable by status, **ordered oldest-open first**, with the held earning amount shown per row.
 
@@ -6892,9 +6913,9 @@ owner: Andrew
 phase: 6
 priority: High
 jiraKey: null
-dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P6-T01]
+dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P6-T01]
 affects: []
-knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06]
+knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, backend, notifications]
 ```
@@ -6919,6 +6940,8 @@ barber-completion notification. Use the booking ID as its event identity.
 Consume `private.booking_completion_outcome_events` from `P4-T09` for the assigned barber's
 completion and dispute notifications. Use the status-history ID as its event identity.
 Consume `private.booking_final_prompt_events` from `P4-T11` for the owning client’s final prompt. Use the booking ID as its event identity. The response window begins at durable in-app publication under `RULE-COMPLETE-10`.
+
+Consume `private.dispute_admin_notice_events` from `P4-T12` for the admin dispute-opened notification. Use the dispute ID as the event identity.
 
 Payloads carrying an identifier and minimal display text, with detail fetched in-app on open.
 
