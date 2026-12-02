@@ -23,6 +23,13 @@ vi.mock('next/navigation', () => ({
 }));
 
 const sessionReader = vi.mocked(readAdminSession);
+const noticeRpc = vi.hoisted(() => vi.fn());
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ getAll: () => [] }),
+}));
+vi.mock('@/lib/auth/provider', () => ({
+  createAdminProvider: () => ({ rpc: noticeRpc }),
+}));
 afterEach(() => vi.resetAllMocks());
 
 describe('RULE-ADMIN-01 server boundary', () => {
@@ -50,10 +57,14 @@ describe('RULE-ADMIN-01 server boundary', () => {
       userId: session.userId,
     });
     expect(await requireAdmin()).toEqual(session);
+    noticeRpc.mockResolvedValue({ data: { notice: null }, error: null });
     const page = await AdminPage();
     const layout = await AdminLayout({ children: page });
     const html = renderToStaticMarkup(layout);
-    expect(html).toContain('No operational screens yet.');
+    expect(html).toContain('No active disputes');
+    expect(noticeRpc).toHaveBeenCalledExactlyOnceWith(
+      'get_latest_dispute_notice',
+    );
     expect(html).toContain('data-admin-shell');
     expect(html).toContain('Account: server-verified-id');
     expect(html).toContain('Admin navigation');
@@ -69,6 +80,7 @@ describe('RULE-ADMIN-01 server boundary', () => {
     });
     await Promise.resolve();
     expect(continued).toBe(false);
+    expect(noticeRpc).not.toHaveBeenCalled();
     pending.resolve({ status: 'anonymous' });
     await expect(render).rejects.toThrow('REDIRECT:/login');
     expect(continued).toBe(false);
@@ -80,6 +92,23 @@ describe('RULE-ADMIN-01 server boundary', () => {
     await expect(AdminLayout({ children: 'private child' })).rejects.toThrow(
       'verification unavailable',
     );
+  });
+
+  it('renders the verified reference and current status and fails closed on a read error', async () => {
+    sessionReader.mockResolvedValue({
+      status: 'active',
+      userId: 'server-verified-id',
+    });
+    const disputeId = '8eb16a63-8f36-4fe0-a28a-2f2ff184c752';
+    noticeRpc.mockResolvedValueOnce({
+      data: { notice: { disputeId, status: 'under_review' } },
+      error: null,
+    });
+    const html = renderToStaticMarkup(await AdminPage());
+    expect(html).toContain(disputeId);
+    expect(html).toContain('Under review');
+    noticeRpc.mockResolvedValueOnce({ error: { message: 'server details' } });
+    await expect(AdminPage()).rejects.toThrow('Dispute notice unavailable.');
   });
 
   it('sends an expired session to the sign-in explanation', async () => {

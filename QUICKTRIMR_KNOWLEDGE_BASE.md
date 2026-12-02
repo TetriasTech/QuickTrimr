@@ -781,6 +781,8 @@ A fourth qualifying offence inside the window would keep the automatic level `re
 - `RULE-DISPUTE-04` — Only an admin resolves a dispute: full refund, partial refund, barber paid, or a recorded operational outcome. A reason is mandatory.
 - `RULE-DISPUTE-05` — Resolution updates the dispute, the booking, the payment and the earning consistently, or it does none of them. A partial application is a financial inconsistency.
 - `RULE-DISPUTE-06` — Every dispute action is audit logged (`ADR-013`).
+- `RULE-DISPUTE-07` — Andrew approved Option A on 2026-12-03. A verified admin may open an operational dispute on an accepted, fully captured booking in `paid_confirmed`, `on_the_way`, `arrived`, `completed_by_barber`, or `completion_prompt_sent` while the assigned barber's earning is pending and unreleased. This covers operational intervention outside either client response window, including after cutoff if completion has yet to commit. The same locked transaction prevents reopening a completed booking or reversing a released earning. The client's existing eligibility and response cutoff are unchanged.
+- `RULE-DISPUTE-08` — Andrew approved Option A on 2026-12-03. Each client- or admin-opened dispute commits one minimal, durable admin notification intent with the dispute and hold. The verified admin home displays the newest active notice with the dispute reference and current status. The notice excludes dispute text, contact details, addresses and amounts. `P5-T06` owns the full list and detail. `P6-T02` owns push delivery under `RULE-NOTIF-01`–`RULE-NOTIF-03`.
 
 ### Reviews
 
@@ -1137,6 +1139,8 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-ADMIN-DISPUTE-ELIGIBILITY` | **RESOLVED → `RULE-DISPUTE-07`** — Andrew approved Option A on 2026-12-03. | `P4-T12` admin creation and concurrency, with `P5-T06` visibility and `P5-T07` resolution downstream. | Andrew |
+| `TBC-ADMIN-DISPUTE-NOTICE` | **RESOLVED → `RULE-DISPUTE-08`** — Andrew approved Option A on 2026-12-03. | `P4-T12` notice, `P5-T06` admin visibility, and `P6-T02` notification delivery. | Andrew |
 | `TBC-AUTO-COMPLETION-WARNING-ANCHOR` | **RESOLVED → `RULE-COMPLETE-09`** — Andrew approved Option A on 2026-12-03. | `P4-T11` warning due state and recovery for both booking types. | Andrew |
 | `TBC-AUTO-COMPLETION-PROMPT-PUBLICATION` | **RESOLVED → `RULE-COMPLETE-10`** — Andrew approved Option A on 2026-12-03. | `P4-T11` release eligibility, `P4-T10` saved deadline and `P6-T02` push delivery. | Andrew |
 | `TBC-AUTO-COMPLETION-WORKER-OPERATIONS` | **RESOLVED → `CFG-AUTO-COMPLETION-WORKER-OPERATIONS`** — Andrew approved Option A on 2026-12-03. | `P4-T11` schedules, failure and recovery checks, and capacity evidence. | Andrew |
