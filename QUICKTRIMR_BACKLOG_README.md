@@ -5672,14 +5672,14 @@ priority: High
 jiraKey: TRIMR-82
 dependsOn: [P0-T14, P4-T01, P4-T09]
 affects: [P4-T13]
-knowledgeBase: [RULE-COMPLETE-02, RULE-COMPLETE-03, RULE-COMPLETE-04, RULE-COMPLETE-06, RULE-COPY-01, CFG-COMPLETION-RESPONSE-MIN, CFG-FINAL-DISPUTE-WINDOW-MIN]
-blockedByTbc: []
+knowledgeBase: [RULE-COMPLETE-02, RULE-COMPLETE-03, RULE-COMPLETE-04, RULE-COMPLETE-06, RULE-COMPLETE-08, RULE-COPY-01, RULE-EARN-02, RULE-EARN-04, CFG-COMPLETION-RESPONSE-MIN, CFG-FINAL-DISPUTE-WINDOW-MIN]
+blockedByTbc: [TBC-CLIENT-DISPUTE-FORM-HANDOFF]
 labels: [quicktrimr, phase-4, mobile]
 ```
 
 **Context**
 
-The client's decision point, and the last moment before money moves to the barber. The window has to be unmistakable — a client who misses it and auto-completes on an unsatisfactory haircut has lost their recourse, and will say they were never told.
+The client's decision point before the earning becomes available to the barber. The response window and the outcome of taking no action must be clear.
 
 **Scope**
 
@@ -5687,11 +5687,17 @@ A completion prompt on the booking detail when the booking is `completed_by_barb
 
 Offer confirm complete and report an issue during either response stage until the saved server deadline (`RULE-COMPLETE-06`).
 
-**A visible countdown** to the response deadline, with the consequence of inaction stated: the booking auto-completes and the barber is paid.
+Show a countdown to the response deadline. Explain that taking no action completes the booking automatically and makes the earning available in the barber's QuickTrimr balance (`RULE-EARN-02`, `RULE-EARN-04`).
 
 A "mark complete" action available before the barber has (`RULE-COMPLETE-03`), framed distinctly — it forfeits the response window, and the client should know that.
 
-Report-an-issue opens the dispute form (`P4-T13`).
+Report an issue opens the booking-specific `/report-issue/[bookingId]` route. Verify the current owned, eligible booking at that destination. The form and its submission are delivered in `P4-T13` (`RULE-COMPLETE-08`).
+
+The owned detail opts into completion actions via `get_client_booking` with
+`{ "p_booking_id": "a47bf128-940e-505f-9ddf-49053ad42b6b", "p_include_completion": true }`.
+It may return `confirm_complete` and `report_issue` in `actions`. In a response stage it
+also returns `completion: { "serverNow": "2026-12-01T02:15:00Z", "clientRespondBy": "2026-12-01T03:10:00Z" }`.
+The existing detail response stays compatible. Use the `P4-T09` confirmation contract.
 
 Handle the window closing while the client is deciding.
 
@@ -5701,12 +5707,12 @@ Handle the window closing while the client is deciding.
 - [ ] Confirm and report-an-issue are both available.
 - [ ] **A countdown to the deadline is visible, with the consequence of inaction stated.**
 - [ ] Completing early (`RULE-COMPLETE-03`) is available and framed as forfeiting the response window.
-- [ ] Report-an-issue opens the dispute form.
+- [ ] Report an issue opens the guarded route for the same booking. A direct link rechecks ownership and current dispute eligibility.
 - [ ] The window closing mid-decision renders a clear message and refreshes.
 - [ ] Loading and error states exist; a failed action does not show success.
 - [ ] No copy implies the client can dispute after the window.
 
-**Tests** — countdown rendering and expiry mid-decision; both actions reaching their endpoints; the early-completion framing present.
+**Tests** — countdown rendering and expiry mid-decision, confirmation reaching its endpoint, Report an issue reaching the guarded booking route, and early-completion framing.
 
 **Out of scope** — the functions (`P4-T09`); the dispute form (`P4-T13`).
 
@@ -5878,7 +5884,7 @@ priority: Medium
 jiraKey: TRIMR-85
 dependsOn: [P0-T14, P4-T10, P4-T12]
 affects: []
-knowledgeBase: [RULE-DISPUTE-01, RULE-DISPUTE-03, RULE-COPY-01]
+knowledgeBase: [RULE-COMPLETE-08, RULE-DISPUTE-01, RULE-DISPUTE-03, RULE-COPY-01]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, mobile]
 ```
@@ -5889,7 +5895,7 @@ A client using this is already unhappy. The form should be short, tell them what
 
 **Scope**
 
-A dispute form reached from `P4-T10`: reason category from a defined list, and a description with validated length.
+A dispute form on the guarded `/report-issue/[bookingId]` route from `P4-T10`: reason category from a defined list, and a description with validated length. Verify that submitting from this route calls the existing `open-dispute` endpoint.
 
 Before submitting, state what happens: the booking is marked disputed, the barber is not paid pending review, and an admin reviews it. No promised timeframe unless one is committed to.
 

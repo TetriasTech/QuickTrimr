@@ -11,8 +11,7 @@ import {
   useTheme,
 } from '@quicktrimr/ui';
 import { formatAudCents } from '@quicktrimr/ui/presentation';
-import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Text, View } from 'react-native';
 
 import {
@@ -29,17 +28,13 @@ import {
   bookingRequestDate,
 } from './booking-presentation';
 import { ClientBookingEta } from './client-booking-eta';
+import { ClientCompletionControl } from './client-completion-control';
+import { useClientBookingDetail } from './use-client-booking-detail';
 
 import type { ClientBookingsApi } from './client-bookings-api';
+import type { ObservedClientBooking } from './use-client-booking-detail';
 import type { ClientCancellationApi } from '@/features/booking-requests/booking-request-api';
-import type {
-  CancelBookingReceipt,
-  ClientBookingDetail,
-} from '@quicktrimr/validation';
-
-const subscribeForeground = (listener: () => void) =>
-  focusManager.subscribe(listener);
-const isForeground = () => focusManager.isFocused();
+import type { CancelBookingReceipt } from '@quicktrimr/validation';
 
 export function ClientBookingDetailScreen({
   api,
@@ -48,6 +43,7 @@ export function ClientBookingDetailScreen({
   bookingId,
   focused,
   onRecovery,
+  onReportIssue,
 }: {
   api: ClientBookingsApi;
   cancellationApi: ClientCancellationApi;
@@ -55,44 +51,18 @@ export function ClientBookingDetailScreen({
   bookingId: string;
   focused: boolean;
   onRecovery?: (requestId: string) => void;
+  onReportIssue?: (bookingId: string) => void;
 }) {
   const { typography } = useTheme();
   const cache = useQueryClient();
-  const queryKey = queryKeys.bookings.clientDetail(userId, bookingId);
-  const query = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => api.detail(bookingId, signal),
-    enabled: focused,
-    staleTime: 0,
-  });
-  const booking = query.data;
-  const failed = query.isError || query.fetchStatus === 'paused';
-  const foreground = useSyncExternalStore(
-    subscribeForeground,
-    isForeground,
-    isForeground,
-  );
+  const { query, queryKey, active, booking, failed, live, refresh } =
+    useClientBookingDetail(api, userId, bookingId, focused);
   const onTheWay = booking?.status === BOOKING_STATUS_VALUE.ON_THE_WAY;
-  const live = focused && foreground && query.isFetchedAfterMount && !failed;
-  const watchStatus =
-    live &&
-    (onTheWay || booking?.status === BOOKING_STATUS_VALUE.PAID_CONFIRMED);
-  const { refetch } = query;
-  const refreshStatus = useCallback(() => {
-    refetch().catch(() => undefined);
-  }, [refetch]);
-  useEffect(() => {
-    if (watchStatus) return api.watchStatus(bookingId, refreshStatus);
-  }, [api, bookingId, refreshStatus, watchStatus]);
-
-  const refresh = () => {
-    query.refetch().catch(() => undefined);
-  };
 
   async function recorded(receipt?: CancelBookingReceipt) {
     if (!receipt || receipt.bookingId !== bookingId) return;
     await cache.cancelQueries({ queryKey });
-    cache.setQueryData<ClientBookingDetail | null>(queryKey, (previous) =>
+    cache.setQueryData<ObservedClientBooking | null>(queryKey, (previous) =>
       previous
         ? {
             ...previous,
@@ -108,6 +78,15 @@ export function ClientBookingDetailScreen({
       }),
       cache.invalidateQueries({ queryKey: queryKeys.bookingRequests.all }),
       query.refetch(),
+    ]);
+  }
+
+  async function reconcileCompletion() {
+    await Promise.all([
+      cache.invalidateQueries({ queryKey, exact: true }),
+      cache.invalidateQueries({
+        queryKey: queryKeys.bookings.clientLists(userId),
+      }),
     ]);
   }
 
@@ -132,10 +111,22 @@ export function ClientBookingDetailScreen({
             <Text style={typography.body}>
               {booking.barberName ?? 'Barber details unavailable'}
             </Text>
-            <Text style={typography.body}>
-              {bookingNextStep(booking, !!onRecovery && !failed)}
-            </Text>
+            {booking.completion && active ? null : (
+              <Text style={typography.body}>
+                {bookingNextStep(booking, !!onRecovery && !failed)}
+              </Text>
+            )}
           </Card>
+          {active ? (
+            <ClientCompletionControl
+              booking={booking}
+              ready={live && !query.isFetching}
+              complete={api.complete}
+              {...(onReportIssue ? { onReportIssue } : {})}
+              refresh={refresh}
+              reconcile={reconcileCompletion}
+            />
+          ) : null}
           {onTheWay ? (
             live ? (
               <ClientBookingEta bookingId={bookingId} watch={api.watchEta} />

@@ -41,6 +41,12 @@ export default function ClientBookingDetailRoute() {
           userId={userId}
           bookingId={id.data}
           focused={focused}
+          onReportIssue={(id) =>
+            router.push({
+              pathname: '/report-issue/[bookingId]',
+              params: { bookingId: id },
+            })
+          }
           {...(paymentAvailable
             ? {
                 onRecovery: (requestId: string) =>

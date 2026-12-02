@@ -16,10 +16,13 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 
 import { clientBookingNextStep } from '../src/features/client-bookings/booking-presentation';
 import { ClientBookingDetailScreen } from '../src/features/client-bookings/client-booking-detail-screen';
 import { ClientBookingsScreen } from '../src/features/client-bookings/client-bookings-screen';
+import { ReportIssueHandoffScreen } from '../src/features/client-bookings/report-issue-handoff-screen';
+import { EdgeFunctionError } from '../src/lib/api/invoke-edge-function';
 
 import type {
   ClientBookingsApi,
@@ -108,6 +111,10 @@ function makeApi() {
         Parameters<ClientBookingsApi['detail']>
       >()
       .mockResolvedValue(booking),
+    complete: jest.fn<
+      ReturnType<ClientBookingsApi['complete']>,
+      Parameters<ClientBookingsApi['complete']>
+    >(),
     watchEta: jest
       .fn<
         ReturnType<ClientBookingsApi['watchEta']>,
@@ -140,6 +147,240 @@ const cancellationApi = {
   cancelBooking: jest.fn(),
   cancelRequest: jest.fn(),
 };
+
+const responseDeadline = '2026-12-01T06:03:00Z';
+const responseBooking: ClientBookingDetail = {
+  ...booking,
+  status: 'completed_by_barber',
+  actions: ['report_issue', 'confirm_complete'],
+  completion: { serverNow: instant, clientRespondBy: responseDeadline },
+};
+const closedBooking: ClientBookingDetail = {
+  ...responseBooking,
+  actions: [],
+  completion: {
+    serverNow: responseDeadline,
+    clientRespondBy: responseDeadline,
+  },
+};
+
+async function openCompletionBooking(detail: ClientBookingDetail) {
+  const api = makeApi();
+  api.detail.mockResolvedValue(detail);
+  const report = jest.fn();
+  await render(
+    <ClientBookingDetailScreen
+      api={api}
+      cancellationApi={cancellationApi}
+      userId={userId}
+      bookingId={bookingId}
+      focused
+      onReportIssue={report}
+    />,
+    { wrapper: wrapper() },
+  );
+  return { api, report };
+}
+
+test.each(['completed_by_barber', 'completion_prompt_sent'] as const)(
+  'shows the response countdown, no-response outcome and booking-specific report route for %s',
+  async (status) => {
+    const { api, report } = await openCompletionBooking({
+      ...responseBooking,
+      status,
+    });
+    await screen.findByText('Confirm your service');
+    expect(screen.getByText('02:00')).toBeTruthy();
+    expect(screen.getByText(/due to complete automatically/)).toBeTruthy();
+    expect(screen.getByText(/QuickTrimr balance/)).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Confirm completion' }),
+    ).toBeEnabled();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Report an issue' }),
+    );
+    expect(report).toHaveBeenCalledWith(bookingId);
+    expect(api.complete).not.toHaveBeenCalled();
+  },
+);
+
+test('completing first explains the skipped window and submits only after confirmation', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  try {
+    const { api } = await openCompletionBooking({
+      ...booking,
+      actions: ['confirm_complete'],
+    });
+    const button = await screen.findByRole('button', { name: 'Mark complete' });
+    expect(screen.getByText(/skips the response window/)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Report an issue' }),
+    ).toBeNull();
+    await fireEvent.press(button);
+    expect(alert.mock.lastCall?.[0]).toBe('Finish this booking now?');
+    expect(alert.mock.lastCall?.[1]).toContain('skips the response window');
+    expect(api.complete).not.toHaveBeenCalled();
+    await act(async () => alert.mock.lastCall?.[2]?.[0]?.onPress?.());
+    expect(api.complete).not.toHaveBeenCalled();
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Mark complete' }),
+    );
+    api.complete.mockImplementation(async () => {
+      api.detail.mockResolvedValue({
+        ...booking,
+        status: 'completed',
+        actions: [],
+      });
+      return {
+        bookingId,
+        status: 'completed',
+        earningStatus: 'available',
+        completedBy: 'client',
+      };
+    });
+    const confirm = alert.mock.lastCall?.[2]?.[1]?.onPress;
+    await act(async () => {
+      confirm?.();
+      confirm?.();
+    });
+    await screen.findByText('Completed');
+    expect(api.complete).toHaveBeenCalledTimes(1);
+    expect(api.complete).toHaveBeenCalledWith(bookingId);
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+test('the countdown elapses during confirmation and refreshes without offering a late response', async () => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask'] });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  try {
+    const { api, report } = await openCompletionBooking(responseBooking);
+    const action = await screen.findByRole('button', {
+      name: 'Confirm completion',
+    });
+    await fireEvent.press(action);
+    expect(alert.mock.lastCall?.[0]).toBe('Confirm your service is complete?');
+    const confirm = alert.mock.lastCall?.[2]?.[1]?.onPress;
+    api.detail.mockResolvedValue(closedBooking);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000);
+    });
+    expect(screen.getByText('01:00')).toBeTruthy();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000);
+    });
+    await screen.findByText('The response window has closed.');
+    expect(api.detail).toHaveBeenCalledTimes(2);
+    await act(async () => confirm?.());
+    expect(
+      screen.queryByRole('button', { name: 'Confirm completion' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Report an issue' }),
+    ).toBeNull();
+    expect(api.complete).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+  } finally {
+    alert.mockRestore();
+    jest.useRealTimers();
+  }
+});
+
+test('a server-side deadline conflict refreshes and shows the closed window', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  try {
+    const { api } = await openCompletionBooking(responseBooking);
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm completion',
+    });
+    api.complete.mockImplementation(async () => {
+      api.detail.mockResolvedValue(closedBooking);
+      throw new EdgeFunctionError(409, { error: 'response_window_closed' });
+    });
+    await fireEvent.press(confirm);
+    await act(async () => alert.mock.lastCall?.[2]?.[1]?.onPress?.());
+    await screen.findByText('The response window has closed.');
+    expect(api.complete).toHaveBeenCalledWith(bookingId);
+    expect(api.detail).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Completed')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Report an issue' }),
+    ).toBeNull();
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+test('an in-flight confirmation is disabled and a failed request preserves the booking', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  try {
+    const { api } = await openCompletionBooking(responseBooking);
+    const action = await screen.findByRole('button', {
+      name: 'Confirm completion',
+    });
+    let reject!: (reason: Error) => void;
+    api.complete.mockImplementation(
+      () =>
+        new Promise((_resolve, rejectPromise) => {
+          reject = rejectPromise;
+        }),
+    );
+    await fireEvent.press(action);
+    await act(async () => alert.mock.lastCall?.[2]?.[1]?.onPress?.());
+    expect(
+      await screen.findByRole('button', { name: 'Confirming…' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Report an issue' }),
+    ).toBeDisabled();
+    expect(screen.queryByText('Completed')).toBeNull();
+    await act(async () => reject(new Error('Unavailable')));
+    await screen.findByText(/Could not confirm completion/);
+    expect(screen.getByText('Completed by barber')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Confirm completion' }),
+    ).toBeEnabled();
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+test.each([
+  [responseBooking, 'The dispute form is unavailable in this build.'],
+  [closedBooking, 'The response window has closed.'],
+  [booking, 'This booking is unavailable for issue reporting.'],
+  [null, 'This booking is unavailable.'],
+] as const)(
+  'a directly opened report route verifies the booking before showing its state',
+  async (detail, message) => {
+    const api = makeApi();
+    api.detail.mockResolvedValue(detail);
+    const back = jest.fn();
+    const bookings = jest.fn();
+    await render(
+      <ReportIssueHandoffScreen
+        api={api}
+        userId={userId}
+        bookingId={bookingId}
+        focused
+        onBack={back}
+        onBookings={bookings}
+      />,
+      { wrapper: wrapper() },
+    );
+    await screen.findByText(message);
+    expect(api.detail).toHaveBeenCalledWith(bookingId, expect.any(AbortSignal));
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: detail ? 'Back to booking' : 'Back to bookings',
+      }),
+    );
+    expect(detail ? back : bookings).toHaveBeenCalledTimes(1);
+    expect(api.complete).not.toHaveBeenCalled();
+  },
+);
 
 test.each(BOOKING_STATUS)(
   'renders a client label and next step for %s',

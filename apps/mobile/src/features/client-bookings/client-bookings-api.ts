@@ -5,7 +5,9 @@ import {
   freshEtaSchema,
 } from '@quicktrimr/validation';
 
-import { readOwnedRpc } from '@/lib/api/read-owned-rpc';
+import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
+import { readOwnedRpc, requireOwnedSession } from '@/lib/api/read-owned-rpc';
+import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 import { watchPrivateBroadcast } from '@/lib/api/watch-private-broadcast';
 
 import type {
@@ -75,12 +77,24 @@ export function clientBookingsApi(supabase: SupabaseClient, userId: string) {
         supabase,
         userId,
         'get_client_booking',
-        { p_booking_id: bookingId },
+        { p_booking_id: bookingId, p_include_completion: true },
         signal,
       );
       if (error?.code === 'PT404') return null;
       if (error) throw error;
       return clientBookingDetailSchema.parse(data);
+    },
+    async complete(bookingId: string) {
+      const session = await requireOwnedSession(supabase, userId);
+      const result = await invokeEdgeFunction(
+        supabaseEdgeTransport(supabase, session.access_token),
+        'confirm-job-complete-by-client',
+        { bookingId },
+      );
+      await requireOwnedSession(supabase, userId);
+      if (result.bookingId !== bookingId)
+        throw new Error('Unexpected booking response.');
+      return result;
     },
   };
 }
