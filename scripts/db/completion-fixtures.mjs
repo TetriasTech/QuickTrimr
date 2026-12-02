@@ -10,10 +10,13 @@ import { queryLocal } from './verify.mjs';
 export async function completionFixtures(workdir) {
   assert.ok(workdir, 'Pass the disposable completion test workdir.');
   const project =
-    /^project_id = "(quicktrimr_(?:completion|dispute)_test)"$/m.exec(
+    /^project_id = "(quicktrimr_(?:completion|dispute|dispute_form)_test)"$/m.exec(
       readFileSync(workdir + '/supabase/config.toml', 'utf8'),
     )?.[1];
-  assert.ok(project, 'Use a disposable completion or dispute test project.');
+  assert.ok(
+    project,
+    'Use a disposable completion or dispute verification project.',
+  );
   const stack = localStatus({ workdir, port: 59321 });
   const sql = (statement) => queryLocal(statement, project);
   const { users, tokens } = await makeUsers(stack, {
