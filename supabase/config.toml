@@ -127,6 +127,15 @@ verify_jwt = true
 [functions.expire-booking-request]
 verify_jwt = true
 
+[functions.auto-complete-after-barber-complete-timeout]
+verify_jwt = true
+
+[functions.send-final-completion-prompt]
+verify_jwt = true
+
+[functions.auto-complete-after-final-prompt]
+verify_jwt = true
+
 [functions.create-payment-authorisation]
 verify_jwt = true
 

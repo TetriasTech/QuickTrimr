@@ -1,0 +1,61 @@
+TRIMR-83 / P4-T11 — 2026-12-03, isolated QuickTrimr development verification
+
+$ node scripts/auto-completion/verify.mjs "$test_root"
+PASS all three protected workers, direct RPC denial, field errors, and private RLS tables denied for every API verb
+PASS both warning anchors, four concurrent publishers per type, owner-only display, and full configured window from publication
+PASS 30 parallel release attempts across both stages, one earning release per booking, and no release after disputes, stale work or missing evidence
+PASS reconciliation reconstructs the warning deadline, preserves a full response window and rediscovers rolled-back claims
+PASS real pg_cron publishes and completes both paths, including stored 60-second test window, with both outcomes visible in the client booking API
+
+$ node scripts/db/verify-client-completion.mjs "$test_root"
+
+$ node scripts/db/verify-client-completion-ui.mjs "$test_root"
+PASS authentication, stored roles, owner-only mutations, RPC denial and field errors
+PASS illegal transitions, capture proof, amount reconciliation, review holds and rollback
+PASS 25 parallel confirms, all five valid stages, client-first receipts and one release per booking
+PASS both dispute windows, unique active disputes, pending hold, raw response privacy and audit
+PASS server cutoff at equality, immediately before and after, and closed window error contracts
+PASS eight real races in two stages. Both calls wait on the request lock. Exactly one outcome wins.
+PASS private outcome events have RLS and deny API reads and writes for every tested role
+PASS completion actions, canonical deadline and original payload across every status
+PASS capture, pending earning and dispute gates preserve the separate right to report
+PASS owner-only clock and actions, cross-role denial and unchanged raw column access
+
+$ node scripts/auto-completion/verify-capacity.mjs "$test_root"
+{
+  "historical": 100000,
+  "due": 1000,
+  "result": {
+    "final": {
+      "count": 334,
+      "valid": true,
+      "maximum": 11.272433,
+      "minimum": 1.002475
+    },
+    "barber": {
+      "count": 333,
+      "valid": true,
+      "maximum": 11.272914,
+      "minimum": 1.011807
+    },
+    "warning": {
+      "count": 333,
+      "valid": true,
+      "maximum": 11.27208,
+      "minimum": 1.02152
+    }
+  },
+  "runs": {
+    "total": 1000,
+    "failures": 0,
+    "overlaps": 0,
+    "maximumBatch": 500
+  }
+}
+PASS approved mixed peak on real pg_cron; no early transition, one shared batch bound, final prompts retain the full window
+
+$ node scripts/auto-completion/verify-monitor.mjs "$test_root"
+PASS independent loopback delivery of stale heartbeat, overdue work and failed run alerts
+PASS real reconciliation with primary stopped, retention of workflow history, and independent recovery delivery
+
+PASS iPhone 17 on iOS 26.5 displayed both automatically completed bookings. The Available Now case showed its countdown first. PostgreSQL confirmed one earning release per booking and verified publication before final release.

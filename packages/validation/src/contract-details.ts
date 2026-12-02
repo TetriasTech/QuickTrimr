@@ -620,16 +620,37 @@ export const CONTRACT_DETAILS = {
     'P4-T11',
     ['ADR-011', 'RULE-COMPLETE-02', 'RULE-EARN-03'],
     workerNotes,
+    [
+      transition,
+      error(409, 'dispute_open', 'An open dispute prevents release.'),
+    ],
   ),
   'send-final-completion-prompt': server(
     'P4-T11',
-    ['ADR-011', 'RULE-COMPLETE-04'],
-    `${workerNotes} Preserve a full configured response window even when the warning worker is late; durable notification send failure must not roll back the state.`,
+    ['ADR-011', 'RULE-COMPLETE-04', 'RULE-COMPLETE-09', 'RULE-COMPLETE-10'],
+    `${workerNotes} Publish the in-app warning and a durable push intent together. Preserve the full configured response window from the publication, including a delayed warning.`,
+    [
+      transition,
+      error(
+        409,
+        'completion_timing_unavailable',
+        'Verified timing evidence is missing.',
+      ),
+      error(
+        409,
+        'completion_payment_unavailable',
+        'Current payment or earning state does not permit publication.',
+      ),
+    ],
   ),
   'auto-complete-after-final-prompt': server(
     'P4-T11',
-    ['ADR-011', 'RULE-COMPLETE-04', 'RULE-EARN-03'],
-    workerNotes,
+    ['ADR-011', 'RULE-COMPLETE-04', 'RULE-COMPLETE-10', 'RULE-EARN-03'],
+    `${workerNotes} Automatic release requires a matching immutable in-app publication and saved deadline.`,
+    [
+      transition,
+      error(409, 'dispute_open', 'An open dispute prevents release.'),
+    ],
   ),
   'cancel-booking': user(
     'P3-T07',

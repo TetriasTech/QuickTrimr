@@ -41,6 +41,10 @@ export async function completionFixtures(workdir) {
     proof = true,
     withContact = false,
     deadlineSeconds = null,
+    bookingType = 'scheduled',
+    appointmentSeconds = withContact ? 0 : 3600,
+    capturedSeconds = 0,
+    publicationProof = true,
   } = {}) {
     const id = randomUUID();
     const request = randomUUID();
@@ -49,8 +53,9 @@ export async function completionFixtures(workdir) {
     const suffix = payment.replaceAll('-', '');
     sql(`begin;
       insert into public.booking_requests(id,client_id,barber_id,booking_type,status,scheduled_for,expires_at)
-        values(${q(request)},${client},${barber},'scheduled',${q(requestStatus)},
-          ${withContact ? 'now()' : "now()+interval '1 hour'"},now()+interval '1 hour');
+        values(${q(request)},${client},${barber},${q(bookingType)},${q(requestStatus)},
+          ${bookingType === 'scheduled' ? `now()+make_interval(secs=>${q(appointmentSeconds)})` : 'null'},
+          now()+interval '1 hour');
       ${
         withContact
           ? `
@@ -69,7 +74,7 @@ export async function completionFixtures(workdir) {
       }
       insert into public.bookings(id,request_id,client_id,barber_id,booking_type,status,service_price_cents,
         commission_pct_snapshot,gross_cents,commission_cents,barber_net_cents,client_respond_by)
-        values(${q(id)},${q(request)},${client},${barber},'scheduled',${q(status)},4503,20,4503,900,3603,
+        values(${q(id)},${q(request)},${client},${barber},${q(bookingType)},${q(status)},4503,20,4503,900,3603,
           ${deadlineSeconds === null ? 'null' : `clock_timestamp()+make_interval(secs=>${q(deadlineSeconds)})`});
       insert into public.payments(id,booking_request_id,booking_id,status,gross_cents,commission_cents,barber_net_cents,
         refunded_cents,stripe_payment_intent_id,authorisation_expires_at,stripe_charge_id,
@@ -79,8 +84,34 @@ export async function completionFixtures(workdir) {
           ${captured ? `${q('ch_Completion' + suffix)},${q('txn_Completion' + suffix)},100` : 'null,null,null'});
       ${
         captured && proof
-          ? `insert into private.payment_capture_events(payment_id,booking_id,outcome)
-        values(${q(payment)},${q(id)},'captured');`
+          ? `insert into private.payment_capture_events(payment_id,booking_id,outcome,created_at)
+        values(${q(payment)},${q(id)},'captured',now()+make_interval(secs=>${q(capturedSeconds)}));`
+          : ''
+      }
+
+      ${
+        publicationProof &&
+        status === 'completion_prompt_sent' &&
+        deadlineSeconds !== null
+          ? `do $proof$
+              begin
+                if to_regclass('private.booking_final_prompt_events') is not null then
+                  with history as (
+                    insert into public.booking_status_history
+                      (booking_id,from_status,to_status,reason,created_at,updated_at)
+                    select id,'paid_confirmed','completion_prompt_sent','RULE-COMPLETE-04',
+                      client_respond_by - make_interval(mins => private.booking_completion_interval('final_dispute_window_min')),
+                      client_respond_by - make_interval(mins => private.booking_completion_interval('final_dispute_window_min'))
+                    from public.bookings where id=${q(id)}
+                    returning id, booking_id, created_at
+                  )
+                  insert into private.booking_final_prompt_events
+                    (booking_id,client_id,status_history_id,published_at,client_respond_by)
+                  select b.id,b.client_id,h.id,h.created_at,b.client_respond_by
+                    from history h join public.bookings b on b.id=h.booking_id;
+                end if;
+              end
+            $proof$;`
           : ''
       }
       commit;`);
