@@ -5,7 +5,24 @@ PASS both live submission windows, persisted approved reason and trimmed text, p
 PASS owner sees the current status, foreign clients and barbers receive no dispute data, and both late submissions leave no dispute
 
 $ pnpm test
+packages/validation test: ✔ mobile dispute form accepts only the approved reasons and the inclusive trimmed description range (1.807875ms)
 packages/validation test: ✔ the owned dispute receipt contains only a valid reference and a server status (0.570209ms)
 apps/mobile test: PASS test/client-booking-views.test.tsx (5.528 s)
 apps/mobile test: Test Suites: 18 passed, 18 total
 apps/mobile test: Tests:       197 passed, 197 total
+
+$ node scripts/db/verify-client-completion.mjs "$test_root"
+$ node scripts/db/verify-client-completion-ui.mjs "$test_root"
+PASS authentication, stored roles, owner-only mutations, RPC denial and field errors
+PASS illegal transitions, capture proof, amount reconciliation, review holds and rollback
+PASS 25 parallel confirms, all five valid stages, client-first receipts and one release per booking
+PASS both dispute windows, unique active disputes, pending hold, raw response privacy and audit
+PASS server cutoff at equality, immediately before and after, and closed window error contracts
+PASS eight real races in two stages. Both calls wait on the request lock. Exactly one outcome wins.
+PASS private outcome events have RLS and deny API reads and writes for every tested role
+PASS completion actions, canonical deadline and original payload across every status
+PASS capture, pending earning and dispute gates preserve the separate right to report
+PASS owner-only clock and actions, cross-role denial and unchanged raw column access
+
+PASS iPhone 17 on iOS 26.5 showed the closed window, both required errors, four approved reasons, character count and successful Open receipt.
+PASS one matching dispute and audit row persisted with the earning pending. View dispute reopened the same reference with the updated Under review status.
