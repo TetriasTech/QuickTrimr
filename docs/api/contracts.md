@@ -888,9 +888,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P4-T09. Caller: **user**. Roles: client.
 
-Rules: `RULE-COMPLETE-02`, `RULE-EARN-02`, `RULE-EARN-03`.
+Rules: `RULE-COMPLETE-02`, `RULE-COMPLETE-03`, `RULE-COMPLETE-06`, `RULE-EARN-02`, `RULE-EARN-03`.
 
-Booking client only, current state/window verified server-side. Open disputes prevent release.
+Booking client only. Confirm a paid booking before the barber, or confirm in either response stage strictly before the saved deadline. Completion and earning release are atomic. Repeating an applied client confirmation returns its original receipt.
 
 Shared request schema: `confirmJobCompleteByClientRequestSchema`.
 Shared response schema: `confirmJobCompleteByClientResponseSchema`.
@@ -921,8 +921,10 @@ Request (decoded envelope only for Stripe):
 | 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
-| 409 | `{"error":"already_completed"}` | Completion already applied. |
-| 409 | `{"error":"response_window_closed"}` | Persisted response deadline has passed. |
+| 404 | `{"error":"booking_not_found"}` | Booking is missing or belongs to another client. |
+| 409 | `{"error":"already_completed"}` | A different actor already completed the booking. |
+| 409 | `{"error":"dispute_open"}` | An open dispute prevents earning release. |
+| 409 | `{"error":"response_window_closed"}` | The server has reached the persisted response deadline. |
 | 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
 
 ### create-barber-earning
@@ -1656,11 +1658,11 @@ Request (decoded envelope only for Stripe):
 
 ### open-dispute
 
-Owner ticket: P4-T12. Caller: **user**. Roles: client, admin.
+Owner ticket: P4-T09 / P4-T12. Caller: **user**. Roles: client.
 
-Rules: `RULE-DISPUTE-01`, `RULE-DISPUTE-02`, `RULE-EARN-03`.
+Rules: `RULE-DISPUTE-01`, `RULE-DISPUTE-02`, `RULE-COMPLETE-06`, `RULE-EARN-03`.
 
-Booking client within eligible server window, or an authorized admin operational case. One open dispute; earning held. Reason category is nonempty text because no category enum is decided here.
+The booking client can submit within either server response window. P4-T12 adds the admin path for operational cases. One active dispute per booking. The earning stays pending and the reason category and description are stored as trimmed text.
 
 Shared request schema: `openDisputeRequestSchema`.
 Shared response schema: `openDisputeResponseSchema`.
@@ -1695,6 +1697,7 @@ Request (decoded envelope only for Stripe):
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
 | 409 | `{"error":"dispute_already_open"}` | An open dispute already exists for this booking. |
 | 409 | `{"error":"dispute_window_closed"}` | Client’s configured dispute window has closed. |
+| 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
 
 ### process-payout-batch
 

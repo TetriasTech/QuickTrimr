@@ -203,10 +203,11 @@ export type ConfirmJobCompleteByClientResponse = z.infer<
   typeof confirmJobCompleteByClientResponseSchema
 >;
 
+const disputeTextSchema = z.string().trim().min(1);
 export const openDisputeRequestSchema = requestObject({
   bookingId: postgresUuidSchema,
-  reasonCategory: nonEmptyStringSchema,
-  description: nonEmptyStringSchema,
+  reasonCategory: disputeTextSchema,
+  description: disputeTextSchema,
 });
 export type OpenDisputeRequest = z.infer<typeof openDisputeRequestSchema>;
 

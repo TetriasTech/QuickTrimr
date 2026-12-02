@@ -178,5 +178,11 @@ verify_jwt = true
 [functions.mark-job-complete-by-barber]
 verify_jwt = true
 
+[functions.confirm-job-complete-by-client]
+verify_jwt = true
+
+[functions.open-dispute]
+verify_jwt = true
+
 [functions.update-eta]
 verify_jwt = true

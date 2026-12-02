@@ -7,11 +7,23 @@ const procedures = {
   'mark-on-the-way': 'mark_booking_on_the_way',
   'mark-arrived': 'mark_booking_arrived',
   'mark-job-complete-by-barber': 'mark_booking_complete_by_barber',
+  'confirm-job-complete-by-client': 'confirm_booking_complete_by_client',
+  'open-dispute': 'open_booking_dispute',
 } as const;
+type BookingAction = keyof typeof procedures;
+const actionConflicts: Partial<Record<BookingAction, readonly string[]>> = {
+  'mark-on-the-way': ['already_on_the_way'],
+  'confirm-job-complete-by-client': [
+    'already_completed',
+    'response_window_closed',
+    'dispute_open',
+  ],
+  'open-dispute': ['dispute_already_open', 'dispute_window_closed'],
+};
 const rpcFailure = z.object({ message: z.string() });
 
 export function bookingActionHandler(
-  action: keyof typeof procedures,
+  action: BookingAction,
   environment: (name: string) => string | undefined,
 ) {
   const { requestSchema, responseSchema } = CONTRACTS[action];
@@ -36,8 +48,13 @@ export function bookingActionHandler(
     if (!parsed.success) {
       const fields: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
-        if (issue.path[0] === 'bookingId') fields.bookingId = issue.message;
-        else fields._request = 'Send an object with the booking ID only.';
+        const field = issue.path[0];
+        if (typeof field === 'string') fields[field] = issue.message;
+        else
+          fields._request =
+            action === 'open-dispute'
+              ? 'Send the booking ID, reason category and description only.'
+              : 'Send an object with the booking ID only.';
       }
       return json({ error: 'validation_failed', fields }, 422);
     }
@@ -51,7 +68,15 @@ export function bookingActionHandler(
           authorization,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ p_booking_id: parsed.data.bookingId }),
+        body: JSON.stringify({
+          p_booking_id: parsed.data.bookingId,
+          ...('reasonCategory' in parsed.data && 'description' in parsed.data
+            ? {
+                p_reason_category: parsed.data.reasonCategory,
+                p_description: parsed.data.description,
+              }
+            : {}),
+        }),
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
       });
@@ -66,7 +91,7 @@ export function bookingActionHandler(
       if (
         response.status === 409 &&
         (message === 'invalid_status_transition' ||
-          (action === 'mark-on-the-way' && message === 'already_on_the_way'))
+          actionConflicts[action]?.includes(message))
       )
         return json({ error: message }, 409);
       throw new Error('booking_action_rpc_failed');
