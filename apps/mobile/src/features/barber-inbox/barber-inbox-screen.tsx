@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
 import { restrictionText } from '@/features/availability/availability-presentation';
+import { formatCountdown } from '@/features/bookings/booking-time';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { distanceBandLabels } from '@/lib/presentation/distance';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -41,13 +42,6 @@ const requestedTime = new Intl.DateTimeFormat('en-AU', {
   dateStyle: 'full',
   timeStyle: 'short',
 });
-
-function formatCountdown(seconds: number) {
-  const twoDigits = (value: number) => String(value).padStart(2, '0');
-  const minutes = Math.floor(seconds / 60);
-  const tail = `${twoDigits(minutes % 60)}:${twoDigits(seconds % 60)}`;
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}:${tail}` : tail;
-}
 
 function InboxCard({
   request,

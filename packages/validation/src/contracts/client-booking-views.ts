@@ -18,7 +18,12 @@ import { cancelBookingReceiptSchema } from './lifecycle.ts';
 export const clientBookingSegmentSchema = z.enum(CLIENT_BOOKING_SEGMENTS);
 const bookingKinds = ['booking', 'request'] as const;
 const kindSchema = z.enum(bookingKinds);
-const bookingActions = ['cancel_booking', 'retry_payment'] as const;
+const bookingActions = [
+  'cancel_booking',
+  'retry_payment',
+  'confirm_complete',
+  'report_issue',
+] as const;
 const paymentPresentation = [
   'held',
   PAYMENT_STATUS_VALUE.CAPTURED,
@@ -62,6 +67,12 @@ export const clientBookingDetailSchema = summarySchema.extend({
   recoveryEndsAt: timestampSchema.nullable(),
   actions: z.array(z.enum(bookingActions)),
   cancellation: cancelBookingReceiptSchema.nullable(),
+  completion: z
+    .strictObject({
+      serverNow: timestampSchema,
+      clientRespondBy: timestampSchema.nullable(),
+    })
+    .optional(),
 });
 
 export type ClientBookingSegment = z.infer<typeof clientBookingSegmentSchema>;

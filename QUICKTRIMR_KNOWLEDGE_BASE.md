@@ -769,6 +769,7 @@ A fourth qualifying offence inside the window would keep the automatic level `re
 - `RULE-COMPLETE-05` — Auto-completion runs on the workflow engine (`ADR-011`), re-checks state at execution, and is idempotent.
 - `RULE-COMPLETE-06` — Andrew approved Option A on 2026-12-02. In `completed_by_barber` and `completion_prompt_sent`, the client may confirm or dispute strictly before the persisted server response deadline. At equality and thereafter new responses are closed and automatic completion is due. The server checks the clock after locking and rereading the booking. The independent client-first path from an eligible paid booking remains available under `RULE-COMPLETE-03`.
 - `RULE-COMPLETE-07` — Andrew approved Option A on 2026-12-02. `P4-T09` owns the atomic client dispute write and shared database completion operation, including the due-state entry point exercised in the race test. Use the same booking lock for confirmation, dispute, and the due completion check. The response deadline remains as history after the status leaves the due sweep. Completion and earning release commit together, as do a dispute and the booking hold. Persist a minimal barber notification intent with the outcome (`RULE-NOTIF-02`, `RULE-NOTIF-03`). `P4-T11` owns prompt dispatch, scheduling, worker access and monitoring. `P4-T12` owns the authorized admin dispute creation path and reuses the dispute write. `P6-T02` delivers the notifications.
+- `RULE-COMPLETE-08` — Andrew approved Option A for the client completion screen. Its Report an issue action opens an owned booking-specific route, which verifies current dispute eligibility on entry, including on a direct link. `P4-T13` adds the form and verifies actual submission. The completion screen uses the saved deadline and server clock for display and refreshes when the countdown ends. The write endpoints enforce the window under `RULE-COMPLETE-06`.
 
 ### Disputes
 
@@ -1133,6 +1134,7 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-CLIENT-DISPUTE-FORM-HANDOFF` | **RESOLVED → `RULE-COMPLETE-08`** — Andrew approved the guarded booking-specific handoff in `P4-T10` and the form and submission in `P4-T13`. | `P4-T10` and `P4-T13`. | Andrew |
 | `TBC-COMPLETION-RESPONSE-BOUNDARY` | **RESOLVED → `RULE-COMPLETE-06`** — Andrew approved both client actions during the final window and closing responses at the persisted deadline on 2026-12-02. | `P4-T09`, `P4-T10`, `P4-T11`, `P4-T12`. | Andrew |
 | `TBC-COMPLETION-TRANSACTION-SCOPE` | **RESOLVED → `RULE-COMPLETE-07`** — Andrew approved moving the atomic client dispute write and shared due completion operation into `P4-T09` on 2026-12-02. | `P4-T09`, `P4-T11`, `P4-T12`, `P6-T02`. | Andrew |
 | `TBC-MARK-ARRIVED-POLICY` | **RESOLVED → `RULE-ETA-08`** — Andrew approved Option A on 2026-12-01. `P4-T04` delivers the arrival action and server transition from `on_the_way`, with the verified payment and dispute gates. | `P4-T04` scope and eligibility. Applies to `P4-T03` contract handoff, `P4-T05` ETA lifecycle and `P4-T07` completion handoff. | Andrew |
