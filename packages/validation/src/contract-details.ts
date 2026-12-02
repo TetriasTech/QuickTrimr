@@ -569,23 +569,39 @@ export const CONTRACT_DETAILS = {
   'confirm-job-complete-by-client': user(
     'P4-T09',
     [c],
-    ['RULE-COMPLETE-02', 'RULE-EARN-02', 'RULE-EARN-03'],
-    'Booking client only, current state/window verified server-side. Open disputes prevent release.',
     [
-      error(409, 'already_completed', 'Completion already applied.'),
+      'RULE-COMPLETE-02',
+      'RULE-COMPLETE-03',
+      'RULE-COMPLETE-06',
+      'RULE-EARN-02',
+      'RULE-EARN-03',
+    ],
+    'Booking client only. Confirm a paid booking before the barber, or confirm in either response stage strictly before the saved deadline. Completion and earning release are atomic. Repeating an applied client confirmation returns its original receipt.',
+    [
+      error(
+        404,
+        'booking_not_found',
+        'Booking is missing or belongs to another client.',
+      ),
+      error(
+        409,
+        'already_completed',
+        'A different actor already completed the booking.',
+      ),
+      error(409, 'dispute_open', 'An open dispute prevents earning release.'),
       error(
         409,
         'response_window_closed',
-        'Persisted response deadline has passed.',
+        'The server has reached the persisted response deadline.',
       ),
       transition,
     ],
   ),
   'open-dispute': user(
-    'P4-T12',
-    [c, a],
-    ['RULE-DISPUTE-01', 'RULE-DISPUTE-02', 'RULE-EARN-03'],
-    'Booking client within eligible server window, or an authorized admin operational case. One open dispute; earning held. Reason category is nonempty text because no category enum is decided here.',
+    'P4-T09 / P4-T12',
+    [c],
+    ['RULE-DISPUTE-01', 'RULE-DISPUTE-02', 'RULE-COMPLETE-06', 'RULE-EARN-03'],
+    'The booking client can submit within either server response window. P4-T12 adds the admin path for operational cases. One active dispute per booking. The earning stays pending and the reason category and description are stored as trimmed text.',
     [
       error(
         409,
@@ -597,6 +613,7 @@ export const CONTRACT_DETAILS = {
         'dispute_window_closed',
         'Client’s configured dispute window has closed.',
       ),
+      transition,
     ],
   ),
   'auto-complete-after-barber-complete-timeout': server(

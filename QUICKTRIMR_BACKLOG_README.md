@@ -5576,9 +5576,9 @@ phase: 4
 priority: Highest
 jiraKey: TRIMR-81
 dependsOn: [P0-T07, P3-T04, P4-T07]
-affects: [P4-T10, P4-T11, P4-T12, P4-T14]
-knowledgeBase: [ADR-010, ADR-013, RULE-COMPLETE-02, RULE-COMPLETE-03, RULE-EARN-02, RULE-EARN-03, RULE-DISPUTE-01, RULE-DISPUTE-02, ENUM-BOOKING-STATUS]
-blockedByTbc: []
+affects: [P4-T10, P4-T11, P4-T12, P4-T14, P6-T02]
+knowledgeBase: [ADR-010, ADR-013, RULE-COMPLETE-02, RULE-COMPLETE-03, RULE-COMPLETE-04, RULE-COMPLETE-06, RULE-COMPLETE-07, RULE-EARN-02, RULE-EARN-03, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-03, RULE-DISPUTE-06, RULE-PAY-16, ENUM-BOOKING-STATUS]
+blockedByTbc: [TBC-COMPLETION-RESPONSE-BOUNDARY, TBC-COMPLETION-TRANSACTION-SCOPE]
 labels: [quicktrimr, phase-4, backend]
 ```
 
@@ -5598,16 +5598,16 @@ Validate the client owns the booking and it is in a valid status.
 
 **Confirm:**
 
-- From `completed_by_barber` → `completed`, earning to `available`.
+- From `completed_by_barber` or `completion_prompt_sent` strictly before the saved deadline → `completed`, earning to `available`.
 - From `paid_confirmed`, `on_the_way` or `arrived` → `completed` immediately (`RULE-COMPLETE-03`), earning to `available`.
 
-**Dispute:** status to `disputed`, earning held at `pending`, dispute created via `P4-T12`. Allowed within the response window and within the final window after `RULE-COMPLETE-04`'s prompt.
+**Dispute:** the owned client action saves reason category and description on one open dispute and moves the booking to `disputed` in the same transaction. The earning remains `pending`. Both response windows use the same strict server cutoff. `P4-T12` adds the admin path and reuses the write.
 
-Both idempotent and conditional, so a race with auto-completion or a double tap yields one outcome.
+Client confirmation, dispute, and the shared due-completion entry point lock the request and booking in the same order and recheck current state. The due entry point requires the expected stage and its saved deadline at or before server time. `P4-T11` consumes it from the worker.
 
-Cancel the scheduled auto-completion once a terminal state is reached.
+Leaving the response stages removes the booking from the due work set immediately. Preserve the recorded deadline. A stale worker call is a no-op.
 
-Status history and audit log; the barber is notified.
+Append status history, audit evidence and a durable barber notification intent in the same transaction. `P6-T02` owns delivery.
 
 **Contract example** — `confirm-job-complete-by-client`
 
@@ -5629,23 +5629,34 @@ Status history and audit log; the barber is notified.
 { "error": "response_window_closed" }
 ```
 
+**Contract example** — `open-dispute`
+
+```jsonc
+{ "bookingId": "9a02...", "reasonCategory": "service_not_provided", "description": "The barber did not arrive." }
+// 200
+{ "disputeId": "f77c...", "status": "open", "bookingStatus": "disputed", "earningStatus": "pending" }
+// 409 — duplicate or late response, respectively
+{ "error": "dispute_already_open" }
+{ "error": "dispute_window_closed" }
+```
+
 **Acceptance criteria**
 
-- [ ] A client can confirm completion from `completed_by_barber`, moving the earning to `available`.
+- [ ] A client can confirm completion from `completed_by_barber` and `completion_prompt_sent` before the deadline, moving the earning to `available`.
 - [ ] **A client can complete before the barber has**, from `paid_confirmed`, `on_the_way` or `arrived`, completing immediately (`RULE-COMPLETE-03`).
-- [ ] A client can open a dispute within the response window; the earning stays `pending` (`RULE-EARN-03`).
+- [ ] A client can open one dispute within either response window. The reason and description are recorded and the earning stays `pending` (`RULE-EARN-03`).
 - [ ] **A confirm racing auto-completion produces exactly one completion** — tested at the deadline boundary with real concurrency.
 - [ ] **A double-tapped confirm releases the earning once.**
-- [ ] A confirm after the window returns `409 response_window_closed`.
-- [ ] Reaching a terminal state cancels the scheduled auto-completion.
+- [ ] A new confirm at or after the deadline returns `409 response_window_closed` while still awaiting response. A late dispute returns `409 dispute_window_closed`.
+- [ ] Reaching a terminal state removes the booking from the due sweep. A stale worker does nothing.
 - [ ] Client A cannot confirm or dispute client B's booking.
-- [ ] Status history and audit logs are written; the barber is notified.
+- [ ] Status history, audit records and the durable barber notification intent are written atomically.
 
 **Tests** — the client-first completion path from each valid status; a confirm-versus-auto-complete race at the boundary, repeated, asserting one outcome; double-tap idempotency asserted on the earning; window-closed rejection; cross-client denial.
 
-**Out of scope** — the UI (`P4-T10`); dispute records (`P4-T12`); auto-completion (`P4-T11`).
+**Out of scope** — the UI (`P4-T10`), admin dispute creation and operations (`P4-T12`), automated scheduling and final prompt dispatch (`P4-T11`), and push delivery (`P6-T02`).
 
-**Sync notes** — `P4-T11` implements the other side of the same race. They must be written together or they will both fire.
+**Sync notes** — `P4-T11` calls `private.complete_due_booking` instead of implementing another transition. `P4-T14` can use the recorded transition and server time to establish review eligibility. `P6-T02` consumes the barber notification intent by status-history ID.
 
 ---
 
@@ -5661,7 +5672,7 @@ priority: High
 jiraKey: TRIMR-82
 dependsOn: [P0-T14, P4-T01, P4-T09]
 affects: [P4-T13]
-knowledgeBase: [RULE-COMPLETE-02, RULE-COMPLETE-03, RULE-COMPLETE-04, RULE-COPY-01, CFG-COMPLETION-RESPONSE-MIN, CFG-FINAL-DISPUTE-WINDOW-MIN]
+knowledgeBase: [RULE-COMPLETE-02, RULE-COMPLETE-03, RULE-COMPLETE-04, RULE-COMPLETE-06, RULE-COPY-01, CFG-COMPLETION-RESPONSE-MIN, CFG-FINAL-DISPUTE-WINDOW-MIN]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, mobile]
 ```
@@ -5674,7 +5685,7 @@ The client's decision point, and the last moment before money moves to the barbe
 
 A completion prompt on the booking detail when the booking is `completed_by_barber` or after the final prompt (`RULE-COMPLETE-04`).
 
-Two actions: confirm complete, and report an issue.
+Offer confirm complete and report an issue during either response stage until the saved server deadline (`RULE-COMPLETE-06`).
 
 **A visible countdown** to the response deadline, with the consequence of inaction stated: the booking auto-completes and the barber is paid.
 
@@ -5713,7 +5724,7 @@ priority: High
 jiraKey: TRIMR-83
 dependsOn: [P0-D07, P3-T04, P4-T07, P4-T09]
 affects: [P5-T04]
-knowledgeBase: [ADR-011, ADR-013, RULE-COMPLETE-02, RULE-COMPLETE-04, RULE-COMPLETE-05, RULE-EARN-02, RULE-EARN-03, ENUM-BOOKING-STATUS, CFG-COMPLETION-RESPONSE-MIN, CFG-NO-ACTION-WARNING-HOURS, CFG-FINAL-DISPUTE-WINDOW-MIN]
+knowledgeBase: [ADR-011, ADR-013, RULE-COMPLETE-02, RULE-COMPLETE-04, RULE-COMPLETE-05, RULE-COMPLETE-06, RULE-COMPLETE-07, RULE-EARN-02, RULE-EARN-03, ENUM-BOOKING-STATUS, CFG-COMPLETION-RESPONSE-MIN, CFG-NO-ACTION-WARNING-HOURS, CFG-FINAL-DISPUTE-WINDOW-MIN]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, backend]
 ```
@@ -5723,7 +5734,7 @@ labels: [quicktrimr, phase-4, backend]
 **Money moves with nobody watching.** Two distinct flows, and both release a barber's earning without a human acting:
 
 1. `RULE-COMPLETE-02` — the barber marked complete and the client did nothing for `CFG-COMPLETION-RESPONSE-MIN`.
-2. `RULE-COMPLETE-04` — neither party acted for `CFG-NO-ACTION-WARNING-HOURS`, a final prompt is sent, and the client gets `CFG-FINAL-DISPUTE-WINDOW-MIN` to dispute.
+2. `RULE-COMPLETE-04` — neither party acted for `CFG-NO-ACTION-WARNING-HOURS`, a final prompt is sent, and the client gets `CFG-FINAL-DISPUTE-WINDOW-MIN` to confirm or dispute.
 
 That second flow exists so a booking cannot hang open forever, and the prompt exists so the client is warned before money moves. **Skipping the prompt and auto-completing silently is the failure mode**, and it is the one a client would reasonably call theft.
 
@@ -5738,7 +5749,7 @@ operational settings, protected handlers and independent heartbeat/overdue-stage
 Flow 1: sweep the persisted `bookings.client_respond_by` from `P4-T07`. At the deadline,
 if still `completed_by_barber`, complete and release the earning.
 
-Flow 2: at `CFG-NO-ACTION-WARNING-HOURS` after the appointment, if the booking is still active and neither party has acted, move to `completion_prompt_sent`, notify the client, and schedule the final check at `CFG-FINAL-DISPUTE-WINDOW-MIN`. At that check, if no dispute, complete and release.
+Flow 2: at `CFG-NO-ACTION-WARNING-HOURS` after the appointment, if the booking is still active and neither party has acted, move to `completion_prompt_sent`, notify the client, and persist `bookings.client_respond_by` at `CFG-FINAL-DISPUTE-WINDOW-MIN` for the final check. At that check, if no response, complete and release.
 
 Every job **re-reads state at execution**. A booking disputed, cancelled or completed since scheduling is left alone.
 
@@ -5772,7 +5783,7 @@ Audit log for every automatic transition, marked as system-actioned so it is dis
 
 **Out of scope** — manual completion (`P4-T07`, `P4-T09`); disputes (`P4-T12`); payouts (`P3-T11`).
 
-**Sync notes** — this and `P4-T09` race deliberately. `P5-T04` must show admin which bookings were system-completed, because that is the population a complaint comes from.
+**Sync notes** — feed the due stage and stored deadline into `P4-T09`'s shared `private.complete_due_booking` transaction for both flows. `P5-T04` must show admin which bookings were system-completed, because that is the population a complaint comes from.
 
 ---
 
@@ -5788,7 +5799,7 @@ priority: High
 jiraKey: TRIMR-84
 dependsOn: [P0-T10, P3-T04, P4-T09]
 affects: [P4-T13, P5-T06, P5-T07]
-knowledgeBase: [ADR-010, ADR-013, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-03, RULE-DISPUTE-06, RULE-EARN-03, ENUM-DISPUTE-STATUS, ENUM-BOOKING-STATUS]
+knowledgeBase: [ADR-010, ADR-013, RULE-COMPLETE-06, RULE-COMPLETE-07, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-03, RULE-DISPUTE-06, RULE-EARN-03, ENUM-DISPUTE-STATUS, ENUM-BOOKING-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, backend]
 ```
@@ -5801,9 +5812,7 @@ A dispute holds money. `RULE-DISPUTE-02` and `RULE-EARN-03` mean opening one sto
 
 **Scope**
 
-Dispute creation, called by `P4-T09`.
-
-Only the booking's client, or an admin, may create one (`RULE-DISPUTE-01`).
+Extend the owned-client `open-dispute` operation from `P4-T09` with an authorized admin creation path for operational cases (`RULE-DISPUTE-01`). Reuse its atomic dispute write, details, unique active-dispute constraint, status history and audit evidence.
 
 Record: booking, reason category, description, timestamp, and `open` status.
 
@@ -5811,7 +5820,7 @@ Booking to `disputed`; earning held at `pending`.
 
 A unique constraint preventing a second open dispute per booking (`RULE-DISPUTE-03`).
 
-Windows enforced: within the response window after `completed_by_barber`, or within the final window after `completion_prompt_sent`.
+Preserve the client cutoff from `P4-T09` in both response stages (`RULE-COMPLETE-06`).
 
 Admin visibility (`P5-T06`) and notification.
 
@@ -6899,6 +6908,8 @@ Integrate `P3-T11`'s durable payout/balance-change events and action-required/un
 Reuse the durable capture outcome events from `P3-T02` for client and barber push delivery under `RULE-PAY-15`. Reuse the owning client’s durable on-the-way event from `P4-T03` under `RULE-ETA-06`.
 Consume `private.booking_barber_completed_events` from `P4-T07` for the owning client's
 barber-completion notification. Use the booking ID as its event identity.
+Consume `private.booking_completion_outcome_events` from `P4-T09` for the assigned barber's
+completion and dispute notifications. Use the status-history ID as its event identity.
 
 Payloads carrying an identifier and minimal display text, with detail fetched in-app on open.
 
