@@ -5729,8 +5729,8 @@ phase: 4
 priority: High
 jiraKey: TRIMR-83
 dependsOn: [P0-D07, P3-T04, P4-T07, P4-T09]
-affects: [P5-T04]
-knowledgeBase: [ADR-011, ADR-013, RULE-COMPLETE-02, RULE-COMPLETE-04, RULE-COMPLETE-05, RULE-COMPLETE-06, RULE-COMPLETE-07, RULE-EARN-02, RULE-EARN-03, ENUM-BOOKING-STATUS, CFG-COMPLETION-RESPONSE-MIN, CFG-NO-ACTION-WARNING-HOURS, CFG-FINAL-DISPUTE-WINDOW-MIN]
+affects: [P5-T04, P6-T02]
+knowledgeBase: [ADR-011, ADR-013, RULE-COMPLETE-02, RULE-COMPLETE-04, RULE-COMPLETE-05, RULE-COMPLETE-06, RULE-COMPLETE-07, RULE-COMPLETE-09, RULE-COMPLETE-10, RULE-EARN-02, RULE-EARN-03, ENUM-BOOKING-STATUS, CFG-COMPLETION-RESPONSE-MIN, CFG-NO-ACTION-WARNING-HOURS, CFG-FINAL-DISPUTE-WINDOW-MIN, CFG-AUTO-COMPLETION-WORKER-OPERATIONS]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, backend]
 ```
@@ -5755,7 +5755,9 @@ operational settings, protected handlers and independent heartbeat/overdue-stage
 Flow 1: sweep the persisted `bookings.client_respond_by` from `P4-T07`. At the deadline,
 if still `completed_by_barber`, complete and release the earning.
 
-Flow 2: at `CFG-NO-ACTION-WARNING-HOURS` after the appointment, if the booking is still active and neither party has acted, move to `completion_prompt_sent`, notify the client, and persist `bookings.client_respond_by` at `CFG-FINAL-DISPUTE-WINDOW-MIN` for the final check. At that check, if no response, complete and release.
+Flow 2: derive the warning deadline from the Scheduled appointment or verified Available Now capture (`RULE-COMPLETE-09`). If the booking is still active and neither party has completed it, publish `completion_prompt_sent`, its full response deadline and one durable client notification intent atomically (`RULE-COMPLETE-10`). At the final check, complete and release only with matching publication evidence and no response.
+
+Use `CFG-AUTO-COMPLETION-WORKER-OPERATIONS` for the shared batch, recovery, independent monitoring and isolated mixed-load verification.
 
 Every job **re-reads state at execution**. A booking disputed, cancelled or completed since scheduling is left alone.
 
@@ -6892,7 +6894,7 @@ priority: High
 jiraKey: null
 dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P6-T01]
 affects: []
-knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06]
+knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, backend, notifications]
 ```
@@ -6916,6 +6918,7 @@ Consume `private.booking_barber_completed_events` from `P4-T07` for the owning c
 barber-completion notification. Use the booking ID as its event identity.
 Consume `private.booking_completion_outcome_events` from `P4-T09` for the assigned barber's
 completion and dispute notifications. Use the status-history ID as its event identity.
+Consume `private.booking_final_prompt_events` from `P4-T11` for the owning client’s final prompt. Use the booking ID as its event identity. The response window begins at durable in-app publication under `RULE-COMPLETE-10`.
 
 Payloads carrying an identifier and minimal display text, with detail fetched in-app on open.
 

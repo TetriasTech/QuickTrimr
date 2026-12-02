@@ -547,14 +547,16 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 | 500 | `{"error":"internal_error"}` | Unexpected internal failure; persist/reconcile recoverable work, never blind retry unknown money effects. |
+| 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
+| 409 | `{"error":"dispute_open"}` | An open dispute prevents release. |
 
 ### auto-complete-after-final-prompt
 
 Owner ticket: P4-T11. Caller: **server**. Roles: no user role; authenticated internal service or verified provider only.
 
-Rules: `ADR-011`, `RULE-COMPLETE-04`, `RULE-EARN-03`.
+Rules: `ADR-011`, `RULE-COMPLETE-04`, `RULE-COMPLETE-10`, `RULE-EARN-03`.
 
-Internal authenticated worker/service only, never a mobile/admin mutation endpoint. Recheck authoritative state and server-derived deadlines at execution; early/stale/duplicate work must not overwrite newer state. Applied=false reports a no-op, not a failed effect. Persist history/audit and recover dropped work; fixtures prove none of that enforcement.
+Internal authenticated worker/service only, never a mobile/admin mutation endpoint. Recheck authoritative state and server-derived deadlines at execution; early/stale/duplicate work must not overwrite newer state. Applied=false reports a no-op, not a failed effect. Persist history/audit and recover dropped work; fixtures prove none of that enforcement. Automatic release requires a matching immutable in-app publication and saved deadline.
 
 Shared request schema: `autoCompleteAfterFinalPromptRequestSchema`.
 Shared response schema: `autoCompleteAfterBarberCompleteTimeoutResponseSchema`, `autoCompleteAfterFinalPromptResponseSchema`.
@@ -585,6 +587,8 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 | 500 | `{"error":"internal_error"}` | Unexpected internal failure; persist/reconcile recoverable work, never blind retry unknown money effects. |
+| 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
+| 409 | `{"error":"dispute_open"}` | An open dispute prevents release. |
 
 ### auto-disable-unresponsive-barber
 
@@ -1925,9 +1929,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P4-T11. Caller: **server**. Roles: no user role; authenticated internal service or verified provider only.
 
-Rules: `ADR-011`, `RULE-COMPLETE-04`.
+Rules: `ADR-011`, `RULE-COMPLETE-04`, `RULE-COMPLETE-09`, `RULE-COMPLETE-10`.
 
-Internal authenticated worker/service only, never a mobile/admin mutation endpoint. Recheck authoritative state and server-derived deadlines at execution; early/stale/duplicate work must not overwrite newer state. Applied=false reports a no-op, not a failed effect. Persist history/audit and recover dropped work; fixtures prove none of that enforcement. Preserve a full configured response window even when the warning worker is late; durable notification send failure must not roll back the state.
+Internal authenticated worker/service only, never a mobile/admin mutation endpoint. Recheck authoritative state and server-derived deadlines at execution; early/stale/duplicate work must not overwrite newer state. Applied=false reports a no-op, not a failed effect. Persist history/audit and recover dropped work; fixtures prove none of that enforcement. Publish the in-app warning and a durable push intent together. Preserve the full configured response window from the publication, including a delayed warning.
 
 Shared request schema: `sendFinalCompletionPromptRequestSchema`.
 Shared response schema: `sendFinalCompletionPromptResponseSchema`.
@@ -1958,6 +1962,9 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 | 500 | `{"error":"internal_error"}` | Unexpected internal failure; persist/reconcile recoverable work, never blind retry unknown money effects. |
+| 409 | `{"error":"invalid_status_transition"}` | Current server-owned state does not permit the requested action. |
+| 409 | `{"error":"completion_timing_unavailable"}` | Verified timing evidence is missing. |
+| 409 | `{"error":"completion_payment_unavailable"}` | Current payment or earning state does not permit publication. |
 
 ### start-available-now-session
 
