@@ -4,6 +4,7 @@ import {
   parseAudPrice,
   servicePriceFits,
 } from '@quicktrimr/domain';
+import { barberPhotoLimits } from '@quicktrimr/shared';
 import {
   Button,
   Card,
@@ -12,6 +13,7 @@ import {
   LoadingState,
   Screen,
   TextInput,
+  radius,
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
@@ -25,6 +27,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import {
   Controller,
   FormProvider,
@@ -34,6 +37,7 @@ import {
 } from 'react-hook-form';
 import { FlatList, Text, View } from 'react-native';
 
+import { pickProfileJpeg } from '@/features/onboarding/pick-profile-jpeg';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -74,6 +78,29 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
         ? pages.length * SERVICE_CATALOGUE_PAGE_SIZE
         : undefined,
     gcTime: 0,
+  });
+  const photo = useMutation({
+    async mutationFn(serviceId: string) {
+      const uri = await pickProfileJpeg(barberPhotoLimits.maxPixelsPerSide);
+      return uri ? api.uploadPhoto(serviceId, uri) : null;
+    },
+    onSuccess(photoUrl, serviceId) {
+      if (!photoUrl) return;
+      cache.setQueryData<InfiniteData<BarberServiceCatalogueEntry[]>>(
+        key,
+        (old) =>
+          old && {
+            ...old,
+            pages: old.pages.map((page) =>
+              page.map((row) =>
+                row.services[0]?.id === serviceId
+                  ? { ...row, services: [{ ...row.services[0], photoUrl }] }
+                  : row,
+              ),
+            ),
+          },
+      );
+    },
   });
   const save = useMutation({
     async mutationFn({ category, values }: Save) {
@@ -119,6 +146,9 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
                               serviceCategoryId: service.serviceCategoryId,
                               priceCents: service.priceCents,
                               archivedAt: service.archivedAt,
+                              ...(row.services[0]?.photoUrl
+                                ? { photoUrl: row.services[0].photoUrl }
+                                : {}),
                             },
                           ],
                         }
@@ -143,7 +173,7 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
     },
   });
   function submit(category: BarberServiceCatalogueEntry) {
-    if (save.isPending) return;
+    if (save.isPending || photo.isPending) return;
     const values = form.getValues(`services.${category.id}`);
     form.clearErrors(`services.${category.id}`);
     if (values.enabled) {
@@ -232,11 +262,18 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
           renderItem={({ item }) => (
             <ServiceRow
               category={item}
-              busy={save.isPending}
+              busy={save.isPending || photo.isPending}
               saving={save.isPending && save.variables.category.id === item.id}
               onSave={() => submit(item)}
               saveError={save.isError && save.variables.category.id === item.id}
               saved={save.isSuccess && save.variables.category.id === item.id}
+              onPhoto={(id) => photo.mutate(id)}
+              photoSaving={
+                photo.isPending && photo.variables === item.services[0]?.id
+              }
+              photoError={
+                photo.isError && photo.variables === item.services[0]?.id
+              }
             />
           )}
           ListEmptyComponent={
@@ -276,6 +313,9 @@ function ServiceRow({
   onSave,
   saveError,
   saved,
+  onPhoto,
+  photoSaving,
+  photoError,
 }: {
   category: BarberServiceCatalogueEntry;
   busy: boolean;
@@ -283,10 +323,14 @@ function ServiceRow({
   onSave: () => void;
   saveError: boolean;
   saved: boolean;
+  onPhoto: (id: string) => void;
+  photoSaving: boolean;
+  photoError: boolean;
 }) {
   const { colors, typography } = useTheme();
   const { control } = useFormContext<Fields>();
-  const original = valuesFor(category.services[0]);
+  const service = category.services[0];
+  const original = valuesFor(service);
   const enabledName = `services.${category.id}.enabled` as const;
   const priceName = `services.${category.id}.priceText` as const;
   const enabled = useWatch({
@@ -361,6 +405,39 @@ function ServiceRow({
           loading={saving}
           onPress={onSave}
         />
+        {enabled && service?.archivedAt === null && (
+          <View style={{ gap: spacing.sm }}>
+            {service.photoUrl && (
+              <Image
+                source={{ uri: service.photoUrl }}
+                accessibilityLabel={`${category.displayName} example`}
+                contentFit="cover"
+                cachePolicy="none"
+                style={{
+                  width: '100%',
+                  aspectRatio: 1.6,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.surfaceMuted,
+                }}
+              />
+            )}
+            <Button
+              label={
+                service.photoUrl ? 'Replace service photo' : 'Add service photo'
+              }
+              accessibilityLabel={`${service.photoUrl ? 'Replace' : 'Add'} photo for ${category.displayName}`}
+              variant="secondary"
+              disabled={busy}
+              loading={photoSaving}
+              onPress={() => onPhoto(service.id)}
+            />
+            {photoError && (
+              <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+                Could not save your service photo. Try another image.
+              </Text>
+            )}
+          </View>
+        )}
         {dirty ? (
           <Text selectable style={typography.caption}>
             Save to apply your changes.

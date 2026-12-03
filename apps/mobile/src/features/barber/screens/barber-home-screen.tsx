@@ -1,9 +1,13 @@
-import { BrandLockup, Button, Screen, spacing, useTheme } from '@quicktrimr/ui';
+import {
+  BrandLockup,
+  Button,
+  Card,
+  Screen,
+  spacing,
+  useTheme,
+} from '@quicktrimr/ui';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
-
-import { SignOutButton } from '@/features/auth/screens/sign-out-button';
-import { ConnectCard } from '@/features/connect/connect-card';
 
 export function BarberHomeScreen() {
   const { colors, typography } = useTheme();
@@ -11,57 +15,43 @@ export function BarberHomeScreen() {
     <Screen scroll contentContainerStyle={{ gap: spacing.xl }}>
       <BrandLockup />
       <View style={{ gap: spacing.sm }}>
-        <Text style={typography.eyebrow}>YOUR CRAFT. YOUR BUSINESS.</Text>
         <Text accessibilityRole="header" style={typography.display}>
-          Make it a good day.
+          Your workday<Text style={{ color: colors.accent }}>.</Text>
         </Text>
         <Text style={typography.subhead}>
           Your availability, services and payment setup, all in one place.
         </Text>
       </View>
-      <View style={{ gap: spacing.md }}>
-        <Text style={typography.editorial}>Ready when you are.</Text>
+      <Card style={{ gap: spacing.md, padding: spacing.lg }}>
+        <Text style={typography.title}>Available Now</Text>
         <Text style={typography.body}>
           Set your Available Now session when you’re ready to take requests.
         </Text>
         <Button
-          label="Booking requests"
+          label="Manage availability"
           size="large"
-          onPress={() => router.navigate('/request-inbox')}
-        />
-        <Button
-          label="Bookings"
-          variant="secondary"
-          onPress={() => router.push('/(barber)/bookings')}
-        />
-        <Button
-          label="Available Now"
-          variant="secondary"
           onPress={() => router.push('/available-now')}
         />
+      </Card>
+      <Card style={{ gap: spacing.md, padding: spacing.lg }}>
+        <Text style={typography.title}>Your services</Text>
+        <Text style={typography.subhead}>
+          Update your prices and show examples of your work.
+        </Text>
         <Button
-          label="Services & prices"
+          label="Services, prices & photos"
           variant="secondary"
           onPress={() => router.push('/barber-services')}
         />
-      </View>
-      <View
-        style={{
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-          paddingTop: spacing.lg,
-          gap: spacing.md,
-        }}
-      >
-        <Text style={typography.editorial}>Business essentials.</Text>
+      </Card>
+      <Card style={{ gap: spacing.md, padding: spacing.lg }}>
+        <Text style={typography.title}>Earnings</Text>
         <Button
           label="Earnings & balance"
           variant="secondary"
           onPress={() => router.push('/(barber)/earnings')}
         />
-        <ConnectCard />
-      </View>
-      <SignOutButton />
+      </Card>
     </Screen>
   );
 }

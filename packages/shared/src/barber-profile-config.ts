@@ -6,3 +6,7 @@ export const barberPhotoLimits = {
   maxPixelsPerSide: 2048,
   signedUrlSeconds: 10 * 60,
 } as const;
+
+export const barberServicePhotoBucket = 'barber-service-photos';
+export const barberServicePhotoPath = (barberId: string, serviceId: string) =>
+  `${barberId}/${serviceId}.jpg`;

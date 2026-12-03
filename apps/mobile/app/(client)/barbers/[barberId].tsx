@@ -50,7 +50,9 @@ export default function BarberProfileRoute() {
             ? { onReviewRequest: () => router.push('/requests/review') }
             : {})}
           onBack={() =>
-            router.canGoBack() ? router.back() : router.replace('/(client)')
+            router.canGoBack()
+              ? router.back()
+              : router.replace('/(client)/(tabs)')
           }
         />
       ) : null}

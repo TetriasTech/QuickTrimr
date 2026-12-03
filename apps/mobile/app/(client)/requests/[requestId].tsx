@@ -24,7 +24,7 @@ export default function RequestStatusRoute() {
     () => clientCancellationApi(supabase, userId ?? ''),
     [supabase, userId],
   );
-  const discovery = () => router.dismissTo('/(client)');
+  const discovery = () => router.dismissTo('/(client)/(tabs)');
   const resolvedId = useCallback(
     (id: string) => {
       router.replace({

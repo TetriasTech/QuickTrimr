@@ -70,7 +70,13 @@ function profileDefaults(
   };
 }
 
-export function BarberProfileScreen({ userId }: { userId: string }) {
+export function BarberProfileScreen({
+  userId,
+  editing = false,
+}: {
+  userId: string;
+  editing?: boolean;
+}) {
   const { supabase } = useMobileSession();
   const profile = useQuery({
     queryKey: queryKeys.onboarding.barberProfile(userId),
@@ -97,15 +103,23 @@ export function BarberProfileScreen({ userId }: { userId: string }) {
       </Screen>
     );
   }
-  return <BarberProfileForm userId={userId} profile={profile.data.profile} />;
+  return (
+    <BarberProfileForm
+      userId={userId}
+      profile={profile.data.profile}
+      editing={editing}
+    />
+  );
 }
 
 function BarberProfileForm({
   userId,
   profile,
+  editing,
 }: {
   userId: string;
   profile: CompleteBarberProfileResponse | null;
+  editing: boolean;
 }) {
   const { colors, typography } = useTheme();
   const { supabase } = useMobileSession();
@@ -319,17 +333,21 @@ function BarberProfileForm({
         Public areas use the Australian Bureau of Statistics Suburbs and
         Localities dataset, CC BY 4.0.
       </Text>
-      <ConnectCard />
-      <Button
-        label="Available Now"
-        onPress={() => router.push('/available-now')}
-      />
-      <Button
-        label="Services & prices"
-        variant="secondary"
-        onPress={() => router.push('/barber-services')}
-      />
-      <SignOutButton />
+      {!editing && (
+        <>
+          <ConnectCard />
+          <Button
+            label="Available Now"
+            onPress={() => router.push('/available-now')}
+          />
+          <Button
+            label="Services & prices"
+            variant="secondary"
+            onPress={() => router.push('/barber-services')}
+          />
+          <SignOutButton />
+        </>
+      )}
     </Screen>
   );
 }

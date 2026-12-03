@@ -14,6 +14,7 @@ function fixture({
   rpcStatus = 200,
   result,
   photoStatus = 200,
+  servicePhotoPaths = [],
 } = {}) {
   const calls = [],
     logs = [];
@@ -38,6 +39,20 @@ function fixture({
         );
       if (url.pathname === '/rest/v1/profiles')
         return Response.json(role ? [{ role }] : []);
+      if (url.pathname === '/storage/v1/object/sign/barber-service-photos') {
+        const { paths } = JSON.parse(options.body);
+        return Response.json(
+          paths.map((path) =>
+            servicePhotoPaths.includes(path)
+              ? {
+                  path,
+                  error: null,
+                  signedURL: `/object/sign/barber-service-photos/${path}?token=synthetic`,
+                }
+              : { path, error: 'Object not found', signedURL: null },
+          ),
+        );
+      }
       if (url.pathname.startsWith('/storage/v1/'))
         return Response.json(
           {
@@ -68,6 +83,11 @@ function fixture({
       ),
   };
 }
+const requestBody = (f, path) =>
+  JSON.parse(
+    f.calls.find((call) => call.url.pathname.startsWith(path)).options.body,
+  );
+
 test('verified JWT supplies caller; strict public response and one bounded RPC', async () => {
   const f = fixture();
   const response = await f.invoke({
@@ -77,13 +97,13 @@ test('verified JWT supplies caller; strict public response and one bounded RPC',
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { profile });
-  assert.deepEqual(JSON.parse(f.calls.at(-1).options.body), {
+  assert.deepEqual(requestBody(f, '/rest/v1/rpc/get_public_barber_profile'), {
     p_client_id: clientId,
     p_barber_id: profile.barberId,
     p_after: null,
     p_service_category_id: null,
   });
-  assert.equal(f.calls.length, 3);
+  assert.equal(f.calls.length, 4);
 });
 test('no token, invalid token, wrong stored roles and unprofiled callers fail before data', async () => {
   const missing = fixture();
@@ -157,7 +177,7 @@ test('photo signing uses configured expiration and returns only the signed link'
   const f = fixture({ result });
   const response = await f.invoke();
   assert.equal(response.status, 200);
-  assert.deepEqual(JSON.parse(f.calls.at(-1).options.body), {
+  assert.deepEqual(requestBody(f, '/storage/v1/object/sign/barber-avatars/'), {
     expiresIn: barberPhotoLimits.signedUrlSeconds,
   });
   const body = await response.json();
@@ -184,8 +204,44 @@ test('selected category is bounded inside the same role-verified RPC, never a ro
     profile.services[0].priceCents,
   );
   assert.equal(
-    JSON.parse(f.calls.at(-1).options.body).p_service_category_id,
+    requestBody(f, '/rest/v1/rpc/get_public_barber_profile')
+      .p_service_category_id,
     profile.services[0].serviceCategoryId,
   );
-  assert.equal(f.calls.length, 3);
+  assert.equal(f.calls.length, 4);
+});
+
+test('signs only the returned services in a single batch and tolerates missing photos', async () => {
+  const first = profile.services[0];
+  const other = { ...first, id: '77777777-7777-4777-8777-777777777777' };
+  const path = `${profile.barberId}/${first.id}.jpg`;
+  const f = fixture({
+    servicePhotoPaths: [path],
+    result: {
+      photoId: null,
+      profile: { ...profile, services: [first, other], selectedService: first },
+    },
+  });
+  const response = await f.invoke({
+    barberId: profile.barberId,
+    serviceCategoryId: first.serviceCategoryId,
+  });
+  assert.equal(response.status, 200);
+  const publicProfile = (await response.json()).profile;
+  assert.equal(
+    publicProfile.services[0].photoUrl,
+    `/storage/v1/object/sign/barber-service-photos/${path}?token=synthetic`,
+  );
+  assert.equal(
+    publicProfile.selectedService.photoUrl,
+    publicProfile.services[0].photoUrl,
+  );
+  assert.equal(publicProfile.services[1].photoUrl, undefined);
+  assert.deepEqual(
+    requestBody(f, '/storage/v1/object/sign/barber-service-photos'),
+    {
+      paths: [path, `${profile.barberId}/${other.id}.jpg`],
+      expiresIn: barberPhotoLimits.signedUrlSeconds,
+    },
+  );
 });

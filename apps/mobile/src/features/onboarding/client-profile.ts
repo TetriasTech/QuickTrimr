@@ -1,3 +1,4 @@
+import { barberPhotoLimits } from '@quicktrimr/shared';
 import { type CompleteClientProfileRequest } from '@quicktrimr/validation';
 import { File } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
@@ -85,10 +86,18 @@ export async function readClientProfile(
   const displayName =
     typeof row.data?.display_name === 'string' ? row.data.display_name : '';
   const mobile = typeof row.data?.mobile === 'string' ? row.data.mobile : '';
+  const hasAvatar = row.data?.avatar_path === avatarPath(userId);
+  const avatar = hasAvatar
+    ? await supabase.storage
+        .from(avatarBucket)
+        .createSignedUrl(avatarPath(userId), barberPhotoLimits.signedUrlSeconds)
+    : null;
   return {
+    displayName,
     draft: draft ?? { displayName, mobile, avatarUri: null },
     saved: Boolean(displayName && mobile && !draft),
-    hasAvatar: Boolean(row.data?.avatar_path),
+    hasAvatar,
+    photoUrl: avatar?.data?.signedUrl ?? null,
   };
 }
 

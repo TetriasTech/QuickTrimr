@@ -1,4 +1,3 @@
-import { Host, Picker } from '@expo/ui';
 import DateTimePicker from '@expo/ui/community/datetime-picker';
 import {
   scheduledTimeIssue,
@@ -22,10 +21,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, ScrollView, Text, View } from 'react-native';
 
 import { ClientAddressesScreen } from '@/features/addresses/client-addresses-screen';
-import { SignOutButton } from '@/features/auth/screens/sign-out-button';
 import { RadiusSlider } from '@/features/locations/radius-slider';
 import { SERVICE_CATALOGUE_PAGE_SIZE } from '@/features/services/service-catalogue';
 import { useMobileSession } from '@/features/session/session-provider';
@@ -51,7 +49,6 @@ function radiusIssue(radius: number, inputs: DiscoveryFilters) {
 export function DiscoveryFiltersScreen({
   userId,
   onManageAddresses,
-  onViewBookings,
   onViewLatestRequest,
   onSelectBarber,
   photoBaseUrl,
@@ -59,7 +56,6 @@ export function DiscoveryFiltersScreen({
   userId: string;
   photoBaseUrl: string;
   onManageAddresses: () => void;
-  onViewBookings?: () => void;
   onViewLatestRequest?: () => void;
   onSelectBarber: (barberId: string, serviceCategoryId: string) => void;
 }) {
@@ -342,22 +338,19 @@ export function DiscoveryFiltersScreen({
     filtersOpen || !complete ? (
       <View style={{ gap: spacing.lg }}>
         <View style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
-          <Text style={typography.eyebrow}>GOOD GROOMING. YOUR PLACE.</Text>
-          <Text accessibilityRole="header" style={typography.display}>
-            Your next great cut.
+          <Text style={typography.caption}>Service address</Text>
+          <Button
+            label={data.address?.label ?? 'Choose service address'}
+            accessibilityLabel="Choose service address"
+            style={{ alignSelf: 'flex-start' }}
+            variant="secondary"
+            size="small"
+            onPress={() => setAddressPicker('list')}
+          />
+          <Text accessibilityRole="header" style={typography.hero}>
+            Find your{'\n'}
+            <Text style={{ color: colors.accent }}>fresh cut.</Text>
           </Text>
-          <Text style={typography.subhead}>
-            Find a barber who fits your day.
-          </Text>
-          {onViewBookings ? (
-            <Button
-              label="Bookings"
-              size="small"
-              variant="secondary"
-              style={{ alignSelf: 'flex-start' }}
-              onPress={onViewBookings}
-            />
-          ) : null}
         </View>
         <View
           style={{
@@ -377,7 +370,7 @@ export function DiscoveryFiltersScreen({
               }}
             />
           ) : null}
-          <FilterSection label="01 / WHEN">
+          <FilterSection label="When">
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               {[
                 {
@@ -412,7 +405,7 @@ export function DiscoveryFiltersScreen({
               ))}
             </View>
           </FilterSection>
-          <FilterSection label="02 / YOUR SERVICE">
+          <FilterSection label="Service">
             {!catalogue.data ? (
               <>
                 {catalogue.error ? (
@@ -438,24 +431,29 @@ export function DiscoveryFiltersScreen({
               />
             ) : (
               <>
-                <Host seedColor={colors.accent} matchContents>
-                  <Picker
-                    testID="service-category"
-                    selectedValue={draft.selectedServiceCategoryId ?? ''}
-                    onValueChange={(id) =>
-                      change({ selectedServiceCategoryId: String(id) || null })
-                    }
-                  >
-                    <Picker.Item value="" label="Choose a service" />
-                    {categories.map((c) => (
-                      <Picker.Item
-                        key={c.id}
-                        value={c.id}
-                        label={c.displayName}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: spacing.sm }}
+                >
+                  {categories.map((category) => {
+                    const selected =
+                      draft.selectedServiceCategoryId === category.id;
+                    return (
+                      <Button
+                        key={category.id}
+                        label={category.displayName}
+                        size="small"
+                        variant={selected ? 'primary' : 'secondary'}
+                        accessibilityState={{ selected }}
+                        onPress={() => {
+                          if (!selected)
+                            change({ selectedServiceCategoryId: category.id });
+                        }}
                       />
-                    ))}
-                  </Picker>
-                </Host>
+                    );
+                  })}
+                </ScrollView>
                 {!categoryValid && draft.selectedServiceCategoryId ? (
                   <Text accessibilityRole="alert">
                     Choose a currently listed service, or load more services.
@@ -481,25 +479,12 @@ export function DiscoveryFiltersScreen({
               </>
             )}
           </FilterSection>
-          <FilterSection label="03 / YOUR PLACE">
-            <Text selectable style={typography.body}>
-              {data.address?.label ??
-                'Choose where the service should take place.'}
-            </Text>
-            <Button
-              label="Choose service address"
-              variant="secondary"
-              onPress={() => setAddressPicker('list')}
-            />
+          <FilterSection>
             <Button
               label="Use current location"
               variant="ghost"
               onPress={() => setAddressPicker('current')}
             />
-            <Text style={typography.caption}>
-              Confirm and save an address before searching. You can also enter
-              it manually.
-            </Text>
           </FilterSection>
           <FilterSection>
             <RadiusSlider
@@ -598,9 +583,8 @@ export function DiscoveryFiltersScreen({
       </View>
     ) : (
       <View style={{ gap: spacing.md, paddingVertical: spacing.md }}>
-        <Text style={typography.eyebrow}>A CUT ABOVE, CLOSE BY</Text>
         <Text accessibilityRole="header" style={typography.display}>
-          Barbers for you.
+          Barbers near you
         </Text>
         <Text style={typography.body}>
           {
@@ -682,7 +666,6 @@ export function DiscoveryFiltersScreen({
                 onPress={onViewLatestRequest}
               />
             ) : null}
-            <SignOutButton />
           </View>
         </>
       }

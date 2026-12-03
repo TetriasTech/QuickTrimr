@@ -1,4 +1,8 @@
-import { barberPhotoLimits } from '@quicktrimr/shared';
+import {
+  barberPhotoLimits,
+  barberServicePhotoBucket,
+  barberServicePhotoPath,
+} from '@quicktrimr/shared';
 import {
   barberPhotoIdSchema,
   postgresUuidSchema,
@@ -60,12 +64,58 @@ export async function signBarberPhotos({
       ? null
       : `${postgresUuidSchema.parse(p.userId)}/${barberPhotoIdSchema.parse(p.photoId)}.jpg`,
   );
+  return signPhotoPaths('barber-avatars', paths, {
+    baseUrl,
+    serviceRoleKey,
+    fetcher,
+  });
+}
+
+export function signBarberServicePhotos({
+  baseUrl,
+  serviceRoleKey,
+  barberId,
+  serviceIds,
+  fetcher = fetch,
+}: {
+  baseUrl: URL;
+  serviceRoleKey: string;
+  barberId: string;
+  serviceIds: string[];
+  fetcher?: typeof fetch;
+}) {
+  const user = postgresUuidSchema.parse(barberId);
+  const paths = serviceIds.map((id) =>
+    barberServicePhotoPath(user, postgresUuidSchema.parse(id)),
+  );
+  return signPhotoPaths(
+    barberServicePhotoBucket,
+    paths,
+    { baseUrl, serviceRoleKey, fetcher },
+    true,
+  );
+}
+
+async function signPhotoPaths(
+  bucket: string,
+  paths: (string | null)[],
+  {
+    baseUrl,
+    serviceRoleKey,
+    fetcher,
+  }: {
+    baseUrl: URL;
+    serviceRoleKey: string;
+    fetcher: typeof fetch;
+  },
+  allowMissing = false,
+) {
   const requested = Array.from(
     new Set(paths.filter((p): p is string => p !== null)),
   );
   if (!requested.length) return paths.map(() => null);
   const response = await fetcher(
-    new URL('/storage/v1/object/sign/barber-avatars', baseUrl),
+    new URL(`/storage/v1/object/sign/${bucket}`, baseUrl),
     {
       method: 'POST',
       headers: {
@@ -88,22 +138,27 @@ export async function signBarberPhotos({
     value.length !== requested.length
   )
     throw new Error('Photo batch signing failed.');
-  const urls = new Map<string, string>();
+  const urls = new Map<string, string | null>();
   for (const row of value) {
     if (
       !row ||
       typeof row !== 'object' ||
       typeof row.path !== 'string' ||
       !requested.includes(row.path) ||
-      urls.has(row.path) ||
-      (row.error !== undefined && row.error !== null) ||
-      typeof row.signedURL !== 'string' ||
-      !row.signedURL.startsWith(
-        `/object/sign/barber-avatars/${row.path}?token=`,
-      )
+      urls.has(row.path)
     )
       throw new Error('Photo batch signing failed.');
-    urls.set(row.path, `/storage/v1${row.signedURL}`);
+    if (allowMissing && row.error && !row.signedURL) {
+      urls.set(row.path, null);
+    } else {
+      if (
+        row.error ||
+        typeof row.signedURL !== 'string' ||
+        !row.signedURL.startsWith(`/object/sign/${bucket}/${row.path}?token=`)
+      )
+        throw new Error('Photo batch signing failed.');
+      urls.set(row.path, `/storage/v1${row.signedURL}`);
+    }
   }
-  return paths.map((path) => (path === null ? null : urls.get(path)!));
+  return paths.map((path) => (path === null ? null : (urls.get(path) ?? null)));
 }

@@ -23,7 +23,7 @@ export default function RequestReviewRoute() {
     clientAddressId: draft.selectedAddressId,
     ...(draft.scheduledFor ? { scheduledFor: draft.scheduledFor } : {}),
   });
-  const edit = () => router.dismissTo('/(client)');
+  const edit = () => router.dismissTo('/(client)/(tabs)');
   return (
     <>
       <Stack.Screen

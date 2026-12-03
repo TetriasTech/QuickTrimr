@@ -35,7 +35,13 @@ import { pickProfileJpeg } from '../pick-profile-jpeg';
 
 import type { loadProfile } from '@/features/session/load-profile';
 
-export function ClientProfileScreen({ userId }: { userId: string }) {
+export function ClientProfileScreen({
+  userId,
+  editing = false,
+}: {
+  userId: string;
+  editing?: boolean;
+}) {
   const { supabase } = useMobileSession();
   const profile = useQuery({
     queryKey: queryKeys.onboarding.clientProfile(userId),
@@ -61,15 +67,23 @@ export function ClientProfileScreen({ userId }: { userId: string }) {
         <LoadingState message="Loading your profile…" />
       </Screen>
     );
-  return <ClientProfileForm userId={userId} initial={profile.data} />;
+  return (
+    <ClientProfileForm
+      userId={userId}
+      initial={profile.data}
+      editing={editing}
+    />
+  );
 }
 
 function ClientProfileForm({
   userId,
   initial,
+  editing,
 }: {
   userId: string;
   initial: Awaited<ReturnType<typeof readClientProfile>>;
+  editing: boolean;
 }) {
   const { colors, typography } = useTheme();
   const { supabase } = useMobileSession();
@@ -83,7 +97,7 @@ function ClientProfileForm({
       },
     });
   const [avatarUri, setAvatarUri] = useState(initial.draft.avatarUri);
-  const [saved, setSaved] = useState(initial.saved);
+  const [saved, setSaved] = useState(!editing && initial.saved);
   const [showAddresses, setShowAddresses] = useState(false);
   const [hasAvatar, setHasAvatar] = useState(initial.hasAvatar);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -128,12 +142,13 @@ function ClientProfileForm({
       saveClientProfile(supabase, userId, values, avatarUri),
     async onSuccess(profile) {
       reset({ displayName: profile.displayName, mobile: profile.mobile });
-      setSaved(!profile.onboardingComplete);
+      setSaved(!editing && !profile.onboardingComplete);
       setHasAvatar(hasAvatar || avatarUri !== null);
       setAvatarUri(null);
       await writes.current;
       await removeClientDraft(userId).catch(() => setDraftError(true));
       queryClient.setQueryData(queryKeys.onboarding.clientProfile(userId), {
+        displayName: profile.displayName,
         draft: {
           displayName: profile.displayName,
           mobile: profile.mobile,
@@ -141,6 +156,10 @@ function ClientProfileForm({
         },
         saved: true,
         hasAvatar: hasAvatar || avatarUri !== null,
+        photoUrl: avatarUri ?? initial.photoUrl,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.onboarding.clientProfile(userId),
       });
       queryClient.setQueryData<Awaited<ReturnType<typeof loadProfile>>>(
         queryKeys.session.profile(userId),
@@ -196,6 +215,7 @@ function ClientProfileForm({
   }
 
   const busy = photoBusy || save.isPending;
+  const displayedPhoto = avatarUri ?? initial.photoUrl;
   const submit = handleSubmit((values) => save.mutate(values));
   return (
     <Screen
@@ -203,7 +223,7 @@ function ClientProfileForm({
       contentContainerStyle={{ gap: spacing.lg, padding: spacing.lg }}
     >
       <Text accessibilityRole="header" style={typography.title}>
-        Set up your profile
+        {editing ? 'Your details' : 'Set up your profile'}
       </Text>
       <Controller
         control={control}
@@ -244,15 +264,17 @@ function ClientProfileForm({
       />
       <View style={{ gap: spacing.sm }}>
         <Text style={typography.subhead}>Profile photo (optional)</Text>
-        {avatarUri && (
+        {displayedPhoto && (
           <Avatar
-            accessibilityLabel="Selected profile photo"
+            accessibilityLabel={
+              avatarUri ? 'Selected profile photo' : 'Profile photo'
+            }
             initials=""
-            source={{ uri: avatarUri }}
+            source={{ uri: displayedPhoto }}
             size="large"
           />
         )}
-        {hasAvatar && !avatarUri && (
+        {hasAvatar && !avatarUri && !initial.photoUrl && (
           <Text style={typography.body}>Profile photo saved</Text>
         )}
         <Button
@@ -311,7 +333,12 @@ function ClientProfileForm({
           submit().catch(() => undefined);
         }}
       />
-      {!busy && <SignOutButton />}
+      {editing && save.isSuccess && (
+        <Text accessibilityLiveRegion="polite" style={typography.body}>
+          Profile saved.
+        </Text>
+      )}
+      {!editing && !busy && <SignOutButton />}
     </Screen>
   );
 }

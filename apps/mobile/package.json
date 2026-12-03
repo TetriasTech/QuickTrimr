@@ -14,8 +14,7 @@
     "build": "expo export --platform android --output-dir dist/android && expo export --platform ios --output-dir dist/ios"
   },
   "dependencies": {
-    "@expo-google-fonts/instrument-serif": "^0.4.1",
-    "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo-google-fonts/inter": "^0.4.2",
     "@expo/env": "~2.4.3",
     "@expo/ui": "~57.0.20",
     "@hookform/resolvers": "^5.9.1",

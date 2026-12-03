@@ -493,6 +493,7 @@ Every admin action is server-side authorised and audit logged (`ADR-013`). Hidin
 - `RULE-ONBOARD-05` — Barber public profile fields and private fields are separated. Discovery and the client-facing profile return public fields only.
 - `RULE-BARBER-SERVICE-AREA-01` — Andrew approved G-NAF address lookup and barber-confirmed foreground GPS for the private Scheduled service-area centre. Resolve a selected G-NAF address to its directory point on the server. Store the centre and configured travel radius privately. Resolve either source to the Australian Bureau of Statistics Suburb or Locality (SAL) for the public area under `RULE-DISCOVERY-05`. The saved service area is separate from an Available Now location. No Google Places result supplies the saved centre.
 - `RULE-BARBER-PHOTO-01` — Andrew approved normalized JPEG profile photos, enforced server-side with `CFG-BARBER-PHOTO-LIMITS`. Store photos in a private bucket and serve them by expiring signed URLs. Keep storage paths private.
+- `RULE-BARBER-SERVICE-PHOTO-01` — A barber may add or replace one photo per active service they own. Reuse the server-side JPEG normalization and signed URL limits from `RULE-BARBER-PHOTO-01`. Only service photos for the services returned by the public barber profile are shown to clients. Keep client profile photos private to the client.
 
 ### Client service addresses
 

@@ -387,7 +387,10 @@ export function BarberInboxScreen({
   const acceptedBookingId = feedback?.bookingId;
 
   return (
-    <Screen edges={['right', 'bottom', 'left']}>
+    <Screen>
+      <Text accessibilityRole="header" style={typography.display}>
+        Requests
+      </Text>
       {feedback ? (
         <Card style={{ gap: spacing.sm }}>
           <Text accessibilityLiveRegion="polite" style={typography.body}>

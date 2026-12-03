@@ -32,7 +32,7 @@ export default function ConnectCallbackRoute() {
         onPress={() =>
           router.replace(
             state.status === 'signed-in' && state.onboardingComplete
-              ? '/(barber)'
+              ? '/(barber)/(tabs)'
               : '/onboarding',
           )
         }

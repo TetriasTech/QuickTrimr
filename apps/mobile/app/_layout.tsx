@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
+import { AppAppearanceProvider } from '@/brand/appearance';
 import { brandFonts } from '@/brand/assets';
 import { useBrandNavigationOptions } from '@/brand/navigation';
 import { SignOutButton } from '@/features/auth/screens/sign-out-button';
@@ -28,6 +29,7 @@ import { createMobileSupabase } from '@/lib/api/supabase';
 import { MobileQueryProvider } from '@/lib/query/query-provider';
 
 function RootNavigator() {
+  const { colors } = useTheme();
   const navigationOptions = useBrandNavigationOptions();
   const { state, retry, supabase, userId } = useMobileSession();
   if (state.status === 'loading')
@@ -52,26 +54,6 @@ function RootNavigator() {
   const navigation = (
     <>
       <Stack screenOptions={navigationOptions}>
-        <Stack.Protected guard={access.connect}>
-          <Stack.Screen name="connect" />
-        </Stack.Protected>
-        <Stack.Protected guard={access.availability}>
-          <Stack.Screen
-            name="available-now"
-            options={{
-              headerShown: true,
-              title: 'Available Now',
-              headerBackButtonDisplayMode: 'minimal',
-              fullScreenGestureEnabled: false,
-            }}
-          />
-        </Stack.Protected>
-        <Stack.Protected guard={access.services}>
-          <Stack.Screen
-            name="barber-services"
-            options={{ headerShown: true, title: 'Services & prices' }}
-          />
-        </Stack.Protected>
         <Stack.Protected guard={access.auth}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
@@ -95,11 +77,34 @@ function RootNavigator() {
           <Stack.Screen name="(barber)" />
         </Stack.Protected>
 
+        <Stack.Protected guard={access.connect}>
+          <Stack.Screen name="connect" />
+        </Stack.Protected>
+        <Stack.Protected guard={access.availability}>
+          <Stack.Screen
+            name="available-now"
+            options={{
+              headerShown: true,
+              title: 'Available Now',
+              headerBackButtonDisplayMode: 'minimal',
+              fullScreenGestureEnabled: false,
+            }}
+          />
+        </Stack.Protected>
+        <Stack.Protected guard={access.services}>
+          <Stack.Screen
+            name="barber-services"
+            options={{ headerShown: true, title: 'Services, prices & photos' }}
+          />
+        </Stack.Protected>
+
         <Stack.Protected guard={access.modals}>
           <Stack.Screen name="(modals)" options={{ presentation: 'modal' }} />
         </Stack.Protected>
       </Stack>
-      <StatusBar style="auto" />
+      <StatusBar
+        style={colors.background === brand.palette.night ? 'light' : 'dark'}
+      />
     </>
   );
   return state.status === 'signed-in' && state.role === 'barber' && userId ? (
@@ -111,7 +116,7 @@ function RootNavigator() {
   );
 }
 
-export default function RootLayout() {
+function MobileApp() {
   const [fontsLoaded, fontError] = useFonts(brandFonts);
   const { colors } = useTheme();
   const [supabase] = useState(() => {
@@ -170,5 +175,13 @@ export default function RootLayout() {
         <RootNavigator />
       </SessionProvider>
     </MobileQueryProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AppAppearanceProvider>
+      <MobileApp />
+    </AppAppearanceProvider>
   );
 }

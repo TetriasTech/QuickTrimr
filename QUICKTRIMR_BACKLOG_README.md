@@ -2678,7 +2678,7 @@ priority: High
 jiraKey: TRIMR-41
 dependsOn: [P0-D01, P1-T06, P1-T10]
 affects: [P1-T12, P2-T04, P2-T08, P5-T03]
-knowledgeBase: [ADR-009, ADR-013, RULE-SERVICE-02, RULE-SERVICE-04, RULE-SERVICE-05, RULE-ONBOARD-04, RULE-SERVICE-06]
+knowledgeBase: [ADR-009, ADR-013, RULE-SERVICE-02, RULE-SERVICE-04, RULE-SERVICE-05, RULE-ONBOARD-04, RULE-SERVICE-06, RULE-BARBER-SERVICE-PHOTO-01]
 blockedByTbc: []
 labels: [quicktrimr, phase-1, mobile, database]
 ```
@@ -2692,6 +2692,8 @@ Prices are integer cents. A price entry field is the single most likely place a 
 **Scope**
 
 A screen in the barber journey listing active categories with a toggle and a price field per category.
+
+An active saved service can show one replaceable photo managed from the barber's Profile tab. The upload verifies service ownership and normalizes the image before storage (`RULE-BARBER-SERVICE-PHOTO-01`).
 
 `upsert-barber-service` and `archive-barber-service` Edge Functions. A barber may only write their own rows.
 
@@ -2762,7 +2764,7 @@ priority: Medium
 jiraKey: TRIMR-42
 dependsOn: [P0-D01, P1-T10, P1-T11]
 affects: [P2-T06, P2-T09, P4-T15]
-knowledgeBase: [RULE-ONBOARD-05, RULE-ONBOARD-04, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-BARBER-PHOTO-01, CFG-BARBER-PHOTO-LIMITS, RULE-REVIEW-04]
+knowledgeBase: [RULE-ONBOARD-05, RULE-ONBOARD-04, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-BARBER-PHOTO-01, CFG-BARBER-PHOTO-LIMITS, RULE-REVIEW-04, RULE-BARBER-SERVICE-PHOTO-01]
 blockedByTbc: []
 labels: [quicktrimr, phase-1, mobile]
 ```
@@ -2776,6 +2778,8 @@ The rating aggregate appears here but reviews do not exist until Phase 4, so thi
 **Scope**
 
 A barber profile screen in the client journey: photo, display name, bio, years of experience, services with prices, approximate area, and rating aggregate.
+
+An active service in the public menu can include an expiring signed photo. A missing photo leaves its service and price visible (`RULE-BARBER-SERVICE-PHOTO-01`).
 
 Data comes from the **public projection** defined in `P1-T06` (`RULE-ONBOARD-05`). This screen must not have a query path to private fields.
 

@@ -11,7 +11,7 @@ import {
 } from '@quicktrimr/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, RefreshControl, Text, View } from 'react-native';
 
 import type { ClientBookingSegment } from '@quicktrimr/validation';
 import type { ReactElement } from 'react';
@@ -38,7 +38,7 @@ export function BookingList<Row, Cursor>({
   rowKey: (row: Row) => string;
   emptyMessages: Readonly<Record<ClientBookingSegment, string>>;
 }) {
-  const { colors } = useTheme();
+  const { colors, typography } = useTheme();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const segment =
     CLIENT_BOOKING_SEGMENTS[selectedIndex] ?? CLIENT_BOOKING_SEGMENTS[0];
@@ -59,7 +59,10 @@ export function BookingList<Row, Cursor>({
     query.refetch().catch(() => undefined);
   };
   return (
-    <Screen edges={['right', 'bottom', 'left']}>
+    <Screen>
+      <Text accessibilityRole="header" style={typography.display}>
+        Bookings
+      </Text>
       <SegmentedControl
         values={labels}
         selectedIndex={selectedIndex}
