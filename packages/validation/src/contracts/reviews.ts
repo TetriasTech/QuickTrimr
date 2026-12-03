@@ -1,23 +1,35 @@
+import { reviewStars, reviewTextMaxChars } from '@quicktrimr/shared';
 import { z } from 'zod';
 
-import {
-  nonEmptyStringSchema,
-  nonNegativeIntegerSchema,
-  postgresUuidSchema,
-} from '../primitives.ts';
+import { nonNegativeIntegerSchema, postgresUuidSchema } from '../primitives.ts';
 import { requestObject } from '../request-object.ts';
+
+const starRatingSchema = z
+  .number()
+  .min(reviewStars.min)
+  .max(reviewStars.max)
+  .multipleOf(reviewStars.step);
 
 export const createReviewRequestSchema = requestObject({
   bookingId: postgresUuidSchema,
-  rating: z.number().int().min(1).max(5),
-  text: nonEmptyStringSchema.optional(),
+  rating: starRatingSchema,
+  text: z
+    .string()
+    .trim()
+    .min(1, 'Enter review text or leave it out.')
+    .refine((value) => !value.includes('\u0000'), 'Remove invalid characters.')
+    .refine(
+      (value) => Array.from(value).length <= reviewTextMaxChars,
+      `Use ${reviewTextMaxChars} characters or fewer.`,
+    )
+    .optional(),
 });
 export type CreateReviewRequest = z.infer<typeof createReviewRequestSchema>;
 
 export const createReviewResponseSchema = z.strictObject({
   reviewId: postgresUuidSchema,
-  rating: z.number().int().min(1).max(5),
-  barberRating: z.number().finite().min(0).max(5),
-  barberRatingCount: nonNegativeIntegerSchema,
+  rating: starRatingSchema,
+  barberRating: z.number().min(reviewStars.min).max(reviewStars.max),
+  barberRatingCount: nonNegativeIntegerSchema.positive(),
 });
 export type CreateReviewResponse = z.infer<typeof createReviewResponseSchema>;

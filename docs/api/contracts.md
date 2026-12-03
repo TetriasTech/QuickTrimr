@@ -1158,9 +1158,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P4-T14. Caller: **user**. Roles: client.
 
-Rules: `RULE-REVIEW-01`, `RULE-REVIEW-06`.
+Rules: `RULE-REVIEW-01`, `RULE-REVIEW-03`, `RULE-REVIEW-06`, `RULE-REVIEW-07`.
 
-Booking client only, one review, server-owned eligible outcome and configured review window. Resolution time is server-owned; no review during an open dispute.
+Booking client only, one review, half-star steps from 0.5 to 5, optional trimmed text, server-owned eligible outcome and configured review window.
 
 Shared request schema: `createReviewRequestSchema`.
 Shared response schema: `createReviewResponseSchema`.
@@ -1171,7 +1171,7 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "bookingId": "33333333-3333-4333-8333-333333333333",
-  "rating": 5,
+  "rating": 4.5,
   "text": "On time, great fade."
 }
 ```
@@ -1181,7 +1181,7 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "reviewId": "88888888-8888-4888-8888-888888888888",
-  "rating": 5,
+  "rating": 4.5,
   "barberRating": 4.83,
   "barberRatingCount": 38
 }
@@ -1785,6 +1785,45 @@ Request (decoded envelope only for Stripe):
 | 401 | `{"error":"unauthorized"}` | Missing internal credential. |
 | 409 | `{"error":"payout_not_due"}` | No registered run has reached its scheduled cut-off. |
 
+### read-client-bookings
+
+Owner ticket: P4-T14. Caller: **user**. Roles: client.
+
+Rules: `RULE-CLIENT-BOOKING-VIEWS-01`, `RULE-REVIEW-02`, `RULE-REVIEW-06`.
+
+Read the owned booking detail by bookingId or the bounded list by segment and optional cursor. Each item returns review eligibility, deadline and an existing owned review ID when present.
+
+Shared request schema: `readClientBookingsRequestSchema`.
+Shared response schema: `readClientBookingsResponseSchema`.
+Exports: [packages/validation contracts](../../packages/validation/src/contracts/index.ts). Payload types are z.infer, not parallel interfaces.
+
+Request (decoded envelope only for Stripe):
+
+```json
+{
+  "segment": "past"
+}
+```
+
+200 response:
+
+```json
+{
+  "page": {
+    "items": [],
+    "nextCursor": null
+  }
+}
+```
+
+| Status | Error response | When |
+| --- | --- | --- |
+| 401 | `{"error":"unauthenticated"}` | Missing or invalid verified user JWT. |
+| 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
+| 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
+| 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+| 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
+
 ### refresh-stripe-connect-status
 
 Owner ticket: P1-T09. Caller: **user**. Roles: barber.
@@ -2193,11 +2232,11 @@ Request (decoded envelope only for Stripe):
 
 ### update-review-admin-visibility
 
-Owner ticket: P5-T12. Caller: **user**. Roles: admin.
+Owner ticket: P4-T14. Caller: **user**. Roles: admin.
 
 Rules: `RULE-REVIEW-04`, `RULE-REVIEW-05`, `ADR-013`.
 
-Reasoned audited hide/unhide; recompute public aggregate server-side. No automatic moderation policy.
+Requires an active admin dashboard session. Audited hide/unhide with a reason; recompute the public rating server-side.
 
 Shared request schema: `updateReviewAdminVisibilityRequestSchema`.
 Shared response schema: `updateReviewAdminVisibilityResponseSchema`.

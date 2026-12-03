@@ -27,6 +27,10 @@ import {
 } from './booking-requests.ts';
 import * as catalogue from './catalogue.ts';
 import * as clientAddresses from './client-addresses.ts';
+import {
+  readClientBookingsRequestSchema,
+  readClientBookingsResponseSchema,
+} from './client-booking-views.ts';
 import * as discovery from './discovery.ts';
 import {
   cancelBookingRequestSchema,
@@ -273,6 +277,10 @@ export const CONTRACTS = {
     admin.updateReviewAdminVisibilityRequestSchema,
     admin.updateReviewAdminVisibilityResponseSchema,
   ),
+  'read-client-bookings': contract(
+    readClientBookingsRequestSchema,
+    readClientBookingsResponseSchema,
+  ),
   'admin-list-bookings': contract(
     admin.adminListBookingsRequestSchema,
     admin.adminListBookingsResponseSchema,
@@ -310,3 +318,7 @@ export type ContractRequest<Name extends ContractName> = z.infer<
 export type ContractResponse<Name extends ContractName> = z.infer<
   (typeof CONTRACTS)[Name]['responseSchema']
 >;
+export {
+  readClientBookingsRequestSchema,
+  readClientBookingsResponseSchema,
+} from './client-booking-views.ts';

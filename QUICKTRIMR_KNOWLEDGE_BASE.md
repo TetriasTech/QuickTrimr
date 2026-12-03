@@ -789,7 +789,7 @@ A fourth qualifying offence inside the window would keep the automatic level `re
 
 - `RULE-REVIEW-01` — A client may review a barber only for their own booking when its service outcome is reviewable under `RULE-REVIEW-06` and its review deadline has not passed.
 - `RULE-REVIEW-02` — One review per booking.
-- `RULE-REVIEW-03` — A rating is required; review text is optional and validated.
+- `RULE-REVIEW-03` — Use a five-star scale. A rating from 0.5 to 5 stars in 0.5-star increments is required. The review form shows five selectable stars and supports both half- and full-star selections. A rating-only review may omit text. If supplied, trim surrounding whitespace and require non-blank text within `CFG-REVIEW-TEXT-MAX-CHARS`.
 - `RULE-REVIEW-04` — A review contributes to the barber's rating aggregate. The aggregate is computed server-side and cannot be written by a client.
 - `RULE-REVIEW-05` — An admin can hide or unhide a review, with an audit log. Hidden reviews are excluded from the public aggregate.
 - `RULE-REVIEW-06` — New reviews are allowed only for the outcomes below. The window is `CFG-REVIEW-DEADLINE-DAYS` elapsed 24-hour periods from the stated server-recorded timestamp; it closes at that timestamp plus the configured window (submission at or after the deadline is rejected). A cancelled or fully refunded booking is not reviewable. Eligibility and the deadline are enforced server-side from booking, dispute and payment state, never from a client-supplied outcome or timestamp. One review per booking still applies (`RULE-REVIEW-02`), including after admin resolution.
@@ -809,6 +809,8 @@ A fourth qualifying offence inside the window would keep the automatic level `re
 | Any other outcome, including a pending completion response | No | — |
 
 Decision confirmed by Andrew for `P0-D08`: a 14-day window, with a fresh window after an eligible admin resolution so time spent resolving a dispute does not consume the client's opportunity to review.
+
+- `RULE-REVIEW-07` — The public barber rating is the arithmetic mean of visible reviews, rounded to two decimal places with halfway values rounded up. Public profiles and discovery use that same value, including for sorting and pagination. An unrated barber has a null average and a zero count.
 
 ### Admin operations
 
@@ -1061,7 +1063,7 @@ lifecycle            mark-on-the-way  update-eta  mark-arrived
 earnings / payouts   create-barber-earning  release-barber-earning
                      queue-payout-batch  process-payout-batch  mark-payout-batch-paid
 
-reviews              create-review  update-review-admin-visibility
+reviews              create-review  update-review-admin-visibility  read-client-bookings
 
 admin                admin-list-bookings  admin-get-booking-detail  admin-resolve-dispute
                      admin-issue-refund  admin-update-barber-status
@@ -1121,6 +1123,7 @@ These are read from config. **A literal `5`, `12`, `20`, `60` or `2` inside feat
 | `CFG-SCHED-MIN-LEAD-MIN` | `240` | Minimum lead time for a Scheduled request, in minutes (`RULE-SCHED-04`). |
 | `CFG-SCHED-MAX-HORIZON-DAYS` | `30` | Maximum horizon for a Scheduled request, in days (`RULE-SCHED-04`). |
 | `CFG-REVIEW-DEADLINE-DAYS` | `14` | Review window from completion, or from an eligible admin resolution, in days (`RULE-REVIEW-06`). |
+| `CFG-REVIEW-TEXT-MAX-CHARS` | `500` | Maximum Unicode characters after trimming optional review text (`RULE-REVIEW-03`). |
 | `CFG-GOOGLE-DEV-BUDGET` | `{"amountCents":10000,"currency":"AUD","period":"monthly"}` | Andrew confirmed A$100 monthly for development on 2026-10-14. This is a project-scoped alerts-only budget, not a hard usage/spending cap. Do not silently substitute another billing currency or convert the amount. Thresholds and quotas were subsequently approved on 2026-10-20 in the config below. |
 | `CFG-GOOGLE-DEV-ALERT-EMAIL` | `joel@quicktrimr.com` | Andrew confirmed Joel as the development budget-alert recipient on 2026-10-14. Actual recipient delivery/settings must be verified in Google Cloud. |
 | `CFG-GOOGLE-DEV-ALERT-THRESHOLDS` | `{"actualSpendPercent":[50,80,100],"forecastSpendPercent":[100]}` | Andrew explicitly approved these development budget-alert thresholds on 2026-10-20. Send to `CFG-GOOGLE-DEV-ALERT-EMAIL`; verify saved project scope, currency, thresholds and recipient. Alerts are not a spending cap. |
@@ -1141,6 +1144,8 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-REVIEW-TEXT-LENGTH` | **RESOLVED → `RULE-REVIEW-03`, `CFG-REVIEW-TEXT-MAX-CHARS`** — Andrew approved Option A. Optional review text may contain up to 500 characters after trimming. | `P4-T14` submission validation and `P4-T15` review form. | Andrew |
+| `TBC-REVIEW-RATING-PRECISION` | **RESOLVED → `RULE-REVIEW-07`** — Andrew approved Option A. Round the visible-review mean to two decimals with halfway values rounded up. Use it for both display and discovery sorting. | `P4-T14` aggregate, public profile and discovery projections, and `P4-T15` review display. | Andrew |
 | `TBC-ADMIN-DISPUTE-ELIGIBILITY` | **RESOLVED → `RULE-DISPUTE-07`** — Andrew approved Option A on 2026-12-03. | `P4-T12` admin creation and concurrency, with `P5-T06` visibility and `P5-T07` resolution downstream. | Andrew |
 | `TBC-ADMIN-DISPUTE-NOTICE` | **RESOLVED → `RULE-DISPUTE-08`** — Andrew approved Option A on 2026-12-03. | `P4-T12` notice, `P5-T06` admin visibility, and `P6-T02` notification delivery. | Andrew |
 | `TBC-AUTO-COMPLETION-WARNING-ANCHOR` | **RESOLVED → `RULE-COMPLETE-09`** — Andrew approved Option A on 2026-12-03. | `P4-T11` warning due state and recovery for both booking types. | Andrew |
