@@ -1,0 +1,25 @@
+TRIMR-86 / P4-T14 disposable local verification
+Migrations applied on start and replayed with supabase db reset --local --no-seed.
+Live run 1
+PASS all four completion and both eligible resolution outcomes; owned list/detail and matching deadlines; 500 trimmed Unicode characters and rating-only storage
+PASS denied outcomes; expired submissions on all six eligible paths; server configuration changes the cutoff
+PASS 403 cross-client and role denial; 422 quarter-stars, invalid text and aggregate override; duplicate and independent parallel submissions; 4.125 rounds to 4.13
+PASS public profiles and keyset discovery use the same rounded average; active-admin-only audited hide and unhide; concurrent moderation and unrated fallback
+PASS RLS and foreign read denial; direct writes denied; append-only audits without review text; legacy ID-only reviews preserved
+
+Live run 2
+PASS all four completion and both eligible resolution outcomes; owned list/detail and matching deadlines; 500 trimmed Unicode characters and rating-only storage
+PASS denied outcomes; expired submissions on all six eligible paths; server configuration changes the cutoff
+PASS 403 cross-client and role denial; 422 quarter-stars, invalid text and aggregate override; duplicate and independent parallel submissions; 4.125 rounds to 4.13
+PASS public profiles and keyset discovery use the same rounded average; active-admin-only audited hide and unhide; concurrent moderation and unrated fallback
+PASS RLS and foreign read denial; direct writes denied; append-only audits without review text; legacy ID-only reviews preserved
+
+PASS shared contract tests cover every selectable half-star and the 500-character boundary.
+
+PASS exact microsecond cutoff tests cover each eligible outcome.
+
+PASS fixture discovery plan uses barber_service_area_gist and barber_review_ratings_pkey with sequential scans disabled for the small fixture.
+
+PASS workspace lint, typecheck, test, format:check and client environment boundary.
+
+PASS ticket graph and API contract parity.

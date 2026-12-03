@@ -5955,8 +5955,8 @@ phase: 4
 priority: Medium
 jiraKey: TRIMR-86
 dependsOn: [P0-D08, P0-T10, P4-T09]
-affects: [P4-T15, P5-T12]
-knowledgeBase: [ADR-013, RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-04, RULE-REVIEW-05, RULE-REVIEW-06, CFG-REVIEW-DEADLINE-DAYS]
+affects: [P1-T12, P2-T04, P2-T06, P4-T01, P4-T15, P5-T07, P5-T12]
+knowledgeBase: [ADR-013, RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-04, RULE-REVIEW-05, RULE-REVIEW-06, RULE-REVIEW-07, CFG-REVIEW-DEADLINE-DAYS, CFG-REVIEW-TEXT-MAX-CHARS]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, backend]
 ```
@@ -5973,13 +5973,13 @@ Reviews drive the rating clients choose barbers by, so the aggregate must be com
 
 Eligibility per `RULE-REVIEW-01` and `RULE-REVIEW-06`: the client's own booking, in a reviewable outcome, within `CFG-REVIEW-DEADLINE-DAYS` of the server-recorded completion or eligible dispute-resolution time.
 
-Use one pure eligibility calculation in `packages/domain` for submission validation and the existing owned-booking list/detail projections. Extend those projections with server-computed review eligibility and its deadline for `P4-T15`; the mobile UI must not independently reconstruct dispute outcomes or hard-code the window.
+Use one pure eligibility calculation in `packages/domain` for submission validation and the owned-booking list/detail projections. `read-client-bookings` extends those projections with server-computed review eligibility, its deadline and any existing review ID for `P4-T15`. The mobile UI must use those fields.
 
 One review per booking, enforced by the `P0-T10` unique constraint (`RULE-REVIEW-02`).
 
-Rating required and validated; text optional and length-validated (`RULE-REVIEW-03`).
+A rating of 0.5 to 5 stars in half-star increments is required. Optional text is trimmed and validated against `CFG-REVIEW-TEXT-MAX-CHARS` (`RULE-REVIEW-03`).
 
-The barber's aggregate recomputed server-side, excluding hidden reviews (`RULE-REVIEW-05`). Recomputed, not incremented, so hiding a review corrects the aggregate.
+Recompute the barber's aggregate server-side from visible reviews. Use the approved two-decimal mean consistently for public profiles, discovery sorting and pagination (`RULE-REVIEW-05`, `RULE-REVIEW-07`).
 
 `update-review-admin-visibility` for admin moderation, audit logged.
 
@@ -5987,10 +5987,10 @@ The barber's aggregate recomputed server-side, excluding hidden reviews (`RULE-R
 
 ```jsonc
 // request
-{ "bookingId": "9a02...", "rating": 5, "text": "On time, great fade." }
+{ "bookingId": "9a02...", "rating": 4.5, "text": "On time, great fade." }
 
 // 200
-{ "reviewId": "r501...", "rating": 5, "barberRating": 4.83, "barberRatingCount": 38 }
+{ "reviewId": "r501...", "rating": 4.5, "barberRating": 4.83, "barberRatingCount": 38 }
 
 // 409 — RULE-REVIEW-02
 { "error": "review_already_exists" }
@@ -6002,7 +6002,7 @@ The barber's aggregate recomputed server-side, excluding hidden reviews (`RULE-R
 { "error": "review_window_closed" }
 
 // 422
-{ "error": "validation_failed", "fields": { "rating": "Must be between 1 and 5" } }
+{ "error": "validation_failed", "fields": { "rating": "Select 0.5 to 5 stars in half-star increments." } }
 ```
 
 **Acceptance criteria**
@@ -6012,9 +6012,9 @@ The barber's aggregate recomputed server-side, excluding hidden reviews (`RULE-R
 - [ ] **A non-reviewable outcome returns `409 booking_not_reviewable`** — each outcome tested against the decision.
 - [ ] **A second review for a booking is rejected by a constraint**, proven under parallel calls.
 - [ ] Another client's booking cannot be reviewed — 403.
-- [ ] Rating is validated in range; text length is validated.
+- [ ] Only ratings from 0.5 to 5 stars in half-star increments are accepted. Optional text is trimmed and validated up to `CFG-REVIEW-TEXT-MAX-CHARS` characters.
 - [ ] **The aggregate is recomputed server-side and is not client-writable** — proven by attempting to set it.
-- [ ] Hidden reviews are excluded from the aggregate, and hiding one recomputes it.
+- [ ] Hide and unhide recompute the visible-review aggregate, including its two-decimal rounding, for both public profiles and discovery.
 - [ ] The deadline is read from `CFG-REVIEW-DEADLINE-DAYS` (14 days at launch) and enforced from completion for normal and automatic completions, and from resolution for an eligible admin-resolved dispute; submission at or after the deadline returns `409 review_window_closed`.
 - [ ] Audit logs are written for creation and moderation.
 
@@ -6022,7 +6022,7 @@ The barber's aggregate recomputed server-side, excluding hidden reviews (`RULE-R
 
 **Out of scope** — the review UI (`P4-T15`); the admin moderation UI (`P5-T12`); barber responses, out of scope.
 
-**Sync notes** — `P1-T12` and `P2-T06` render the aggregate this maintains.
+**Sync notes** — `P1-T12` and `P2-T06` render the aggregate. `P2-T04` uses it for ranking and cursors. `P4-T01` supplies the owner-only projections for `P4-T15`. `P5-T07` writes the resolution outcome and timestamp, and `P5-T12` consumes the moderation endpoint.
 
 ---
 
@@ -6038,7 +6038,7 @@ priority: Medium
 jiraKey: TRIMR-87
 dependsOn: [P0-D08, P0-T14, P1-T12, P4-T01, P4-T14]
 affects: []
-knowledgeBase: [RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-06, CFG-REVIEW-DEADLINE-DAYS]
+knowledgeBase: [RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-06, RULE-REVIEW-07, CFG-REVIEW-DEADLINE-DAYS, CFG-REVIEW-TEXT-MAX-CHARS]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, mobile]
 ```
@@ -6051,7 +6051,7 @@ The prompt after a completed booking. It must only appear when the booking is ge
 
 A review prompt on the completed booking detail and in the booking list, shown only for outcomes `RULE-REVIEW-06` permits and only until the 14-day deadline. Eligible admin-resolved disputes measure that window from resolution; other eligible outcomes measure it from completion.
 
-Star rating, required. Optional text with a visible character limit.
+Show a five-star picker with empty, half-filled and filled states. Require one selection from 0.5 to 5 stars in half-star increments and make the current value and each increment accessible. Optional text has a visible character limit.
 
 Submission disabled while in flight; a `409 review_already_exists` shows the existing review rather than an error.
 
@@ -6065,7 +6065,7 @@ Dismissible without penalty, and re-reachable from the booking later while still
 
 - [ ] The prompt appears only for outcomes `RULE-REVIEW-06` allows.
 - [ ] The prompt disappears at the configured deadline, using completion or dispute-resolution time as `RULE-REVIEW-06` requires.
-- [ ] A client can submit a rating, with optional text within a shown limit.
+- [ ] A client can select and submit each half- and full-star value in the five-star picker. The picker shows the selection visually and exposes it to assistive technology. Optional text follows the shown limit.
 - [ ] Submission is disabled while in flight; **a double tap creates one review.**
 - [ ] `409 review_already_exists` shows the existing review.
 - [ ] A form left open past the deadline or an intervening dispute handles `409 review_window_closed` / `409 booking_not_reviewable` and refreshes eligibility.
@@ -6452,7 +6452,7 @@ Idempotent on a server-derived key from the dispute id (`RULE-PAY-04`).
 
 Earning updated: `reversed` on a full refund, adjusted on a partial, `available` when the barber is paid.
 
-Audit log recording the admin, the outcome, the reason, and every amount (`RULE-DISPUTE-06`). The resolution stores its server-owned outcome and `resolved_at` time so review eligibility and its deadline can be evaluated without trusting the client (`RULE-REVIEW-06`).
+Audit log recording the admin, the outcome, the reason, and every amount (`RULE-DISPUTE-06`). While holding the booking lock, persist the server-owned outcome and `resolved_at` time for review eligibility and its deadline (`RULE-REVIEW-06`, `P4-T14`).
 
 **Contract example** — `admin-resolve-dispute`
 

@@ -367,6 +367,10 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
     },
     { reviewId: ID, visible: false, auditLogId: ID },
   ),
+  'read-client-bookings': example(
+    { segment: 'past' },
+    { page: { items: [], nextCursor: null } },
+  ),
   'admin-list-bookings': example(
     {
       limit: 20,

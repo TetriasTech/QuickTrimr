@@ -752,8 +752,8 @@ export const CONTRACT_DETAILS = {
   'create-review': user(
     'P4-T14',
     [c],
-    ['RULE-REVIEW-01', 'RULE-REVIEW-06'],
-    'Booking client only, one review, server-owned eligible outcome and configured review window. Resolution time is server-owned; no review during an open dispute.',
+    ['RULE-REVIEW-01', 'RULE-REVIEW-03', 'RULE-REVIEW-06', 'RULE-REVIEW-07'],
+    'Booking client only, one review, half-star steps from 0.5 to 5, optional trimmed text, server-owned eligible outcome and configured review window.',
     [
       error(
         409,
@@ -773,10 +773,17 @@ export const CONTRACT_DETAILS = {
     ],
   ),
   'update-review-admin-visibility': user(
-    'P5-T12',
+    'P4-T14',
     [a],
     ['RULE-REVIEW-04', 'RULE-REVIEW-05', 'ADR-013'],
-    'Reasoned audited hide/unhide; recompute public aggregate server-side. No automatic moderation policy.',
+    'Requires an active admin dashboard session. Audited hide/unhide with a reason; recompute the public rating server-side.',
+    [notFound],
+  ),
+  'read-client-bookings': user(
+    'P4-T14',
+    [c],
+    ['RULE-CLIENT-BOOKING-VIEWS-01', 'RULE-REVIEW-02', 'RULE-REVIEW-06'],
+    'Read the owned booking detail by bookingId or the bounded list by segment and optional cursor. Each item returns review eligibility, deadline and an existing owned review ID when present.',
     [notFound],
   ),
   'admin-list-bookings': user(

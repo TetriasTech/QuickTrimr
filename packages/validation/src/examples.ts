@@ -391,16 +391,17 @@ export const CONTRACT_EXAMPLES = {
     ],
   ),
   'create-review': contractExamples(
-    { bookingId: BOOKING_ID, rating: 5, text: 'On time, great fade.' },
+    { bookingId: BOOKING_ID, rating: 4.5, text: 'On time, great fade.' },
     [
       ['bookingId', 'not-a-uuid'],
       ['rating', 0],
       ['rating', 6],
+      ['rating', 4.25],
       ['text', ''],
     ],
     {
       reviewId: REVIEW_ID,
-      rating: 5,
+      rating: 4.5,
       barberRating: 4.83,
       barberRatingCount: 38,
     },
