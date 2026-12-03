@@ -38,6 +38,7 @@ export function PublicBarberProfileScreen({
   photoBaseUrl,
   onBack,
   onReviewRequest,
+  reviewRequestLabel = 'Review request',
   active = true,
 }: {
   userId: string;
@@ -47,6 +48,7 @@ export function PublicBarberProfileScreen({
   photoBaseUrl: string;
   onBack: () => void;
   onReviewRequest?: () => void;
+  reviewRequestLabel?: string;
   active?: boolean;
 }) {
   const { colors, typography } = useTheme();
@@ -243,7 +245,7 @@ export function PublicBarberProfileScreen({
                     </Text>
                     {onReviewRequest ? (
                       <Button
-                        label="Review request"
+                        label={reviewRequestLabel}
                         onPress={onReviewRequest}
                       />
                     ) : null}

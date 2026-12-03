@@ -1,6 +1,6 @@
 import { EmptyState, Screen } from '@quicktrimr/ui';
 import { createBookingRequestRequestSchema } from '@quicktrimr/validation';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
 import { bookingRequestApi } from '@/features/booking-requests/booking-request-api';
@@ -10,6 +10,7 @@ import { useBookingDraftStore } from '@/stores/booking-draft-store';
 
 export default function RequestReviewRoute() {
   const router = useRouter();
+  const { source } = useLocalSearchParams<{ source?: string }>();
   const { userId, supabase } = useMobileSession();
   const draft = useBookingDraftStore();
   const api = useMemo(
@@ -23,7 +24,11 @@ export default function RequestReviewRoute() {
     clientAddressId: draft.selectedAddressId,
     ...(draft.scheduledFor ? { scheduledFor: draft.scheduledFor } : {}),
   });
-  const edit = () => router.dismissTo('/(client)/(tabs)');
+  const edit = () => {
+    if (source === 'scheduled') router.dismissTo('/requests/choose-time');
+    else if (source === 'discover') router.dismissTo('/(client)/(tabs)');
+    else router.dismissTo('/discovery-filters');
+  };
   return (
     <>
       <Stack.Screen
@@ -62,7 +67,10 @@ export default function RequestReviewRoute() {
         <Screen edges={['right', 'bottom', 'left']}>
           <EmptyState
             message="Choose a barber and service address to start a request."
-            action={{ label: 'Back to discovery', onPress: edit }}
+            action={{
+              label: 'Back to discovery',
+              onPress: () => router.dismissTo('/(client)/(tabs)'),
+            }}
           />
         </Screen>
       )}

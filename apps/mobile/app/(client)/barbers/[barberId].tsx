@@ -1,3 +1,4 @@
+import { BOOKING_TYPE_VALUE } from '@quicktrimr/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useMemo } from 'react';
@@ -9,9 +10,10 @@ import { mobileEnv } from '@/lib/env';
 import { useBookingDraftStore } from '@/stores/booking-draft-store';
 
 export default function BarberProfileRoute() {
-  const { barberId, serviceCategoryId } = useLocalSearchParams<{
+  const { barberId, serviceCategoryId, fromDiscover } = useLocalSearchParams<{
     barberId: string;
     serviceCategoryId?: string;
+    fromDiscover?: string;
   }>();
   const { supabase, userId } = useMobileSession();
   const router = useRouter();
@@ -24,6 +26,10 @@ export default function BarberProfileRoute() {
       !!draft.selectedBookingType &&
       !!draft.selectedAddressId,
   );
+  const scheduled = useBookingDraftStore(
+    (draft) => draft.selectedBookingType === BOOKING_TYPE_VALUE.SCHEDULED,
+  );
+  const needsTime = fromDiscover === 'true' && scheduled;
   const api = useMemo(
     () => publicProfileApi(supabase, userId ?? '', barberId, serviceCategoryId),
     [supabase, userId, barberId, serviceCategoryId],
@@ -47,7 +53,19 @@ export default function BarberProfileRoute() {
           active={active}
           photoBaseUrl={mobileEnv.supabaseUrl}
           {...(canReview
-            ? { onReviewRequest: () => router.push('/requests/review') }
+            ? {
+                onReviewRequest: () =>
+                  needsTime
+                    ? router.push('/requests/choose-time')
+                    : router.push({
+                        pathname: '/requests/review',
+                        params:
+                          fromDiscover === 'true' ? { source: 'discover' } : {},
+                      }),
+                ...(needsTime
+                  ? { reviewRequestLabel: 'Choose date and time' }
+                  : {}),
+              }
             : {})}
           onBack={() =>
             router.canGoBack()

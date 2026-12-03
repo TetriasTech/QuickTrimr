@@ -225,23 +225,38 @@ test('invalid filters are blocked; mode/category/radius/address changes invalida
   );
   expect(await screen.findByText(/No barbers matched/)).toBeTruthy();
 });
-test('Scheduled picker uses live server bounds, requested copy and too-soon guidance; switching modes hides it', async () => {
+test('Scheduled date and time fields require both selections and enforce the server lead time', async () => {
   seed();
   await mount();
   await screen.findByText('When');
   await fireEvent.press(screen.getByRole('button', { name: 'Scheduled' }));
   expect(screen.getByText('REQUESTED DATE & TIME')).toBeTruthy();
   await fireEvent.press(
-    screen.getByRole('button', { name: 'Choose requested date' }),
+    screen.getByRole('button', { name: 'Requested date, Select date' }),
   );
   const picker = screen.getByTestId('requested-picker');
+  const firstDay = new Date(now + 240 * 60000);
+  firstDay.setHours(0, 0, 0, 0);
   expect(picker.props.minimumDate.getTime()).toBeGreaterThanOrEqual(
-    now + 240 * 60000,
+    firstDay.getTime(),
   );
   expect(picker.props.maximumDate.getTime()).toBeGreaterThanOrEqual(
     now + 30 * 86400000,
   );
-  await fireEvent(picker, 'valueChange', {}, new Date(now + 60 * 60000));
+  const tooSoon = new Date(now + 60 * 60000);
+  await fireEvent(picker, 'valueChange', {}, tooSoon);
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(useBookingDraftStore.getState().scheduledFor).toBeNull();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Requested time, Select time' }),
+  );
+  await fireEvent(
+    screen.getByTestId('requested-picker'),
+    'valueChange',
+    {},
+    tooSoon,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   expect(screen.getByText(/at least 4 hours' notice/)).toBeTruthy();
   expect(
     screen.getByRole('button', { name: 'Refresh search' }).props
@@ -478,7 +493,8 @@ test('empty actions open editable radius/service controls and Scheduled without 
   expect(useBookingDraftStore.getState().selectedBookingType).toBe('scheduled');
   expect(useBookingDraftStore.getState().scheduledFor).toBeNull();
   expect(
-    screen.getAllByText('Choose a requested date and time.').length,
+    screen.getAllByRole('button', { name: 'Requested date, Select date' })
+      .length,
   ).toBeGreaterThan(0);
 });
 test('initial search loading is distinct from empty results', async () => {

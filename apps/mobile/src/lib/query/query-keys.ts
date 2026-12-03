@@ -138,6 +138,16 @@ export const queryKeys = {
   },
   discovery: {
     all: rootKeys.discovery,
+    homeForClient: (userId: string) =>
+      [...rootKeys.discovery, 'home', userId] as const,
+    home: (
+      userId: string,
+      filters: {
+        addressId: string | null;
+        categoryId: string | null;
+        search: string;
+      },
+    ) => [...rootKeys.discovery, 'home', userId, filters] as const,
     inputs: (userId: string, addressId: string | null) =>
       ['discovery-inputs', userId, addressId] as const,
     categories: (userId: string) => ['discovery-categories', userId] as const,

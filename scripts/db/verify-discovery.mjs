@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-import { searchAvailableNowBarbersResponseSchema } from '../../packages/validation/src/index.ts';
+import {
+  browseDiscoveryResponseSchema,
+  DISCOVERY_BROWSE_ROUTE,
+  searchAvailableNowBarbersResponseSchema,
+} from '../../packages/validation/src/index.ts';
 
 import { apiJson, assertRawBody } from './api-test-helpers.mjs';
 import { sqlValue } from './core-fixtures.mjs';
@@ -207,6 +211,111 @@ try {
   record(
     'Separate live/Scheduled geographies and areas; exact public allowlists; shared SAL point; actual signed JPEG download; Scheduled availableUntil null',
   );
+  const home = (body = {}, token = tokens.clientA) =>
+    f.post('/functions/v1/' + DISCOVERY_BROWSE_ROUTE, token, body);
+  const recentAddress = randomUUID(),
+    olderAddress = randomUUID();
+  try {
+    assertRawBody(
+      (await home({}, tokens.clientB)).body,
+      { address: null, topRated: [], nearby: [] },
+      'No eligible address',
+    );
+    q(`insert into public.client_addresses(id,client_id,created_at,location,label,directory_id,line1,suburb,state,postcode,unit,access_notes) values
+      ('${olderAddress}','${users.clientA}',clock_timestamp()-interval '1 hour','SRID=4326;POINT(0 0)','Older','QA-HOME-OLDER','1 Synthetic Street','Synthetic','VIC','3000','',''),
+      ('${recentAddress}','${users.clientA}',clock_timestamp(),${point},'Recent','QA-HOME-RECENT','2 Synthetic Street','Synthetic','VIC','3000','','');
+      update public.barber_profiles set display_name='Studio Birch QA',service_area=${position(2500)} where id='${users.barberB}';
+      update public.available_now_sessions set location=${position(20000)},public_area_id='${areaTwo}' where id='${sessionB}';
+      insert into private.barber_review_ratings(barber_id,rating,rating_count) values ('${users.barberA}',4.5,10),('${users.barberB}',5,3);`);
+    const r = await home({ serviceCategoryId: category });
+    assert.equal(r.status, 200, 'Live Discover homepage');
+    const { address, topRated, nearby } = browseDiscoveryResponseSchema.parse(
+      r.body,
+    );
+    assertRawBody(
+      address,
+      { id: recentAddress, suburb: 'Synthetic', state: 'VIC' },
+      'Latest owned address fallback',
+    );
+    assertRawBody(
+      nearby.map((row) => row.barberId),
+      [users.barberA, users.barberB],
+      'Distance-first list',
+    );
+    assertRawBody(
+      topRated.map((row) => row.barberId),
+      [users.barberB, users.barberA],
+      'Rating-first list',
+    );
+    assert.ok(nearby[0].availableUntil && nearby[0].photoUrl);
+    assert.equal(
+      nearby[1].availableUntil,
+      null,
+      'Scheduled coverage survives out-of-range live session',
+    );
+    assert.equal(
+      (await fetch(new URL(nearby[0].photoUrl, status.API_URL))).status,
+      200,
+      'Readable signed profile photo',
+    );
+    for (const [text, expected] of [
+      ['  sTuDiO biRcH  ', [users.barberB]],
+      ['demo HAIRCUT', [users.barberA, users.barberB]],
+      ['%', []],
+    ]) {
+      const filtered = browseDiscoveryResponseSchema.parse(
+        (
+          await home({
+            serviceCategoryId: category,
+            query: text,
+          })
+        ).body,
+      );
+      assertRawBody(
+        filtered.nearby.map((row) => row.barberId),
+        expected,
+        'Literal public name/service matches',
+      );
+    }
+    assertRawBody(
+      (await home({ addressId: olderAddress, serviceCategoryId: category }))
+        .body.nearby,
+      [],
+      'Explicit address changes coverage',
+    );
+    assertRawBody(
+      (await home({ serviceCategoryId: randomUUID(), query: 'demo' })).body
+        .nearby,
+      [],
+      'Service category filters coverage',
+    );
+    assert.equal(
+      (await home({ addressId: recentAddress }, tokens.clientB)).status,
+      422,
+      'Foreign address denied',
+    );
+    assert.equal((await home({}, tokens.barberA)).status, 403);
+    assert.equal((await home({}, null)).status, 401);
+    const privateRpc = await f.post(
+      '/rest/v1/rpc/browse_discover_barbers',
+      tokens.clientA,
+      {
+        p_client_id: users.clientA,
+        p_address_id: recentAddress,
+        p_service_category_id: category,
+        p_query: null,
+      },
+    );
+    assert.equal(privateRpc.status, 403);
+    record(
+      'Homepage source address ownership, rating and distance rankings, name and service filtering, live/Scheduled matches, signed photos and strict public projection',
+    );
+  } finally {
+    q(`update public.client_addresses set archived_at=clock_timestamp() where id in ('${olderAddress}','${recentAddress}');
+      delete from private.barber_review_ratings where barber_id in ('${users.barberA}','${users.barberB}');
+      update public.barber_profiles set display_name='Marcus Demo',service_area=${position(1000)} where id='${users.barberB}';
+      update public.available_now_sessions set location=${position(1000)},public_area_id='${f.areaId}' where id='${sessionB}';`);
+  }
   for (const change of [
     "account_status='requires_review'",
     'charges_enabled=false',

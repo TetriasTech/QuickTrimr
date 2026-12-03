@@ -1,9 +1,4 @@
-import DateTimePicker from '@expo/ui/community/datetime-picker';
-import {
-  scheduledTimeIssue,
-  schedulingWindow,
-  discoveryRadiusIssue,
-} from '@quicktrimr/domain';
+import { scheduledTimeIssue, discoveryRadiusIssue } from '@quicktrimr/domain';
 import { BOOKING_TYPE_VALUE } from '@quicktrimr/shared';
 import {
   Button,
@@ -34,6 +29,7 @@ import { useBookingDraftStore } from '@/stores/booking-draft-store';
 import { discoveryApi } from './discovery-api';
 import { DiscoveryMapScreen } from './discovery-map-screen';
 import { DiscoveryResultsList } from './discovery-results-list';
+import { RequestedTimeField } from './requested-time-field';
 
 import type { BookingDraftValues } from '@/stores/booking-draft-store';
 import type {
@@ -85,7 +81,6 @@ export function DiscoveryFiltersScreen({
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [view, setView] = useState<'list' | 'map'>('list');
   const [areaId, setAreaId] = useState<string | null>(null);
-  const [picker, setPicker] = useState<'date' | 'time' | null>(null);
   const key = queryKeys.discovery.inputs(userId, draft.selectedAddressId);
   const inputs = useQuery({
     queryKey: key,
@@ -285,8 +280,6 @@ export function DiscoveryFiltersScreen({
         <Button label="Service addresses" onPress={onManageAddresses} />
       </Screen>
     );
-  const window = schedulingWindow(serverNow, data.scheduling);
-  const selectedDate = new Date(draft.scheduledFor ?? window.minimum);
   const fieldError =
     search.error instanceof EdgeFunctionError
       ? search.error.response.fields
@@ -399,7 +392,6 @@ export function DiscoveryFiltersScreen({
                         ? { scheduledFor: null }
                         : {}),
                     });
-                    setPicker(null);
                   }}
                 />
               ))}
@@ -502,48 +494,13 @@ export function DiscoveryFiltersScreen({
           </FilterSection>
           {draft.selectedBookingType === BOOKING_TYPE_VALUE.SCHEDULED ? (
             <FilterSection label="REQUESTED DATE & TIME">
-              <Text selectable style={typography.body}>
-                {draft.scheduledFor
-                  ? new Date(draft.scheduledFor).toLocaleString()
-                  : 'Choose a requested date and time.'}
-              </Text>
-              <Text style={typography.caption}>
-                This is a requested time. The barber confirms availability by
-                accepting your request.
-              </Text>
-              <Button
-                label="Choose requested date"
-                variant="secondary"
-                onPress={() => setPicker('date')}
+              <RequestedTimeField
+                serverNow={serverNow}
+                scheduling={data.scheduling}
+                value={draft.scheduledFor}
+                error={scheduleIssue ?? fieldError?.scheduledFor}
+                onChange={(scheduledFor) => change({ scheduledFor })}
               />
-              <Button
-                label="Choose requested time"
-                variant="secondary"
-                onPress={() => setPicker('time')}
-              />
-              {picker ? (
-                <DateTimePicker
-                  testID="requested-picker"
-                  mode={picker}
-                  value={selectedDate}
-                  minimumDate={new Date(window.minimum)}
-                  maximumDate={new Date(window.maximum)}
-                  onDismiss={() => setPicker(null)}
-                  onValueChange={(_event, date) => {
-                    change({ scheduledFor: date.toISOString() });
-                    setPicker(null);
-                  }}
-                />
-              ) : null}
-              {(scheduleIssue ?? fieldError?.scheduledFor) ? (
-                <Text
-                  selectable
-                  accessibilityRole="alert"
-                  style={{ color: colors.danger }}
-                >
-                  {scheduleIssue ?? fieldError?.scheduledFor}
-                </Text>
-              ) : null}
               {scheduleIssue ? (
                 <Button
                   label="Try Available Now"
@@ -553,7 +510,6 @@ export function DiscoveryFiltersScreen({
                       selectedBookingType: BOOKING_TYPE_VALUE.AVAILABLE_NOW,
                       scheduledFor: null,
                     });
-                    setPicker(null);
                   }}
                 />
               ) : null}

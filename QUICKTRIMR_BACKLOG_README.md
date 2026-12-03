@@ -3130,7 +3130,7 @@ priority: Highest
 jiraKey: TRIMR-47
 dependsOn: [P0-D01, P0-D04, P0-D06, P1-T09, P1-T11, P2-T01]
 affects: [P2-T05, P2-T06, P2-T07, P2-T09]
-knowledgeBase: [ADR-008, RULE-DISCOVERY-01, RULE-DISCOVERY-02, RULE-DISCOVERY-03, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-ONBOARD-04, RULE-SERVICE-05, RULE-RELY-06, CFG-RELIABILITY-SEARCH-PENALTY, RULE-SERVICE-06, RULE-DISCOVERY-06, CFG-DISCOVERY-RADIUS-KM, CFG-DISCOVERY-PAGE-SIZE, CFG-DISCOVERY-DISTANCE-BANDS]
+knowledgeBase: [ADR-008, RULE-DISCOVERY-01, RULE-DISCOVERY-02, RULE-DISCOVERY-03, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-ONBOARD-04, RULE-SERVICE-05, RULE-RELY-06, CFG-RELIABILITY-SEARCH-PENALTY, RULE-SERVICE-06, RULE-DISCOVERY-06, CFG-DISCOVERY-RADIUS-KM, CFG-DISCOVERY-PAGE-SIZE, CFG-DISCOVERY-DISTANCE-BANDS, RULE-DISCOVERY-08]
 blockedByTbc: []
 labels: [quicktrimr, phase-2, backend, maps, security]
 ```
@@ -3156,6 +3156,8 @@ Response carries the **public projection only** (`RULE-ONBOARD-05`), at the prec
 Ordering documented and deliberate: per `CFG-RELIABILITY-SEARCH-PENALTY`, otherwise eligible restricted barbers follow non-restricted barbers in both booking types, before normal deterministic distance/price/rating ordering within each group. Apply that ordering in the bounded database query before pagination, never re-sort a fetched page or expose private offence history in public results.
 
 **Readiness clarification (2026-11-20):** Andrew approved Option A in `RULE-DISCOVERY-06`: independent client radius 1–50 km inclusive/fractional; integer pages 1–50 with omitted-limit default 20; restricted-last, distance ascending, price ascending, rating descending (unrated last), rating count descending, barber ID ascending. Read bounds and the existing distance bands from the cited config. Live pages recheck eligibility; stable traversal is guaranteed for unchanged data, and refresh restarts after live changes. No snapshot lifetime is invented. Encrypt/authenticate any cursor carrying private sort keys; bind it to the verified client and search inputs. Scheduled uses the same endpoint with `bookingType: "scheduled"` and the existing `scheduledFor` timestamp field, returns `availableUntil: null`, and searches configured coverage rather than a live session. It does not claim calendar/slot availability. Current public profiles remain unrated (`rating: null`, `ratingCount: 0`) until Phase 4 owns review storage/aggregation; do not invent review scores here. All six dependencies are Done; the TBC is resolved in place. Filter/list/map/booking-draft consumers must use this policy and preserve cursor opacity.
+
+**Discover homepage** — Apply `RULE-DISCOVERY-08` to `search-available-now-barbers/browse`. Resolve the verified client's saved address on the server, filter by barber name or offered service, and return separate Top rated and Near you sections with signed profile photos. Keep the timed search and map available from the homepage.
 
 **Contract example** — `search-available-now-barbers`
 

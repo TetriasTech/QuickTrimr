@@ -1,6 +1,10 @@
 import { discoveryBounds } from '@quicktrimr/domain';
 import {
   barberPhotoIdSchema,
+  browseDiscoveryRequestSchema,
+  browseDiscoveryResponseSchema,
+  DISCOVERY_BROWSE_ROUTE,
+  discoveryBrowseCardSchema,
   discoveryConfigSchema,
   discoveryResultSchema,
   discoverySortKeySchema,
@@ -25,13 +29,27 @@ const rpcSchema = z.strictObject({
   ),
   nextKey: discoverySortKeySchema.nullable(),
 });
+const browseRowSchema = z.strictObject({
+  photoId: barberPhotoIdSchema.nullable(),
+  result: discoveryBrowseCardSchema,
+});
+const browseRpcSchema = browseDiscoveryResponseSchema.extend({
+  topRated: z.array(browseRowSchema),
+  nearby: z.array(browseRowSchema),
+});
 const databaseFields = errorResponseSchema.shape.fields
   .unwrap()
   .refine((fields) =>
     Object.keys(fields).every((field) =>
-      ['radiusKm', 'limit', 'lat', 'lng', 'bookingType', '_request'].includes(
-        field,
-      ),
+      [
+        'radiusKm',
+        'limit',
+        'lat',
+        'lng',
+        'bookingType',
+        '_request',
+        'addressId',
+      ].includes(field),
     ),
   );
 class DiscoveryRejection extends Error {
@@ -106,15 +124,45 @@ export function createDiscoveryHandler({
       );
       if ('error' in caller)
         return json({ error: caller.error }, caller.status);
-      const parsed = searchAvailableNowBarbersRequestSchema.safeParse(
-        await request.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        const fields: Record<string, string> = {};
-        for (const issue of parsed.error.issues)
-          fields[String(issue.path[0] ?? '_request')] ??= issue.message;
-        return json({ error: 'validation_failed', fields }, 422);
+      const path = new URL(request.url).pathname.replace(/\/$/, '');
+      const browse = path.endsWith('/' + DISCOVERY_BROWSE_ROUTE);
+      const payload = await request.json().catch(() => null);
+      if (browse) {
+        const parsed = browseDiscoveryRequestSchema.safeParse(payload);
+        if (!parsed.success) return invalidInput(parsed.error);
+        const result = browseRpcSchema.parse(
+          await rpc('browse_discover_barbers', {
+            p_client_id: caller.userId,
+            p_address_id: parsed.data.addressId ?? null,
+            p_service_category_id: parsed.data.serviceCategoryId ?? null,
+            p_query: parsed.data.query ?? null,
+          }),
+        );
+        const rows = [...result.topRated, ...result.nearby];
+        const photoUrls = await signBarberPhotos({
+          baseUrl,
+          serviceRoleKey,
+          photos: rows.map(({ result, photoId }) => ({
+            userId: result.barberId,
+            photoId,
+          })),
+          fetcher,
+        });
+        const cards = rows.map(({ result }, index) => ({
+          ...result,
+          photoUrl: photoUrls[index],
+        }));
+        return json(
+          browseDiscoveryResponseSchema.parse({
+            address: result.address,
+            topRated: cards.slice(0, result.topRated.length),
+            nearby: cards.slice(result.topRated.length),
+          }),
+          200,
+        );
       }
+      const parsed = searchAvailableNowBarbersRequestSchema.safeParse(payload);
+      if (!parsed.success) return invalidInput(parsed.error);
       const config = discoveryConfigSchema.parse(
         await rpc('get_discovery_config', {}),
       );
@@ -197,4 +245,11 @@ export function createDiscoveryHandler({
       return json({ error: 'internal_error' }, 500);
     }
   };
+}
+
+function invalidInput(error: z.ZodError) {
+  const fields: Record<string, string> = {};
+  for (const issue of error.issues)
+    fields[String(issue.path[0] ?? '_request')] ??= issue.message;
+  return json({ error: 'validation_failed', fields }, 422);
 }
