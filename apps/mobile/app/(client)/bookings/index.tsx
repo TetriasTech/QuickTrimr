@@ -25,6 +25,12 @@ export default function ClientBookingsRoute() {
           api={clientBookingsApi(supabase, userId)}
           userId={userId}
           focused={focused}
+          onReview={(id) =>
+            router.push({
+              pathname: '/booking-review/[bookingId]',
+              params: { bookingId: id },
+            })
+          }
           onOpen={({ kind, id }) => {
             if (kind === 'request')
               router.push({

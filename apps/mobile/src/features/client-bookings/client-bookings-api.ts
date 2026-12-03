@@ -1,20 +1,26 @@
 import {
-  clientBookingDetailSchema,
-  clientBookingPageSchema,
   clientDisputeFormSchema,
   clientDisputeReceiptSchema,
   etaUnavailableSignalSchema,
   freshEtaSchema,
 } from '@quicktrimr/validation';
 
-import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
-import { readOwnedRpc, requireOwnedSession } from '@/lib/api/read-owned-rpc';
+import {
+  EdgeFunctionError,
+  invokeEdgeFunction,
+} from '@/lib/api/invoke-edge-function';
+import { requireOwnedSession } from '@/lib/api/read-owned-rpc';
 import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 import { watchPrivateBroadcast } from '@/lib/api/watch-private-broadcast';
 
 import type {
+  ClientBookingDetail,
   ClientBookingPage,
   ClientBookingSegment,
+  ClientBookingSummary,
+  ContractName,
+  ContractRequest,
+  CreateReviewRequest,
   FreshEta,
   OpenDisputeRequest,
 } from '@quicktrimr/validation';
@@ -25,7 +31,39 @@ export type ClientEtaEvent =
   | { type: 'estimate'; estimate: FreshEta }
   | { type: 'unavailable'; invalidatedAt: string };
 
+export type ReviewableBooking = ClientBookingSummary & {
+  reviewDeadlineAt?: number;
+};
+
+function observeReview<T extends ClientBookingSummary>(
+  booking: T,
+  serverNow: string,
+  observedAt: number,
+): T & ReviewableBooking {
+  if (!booking.review?.eligible || !booking.review.deadline) return booking;
+  return {
+    ...booking,
+    reviewDeadlineAt:
+      observedAt + Date.parse(booking.review.deadline) - Date.parse(serverNow),
+  };
+}
+
 export function clientBookingsApi(supabase: SupabaseClient, userId: string) {
+  async function invokeOwned<Name extends ContractName>(
+    name: Name,
+    request: ContractRequest<Name>,
+    signal?: AbortSignal,
+  ) {
+    const session = await requireOwnedSession(supabase, userId, signal);
+    const result = await invokeEdgeFunction(
+      supabaseEdgeTransport(supabase, session.access_token, signal),
+      name,
+      request,
+    );
+    await requireOwnedSession(supabase, userId, signal);
+    return result;
+  }
+
   return {
     watchStatus(bookingId: string, refresh: () => void) {
       return watchPrivateBroadcast(
@@ -64,28 +102,64 @@ export function clientBookingsApi(supabase: SupabaseClient, userId: string) {
       segment: ClientBookingSegment,
       cursor: ClientBookingPage['nextCursor'],
       signal: AbortSignal,
-    ) {
-      const { data, error } = await readOwnedRpc(
-        supabase,
-        userId,
-        'list_client_bookings',
-        { p_segment: segment, p_cursor: cursor },
+    ): Promise<{
+      items: ReviewableBooking[];
+      nextCursor: ClientBookingPage['nextCursor'];
+    }> {
+      const result = await invokeOwned(
+        'read-client-bookings',
+        {
+          segment,
+          cursor,
+          includeReviewDetails: true,
+        },
         signal,
       );
-      if (error) throw error;
-      return clientBookingPageSchema.parse(data);
+      if (!('page' in result) || !result.reviewServerNow)
+        throw new Error('Unexpected booking list.');
+      const observedAt = performance.now();
+      const serverNow = result.reviewServerNow;
+      return {
+        ...result.page,
+        items: result.page.items.map((booking) =>
+          observeReview(booking, serverNow, observedAt),
+        ),
+      };
     },
-    async detail(bookingId: string, signal: AbortSignal) {
-      const { data, error } = await readOwnedRpc(
-        supabase,
-        userId,
-        'get_client_booking',
-        { p_booking_id: bookingId, p_include_completion: true },
-        signal,
-      );
-      if (error?.code === 'PT404') return null;
-      if (error) throw error;
-      return clientBookingDetailSchema.parse(data);
+    async detail(
+      bookingId: string,
+      signal: AbortSignal,
+    ): Promise<(ClientBookingDetail & ReviewableBooking) | null> {
+      try {
+        const result = await invokeOwned(
+          'read-client-bookings',
+          {
+            bookingId,
+            includeReviewDetails: true,
+          },
+          signal,
+        );
+        if (
+          !('booking' in result) ||
+          result.booking.id !== bookingId.toLowerCase() ||
+          !result.reviewServerNow
+        )
+          throw new Error('Unexpected booking detail.');
+        return observeReview(
+          result.booking,
+          result.reviewServerNow,
+          performance.now(),
+        );
+      } catch (error) {
+        if (error instanceof EdgeFunctionError && error.status === 404) {
+          await requireOwnedSession(supabase, userId, signal);
+          return null;
+        }
+        throw error;
+      }
+    },
+    createReview(input: CreateReviewRequest) {
+      return invokeOwned('create-review', input);
     },
     async openDispute({ bookingId, ...form }: OpenDisputeRequest) {
       const input = clientDisputeFormSchema.parse(form);

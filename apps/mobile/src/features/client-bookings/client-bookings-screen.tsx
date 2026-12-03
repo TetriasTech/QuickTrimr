@@ -7,8 +7,12 @@ import { bookingAppointment } from '@/features/bookings/booking-time';
 import { queryKeys } from '@/lib/query/query-keys';
 
 import { clientBookingNextStep } from './booking-presentation';
+import { useReviewAction } from './use-review-action';
 
-import type { ClientBookingsApi } from './client-bookings-api';
+import type {
+  ClientBookingsApi,
+  ReviewableBooking,
+} from './client-bookings-api';
 import type { ClientBookingSummary } from '@quicktrimr/validation';
 
 const emptyMessages = {
@@ -20,11 +24,16 @@ const emptyMessages = {
 function BookingCard({
   row,
   onOpen,
+  focused,
+  onReview,
 }: {
-  row: ClientBookingSummary;
+  row: ReviewableBooking;
   onOpen: (row: ClientBookingSummary) => void;
+  focused: boolean;
+  onReview?: ((bookingId: string) => void) | undefined;
 }) {
   const { typography } = useTheme();
+  const review = useReviewAction(row, focused && Boolean(onReview));
   return (
     <Card variant="outlined">
       <StatusBadge status={row.status} />
@@ -49,6 +58,14 @@ function BookingCard({
         variant="secondary"
         onPress={() => onOpen(row)}
       />
+      {review && onReview ? (
+        <Button
+          label={review}
+          size="small"
+          variant="secondary"
+          onPress={() => onReview(row.id)}
+        />
+      ) : null}
     </Card>
   );
 }
@@ -58,11 +75,13 @@ export function ClientBookingsScreen({
   userId,
   focused,
   onOpen,
+  onReview,
 }: {
   api: ClientBookingsApi;
   userId: string;
   focused: boolean;
   onOpen: (row: ClientBookingSummary) => void;
+  onReview?: (bookingId: string) => void;
 }) {
   return (
     <BookingList
@@ -72,7 +91,14 @@ export function ClientBookingsScreen({
       }
       load={api.list}
       rowKey={(row) => `${row.kind}:${row.id}`}
-      renderRow={(row) => <BookingCard row={row} onOpen={onOpen} />}
+      renderRow={(row) => (
+        <BookingCard
+          row={row}
+          onOpen={onOpen}
+          focused={focused}
+          onReview={onReview}
+        />
+      )}
       emptyMessages={emptyMessages}
     />
   );

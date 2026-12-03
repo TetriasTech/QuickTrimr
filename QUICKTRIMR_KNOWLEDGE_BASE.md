@@ -811,6 +811,7 @@ A fourth qualifying offence inside the window would keep the automatic level `re
 Decision confirmed by Andrew for `P0-D08`: a 14-day window, with a fresh window after an eligible admin resolution so time spent resolving a dispute does not consume the client's opportunity to review.
 
 - `RULE-REVIEW-07` — The public barber rating is the arithmetic mean of visible reviews, rounded to two decimal places with halfway values rounded up. Public profiles and discovery use that same value, including for sorting and pagination. An unrated barber has a null average and a zero count.
+- `RULE-REVIEW-08` — Signed-in clients may read visible review cards on a barber's client-facing profile. Each card shows the star rating and any text. Omit reviewer identity and booking details. Page newest first using `CFG-PROFILE-REVIEW-PAGE-SIZE`. Hidden reviews are excluded from the profile feed as well as the aggregate. Authors can still reopen their own submitted rating and text from their booking.
 
 ### Admin operations
 
@@ -1124,6 +1125,7 @@ These are read from config. **A literal `5`, `12`, `20`, `60` or `2` inside feat
 | `CFG-SCHED-MAX-HORIZON-DAYS` | `30` | Maximum horizon for a Scheduled request, in days (`RULE-SCHED-04`). |
 | `CFG-REVIEW-DEADLINE-DAYS` | `14` | Review window from completion, or from an eligible admin resolution, in days (`RULE-REVIEW-06`). |
 | `CFG-REVIEW-TEXT-MAX-CHARS` | `500` | Maximum Unicode characters after trimming optional review text (`RULE-REVIEW-03`). |
+| `CFG-PROFILE-REVIEW-PAGE-SIZE` | `20` | Visible reviews per barber profile page, newest first (`RULE-REVIEW-08`). |
 | `CFG-GOOGLE-DEV-BUDGET` | `{"amountCents":10000,"currency":"AUD","period":"monthly"}` | Andrew confirmed A$100 monthly for development on 2026-10-14. This is a project-scoped alerts-only budget, not a hard usage/spending cap. Do not silently substitute another billing currency or convert the amount. Thresholds and quotas were subsequently approved on 2026-10-20 in the config below. |
 | `CFG-GOOGLE-DEV-ALERT-EMAIL` | `joel@quicktrimr.com` | Andrew confirmed Joel as the development budget-alert recipient on 2026-10-14. Actual recipient delivery/settings must be verified in Google Cloud. |
 | `CFG-GOOGLE-DEV-ALERT-THRESHOLDS` | `{"actualSpendPercent":[50,80,100],"forecastSpendPercent":[100]}` | Andrew explicitly approved these development budget-alert thresholds on 2026-10-20. Send to `CFG-GOOGLE-DEV-ALERT-EMAIL`; verify saved project scope, currency, thresholds and recipient. Alerts are not a spending cap. |
@@ -1144,6 +1146,7 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-REVIEW-PROFILE-PUBLICATION` | **RESOLVED → `RULE-REVIEW-08`, `CFG-PROFILE-REVIEW-PAGE-SIZE`** — Andrew approved Option A on 2026-12-03. Show the newest visible anonymous reviews with rating and optional text, 20 per page. An author can reopen their own review from the booking. | `P4-T15` profile presentation and the read contracts needed for the profile and existing-review recovery. | Andrew |
 | `TBC-REVIEW-TEXT-LENGTH` | **RESOLVED → `RULE-REVIEW-03`, `CFG-REVIEW-TEXT-MAX-CHARS`** — Andrew approved Option A. Optional review text may contain up to 500 characters after trimming. | `P4-T14` submission validation and `P4-T15` review form. | Andrew |
 | `TBC-REVIEW-RATING-PRECISION` | **RESOLVED → `RULE-REVIEW-07`** — Andrew approved Option A. Round the visible-review mean to two decimals with halfway values rounded up. Use it for both display and discovery sorting. | `P4-T14` aggregate, public profile and discovery projections, and `P4-T15` review display. | Andrew |
 | `TBC-ADMIN-DISPUTE-ELIGIBILITY` | **RESOLVED → `RULE-DISPUTE-07`** — Andrew approved Option A on 2026-12-03. | `P4-T12` admin creation and concurrency, with `P5-T06` visibility and `P5-T07` resolution downstream. | Andrew |

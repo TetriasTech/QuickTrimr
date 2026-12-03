@@ -1,3 +1,4 @@
+import { reviewStars } from '@quicktrimr/shared';
 import { z } from 'zod';
 
 import {
@@ -9,6 +10,7 @@ import {
 import { requestObject } from '../request-object.ts';
 
 import { httpsUrlSchema, publicAreaSchema } from './profiles.ts';
+import { savedReviewSchema } from './reviews.ts';
 
 // Shared by the profile and future discovery cards. No private profile columns.
 export const publicBarberIdentityShape = {
@@ -25,7 +27,7 @@ export const publicBarberIdentityShape = {
     ])
     .nullable(),
   approximateArea: publicAreaSchema,
-  rating: z.number().finite().min(1).max(5).nullable(),
+  rating: z.number().min(reviewStars.min).max(reviewStars.max).nullable(),
   ratingCount: nonNegativeIntegerSchema,
 };
 export const publicBarberServiceSchema = z.strictObject({
@@ -67,3 +69,8 @@ export type GetPublicBarberProfileResponse = z.infer<
 >;
 export type PublicBarberProfile = z.infer<typeof publicBarberProfileSchema>;
 export type PublicServicesCursor = z.infer<typeof publicServicesCursorSchema>;
+
+export const publicBarberReviewPageSchema = z.strictObject({
+  items: z.array(savedReviewSchema),
+  nextCursor: postgresUuidSchema.nullable(),
+});

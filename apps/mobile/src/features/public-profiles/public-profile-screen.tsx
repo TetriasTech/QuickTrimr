@@ -16,7 +16,7 @@ import {
   postgresUuidSchema,
   type PublicServicesCursor,
 } from '@quicktrimr/validation';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { FlatList, Text, View } from 'react-native';
 
 import { queryKeys } from '@/lib/query/query-keys';
@@ -25,6 +25,7 @@ import {
   publicProfileInitials,
   publicRatingLabel,
 } from './public-profile-presentation';
+import { PublicProfileReviews } from './public-profile-reviews';
 
 import type { PublicProfileApi } from './public-profile-api';
 
@@ -48,6 +49,7 @@ export function PublicBarberProfileScreen({
   active?: boolean;
 }) {
   const { colors, typography } = useTheme();
+  const cache = useQueryClient();
   const validId = postgresUuidSchema.safeParse(barberId).success;
   const query = useInfiniteQuery({
     queryKey: queryKeys.publicProfiles.detail(
@@ -127,7 +129,12 @@ export function PublicBarberProfileScreen({
         contentInsetAdjustmentBehavior="automatic"
         refreshing={query.isRefetching && !query.isFetchingNextPage}
         onRefresh={() => {
-          query.refetch().catch(() => undefined);
+          Promise.all([
+            query.refetch(),
+            cache.invalidateQueries({
+              queryKey: queryKeys.publicProfiles.reviews(userId, barberId),
+            }),
+          ]).catch(() => undefined);
         }}
         ListHeaderComponent={
           <View style={{ gap: spacing.md }}>
@@ -302,15 +309,24 @@ export function PublicBarberProfileScreen({
           />
         }
         ListFooterComponent={
-          query.hasNextPage ? (
-            <Button
-              label="More services"
-              loading={query.isFetchingNextPage}
-              onPress={() => {
-                query.fetchNextPage().catch(() => undefined);
-              }}
+          <View style={{ gap: spacing.lg }}>
+            {query.hasNextPage ? (
+              <Button
+                label="More services"
+                loading={query.isFetchingNextPage}
+                onPress={() => {
+                  query.fetchNextPage().catch(() => undefined);
+                }}
+              />
+            ) : null}
+            <PublicProfileReviews
+              key={userId + barberId}
+              userId={userId}
+              barberId={barberId}
+              active={active}
+              load={api.reviews}
             />
-          ) : null
+          </View>
         }
       />
     </Screen>

@@ -41,12 +41,21 @@ export const queryKeys = {
     state: (userId: string) => ['availability', userId, 'state'] as const,
   },
   publicProfiles: {
+    forClient: (userId: string) => ['public-profiles', userId] as const,
     detail: (userId: string, barberId: string, serviceCategoryId?: string) =>
       [
         'public-profiles',
         userId,
         barberId.toLowerCase(),
         ...(serviceCategoryId ? [serviceCategoryId.toLowerCase()] : []),
+      ] as const,
+    reviews: (userId: string, barberId: string, cursor?: string | null) =>
+      [
+        'public-profiles',
+        userId,
+        barberId.toLowerCase(),
+        'reviews',
+        ...(cursor === undefined ? [] : [cursor]),
       ] as const,
   },
   session: {

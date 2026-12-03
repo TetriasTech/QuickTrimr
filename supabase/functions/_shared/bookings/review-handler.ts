@@ -6,6 +6,7 @@ import {
   CONTRACTS,
   disputeStatusSchema,
   postgresUuidSchema,
+  savedReviewSchema,
 } from '@quicktrimr/validation';
 import { z } from 'zod';
 
@@ -34,6 +35,7 @@ const viewState = z.strictObject({
   ...evaluationClock,
   value: z.unknown(),
   states: z.record(postgresUuidSchema, reviewState),
+  savedReview: savedReviewSchema.nullable().optional(),
 });
 const stale = z.strictObject({ stale: z.literal(true) });
 const conflicts = new Set(['review_window_closed', 'review_already_exists']);
@@ -148,11 +150,14 @@ export function reviewHandler(
 
       const { requestSchema, responseSchema } = CONTRACTS[operation];
       const input = requestSchema.parse(body);
+      const includeSavedReview =
+        'bookingId' in input && input.includeReviewDetails;
       const state = viewState.parse(
         await rpc('read_client_bookings_with_review_facts', authorization, {
           p_booking_id: 'bookingId' in input ? input.bookingId : null,
           p_segment: 'segment' in input ? input.segment : null,
           p_cursor: 'cursor' in input ? (input.cursor ?? null) : null,
+          ...(includeSavedReview ? { p_include_saved_review: true } : {}),
         }),
       );
       const addReview = <T extends { id: string; kind: 'request' | 'booking' }>(
@@ -180,13 +185,28 @@ export function reviewHandler(
           },
         };
       };
+      const reviewClock = input.includeReviewDetails
+        ? { reviewServerNow: reviewDeadline(state.serverNow) }
+        : {};
       if ('bookingId' in input) {
         const booking = addReview(clientBookingDetailSchema.parse(state.value));
-        return json(responseSchema.parse({ booking }), 200);
+        return json(
+          responseSchema.parse({
+            ...reviewClock,
+            booking: {
+              ...booking,
+              ...(includeSavedReview
+                ? { savedReview: state.savedReview ?? null }
+                : {}),
+            },
+          }),
+          200,
+        );
       }
       const page = clientBookingPageSchema.parse(state.value);
       return json(
         responseSchema.parse({
+          ...reviewClock,
           page: { ...page, items: page.items.map(addReview) },
         }),
         200,

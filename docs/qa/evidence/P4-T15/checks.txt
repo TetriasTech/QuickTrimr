@@ -1,0 +1,22 @@
+P4-T15 / TRIMR-87
+Disposable local Supabase applied the client review read migration.
+PASS half-star public profile, server-clock opt-in, owner recovery, duplicate recovery and exact anonymous feed projection with role denials
+PASS newest first, tied time order, 20-item pages, invalid foreign cursor, live hide and restore and retained owner recovery
+
+PASS mobile booking and public profile suites, 64 tests.
+
+PASS iPhone 17, iOS 26.5 — native accessibility control selected 4.5 stars.
+
+PASS iPhone form showed the 500-character limit and accepted a 31-character comment.
+
+PASS iPhone successful receipt and saved-review reopening showed the same stars and text.
+
+PASS iPhone Client reviews section showed 4.5 out of 5 stars and the saved comment.
+
+PASS native submission persisted one visible 4.5-star review and exact synthetic comment.
+
+PASS expired native fixture showed the closed window and has no review.
+
+PASS fixture profile feed uses the visible review paging index with sequential scans disabled.
+
+PASS lint, typecheck, tests, formatter, client environment boundary, ticket graph and API contract parity.

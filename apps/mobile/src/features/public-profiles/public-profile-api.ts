@@ -1,9 +1,11 @@
 import {
   getPublicBarberProfileResponseSchema,
+  publicBarberReviewPageSchema,
   type PublicServicesCursor,
 } from '@quicktrimr/validation';
 
 import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
+import { readOwnedRpc, requireOwnedSession } from '@/lib/api/read-owned-rpc';
 import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -14,15 +16,9 @@ export function publicProfileApi(
   barberId: string,
   serviceCategoryId?: string,
 ) {
-  async function session(signal: AbortSignal) {
-    const { data, error } = await supabase.auth.getSession();
-    if (error || data.session?.user.id !== userId || signal.aborted)
-      throw new Error('Session changed.');
-    return data.session;
-  }
   return {
     async page(after: PublicServicesCursor | undefined, signal: AbortSignal) {
-      const current = await session(signal);
+      const current = await requireOwnedSession(supabase, userId, signal);
       const result = await invokeEdgeFunction(
         supabaseEdgeTransport(supabase, current.access_token, signal),
         'get-public-barber-profile',
@@ -32,7 +28,7 @@ export function publicProfileApi(
           ...(serviceCategoryId ? { serviceCategoryId } : {}),
         },
       );
-      await session(signal);
+      await requireOwnedSession(supabase, userId, signal);
       if (result.profile && result.profile.barberId !== barberId.toLowerCase())
         throw new Error('Unexpected profile.');
       const parsed = getPublicBarberProfileResponseSchema.parse(result);
@@ -46,6 +42,20 @@ export function publicProfileApi(
       )
         throw new Error('Unexpected selected service.');
       return parsed;
+    },
+    async reviews(after: string | null, signal: AbortSignal) {
+      const { data, error } = await readOwnedRpc(
+        supabase,
+        userId,
+        'list_public_barber_reviews',
+        {
+          p_barber_id: barberId,
+          p_after: after,
+        },
+        signal,
+      );
+      if (error) throw error;
+      return publicBarberReviewPageSchema.nullable().parse(data);
     },
   };
 }
