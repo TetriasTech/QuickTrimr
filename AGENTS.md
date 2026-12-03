@@ -144,6 +144,9 @@ payouts and reliability.
 **Phase 4 handover:** Andrew owns all 15 Phase 4 tickets and their Jira epic
 (`RULE-DEV-PHASE4-OWNERSHIP`), including auto-completion, disputes and reviews.
 
+**Phase 5 handover:** Andrew owns all 13 Phase 5 tickets and their Jira epic
+(`RULE-DEV-PHASE5-OWNERSHIP`), including admin disputes, refunds, moderation and reliability.
+
 ## Commands
 
 ```bash
