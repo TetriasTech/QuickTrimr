@@ -48,7 +48,7 @@ Ownership is **vertical** (`ADR-012`). Each ticket has exactly one named owner w
 
 There is no "Shared" owner. The previous backlog's `Owner stream: Shared` produced tickets nobody owned; foundation tickets have one owner too, they are just sequenced first.
 
-**Phase handovers:** Andrew owns every ticket and Jira epic in Phases 1–4 (`RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`).
+**Phase handovers:** Andrew owns every ticket and Jira epic in Phases 1–5 (`RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`, `RULE-DEV-PHASE5-OWNERSHIP`).
 
 ---
 
@@ -6086,6 +6086,8 @@ Dismissible without penalty, and re-reachable from the booking later while still
 
 **Goal:** admin can see everything and resolve disputes, refunds, payouts and reliability.
 
+Andrew owns all 13 Phase 5 tickets under `RULE-DEV-PHASE5-OWNERSHIP`. [Phase 5 Jira epic (TRIMR-88)](https://tetrias-tech.atlassian.net/browse/TRIMR-88).
+
 **Every ticket here sits behind `P1-T02`'s server-side guard**, and every mutation re-verifies the admin role at the API. A screen hidden from a non-admin is not access control (`RULE-ADMIN-01`).
 
 **Gate:** an admin can find any booking, understand its financial state, resolve a dispute correctly, and every action they took is reconstructable from the audit log.
@@ -6098,10 +6100,10 @@ Dismissible without penalty, and re-reachable from the booking later while still
 id: P5-T01
 title: "Admin overview"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: High
-jiraKey: null
+jiraKey: TRIMR-89
 dependsOn: [P0-T12, P0-T17, P1-T02]
 affects: []
 knowledgeBase: [RULE-ADMIN-01, RULE-ADMIN-04, ENUM-BOOKING-STATUS, ENUM-DISPUTE-STATUS, ENUM-PAYMENT-STATUS]
@@ -6144,10 +6146,10 @@ Aggregate queries, filtered and indexed, never counting in the browser (`RULE-AD
 id: P5-T02
 title: "Admin clients"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: High
-jiraKey: null
+jiraKey: TRIMR-90
 dependsOn: [P0-T17, P1-T02, P1-T04, P1-T05]
 affects: []
 knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, ADR-013]
@@ -6192,10 +6194,10 @@ Audit log on viewing a client detail record.
 id: P5-T03
 title: "Admin barbers"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: High
-jiraKey: null
+jiraKey: TRIMR-91
 dependsOn: [P0-T17, P1-T02, P1-T09, P1-T11, P3-T12]
 affects: [P5-T13]
 knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-ONBOARD-04, RULE-RELY-01, RULE-RELY-06, ENUM-VERIFICATION-STATUS, ENUM-RELIABILITY-LEVEL]
@@ -6242,10 +6244,10 @@ Read-only. Reliability changes go through `P5-T13`.
 id: P5-T04
 title: "Admin bookings"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: Highest
-jiraKey: null
+jiraKey: TRIMR-92
 dependsOn: [P0-T17, P1-T02, P3-T02, P3-T06, P4-T01, P4-T02, P4-T11]
 affects: [P5-T05]
 knowledgeBase: [ADR-010, ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-PAY-05, ENUM-BOOKING-STATUS, ENUM-PAYMENT-STATUS, ENUM-EARNING-STATUS]
@@ -6298,10 +6300,10 @@ Read-only. Overrides go through `P5-T05`.
 id: P5-T05
 title: "Admin booking status override"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 5
 priority: High
-jiraKey: null
+jiraKey: TRIMR-93
 dependsOn: [P4-T11, P5-T04]
 affects: []
 knowledgeBase: [ADR-010, ADR-013, RULE-ADMIN-01, RULE-ADMIN-02, RULE-EARN-02, ENUM-BOOKING-STATUS]
@@ -6376,10 +6378,10 @@ Status history and audit log recording the admin, the reason, and the before and
 id: P5-T06
 title: "Admin disputes list"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: Highest
-jiraKey: null
+jiraKey: TRIMR-94
 dependsOn: [P0-T17, P1-T02, P4-T12]
 affects: [P5-T08]
 knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-08, RULE-EARN-03, ENUM-DISPUTE-STATUS]
@@ -6425,10 +6427,10 @@ Read-only. Resolution is `P5-T07` and `P5-T08`.
 id: P5-T07
 title: "Admin dispute resolution and refunds"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 5
 priority: Highest
-jiraKey: null
+jiraKey: TRIMR-95
 dependsOn: [P0-D02, P0-D03, P0-D08, P3-T07, P4-T12, P5-T06]
 affects: [P5-T08]
 knowledgeBase: [ADR-009, ADR-013, RULE-ADMIN-01, RULE-ADMIN-03, RULE-DISPUTE-04, RULE-DISPUTE-05, RULE-DISPUTE-06, RULE-CANCEL-05, RULE-CANCEL-07, RULE-EARN-02, RULE-EARN-03, RULE-PAY-04, RULE-PAY-11, RULE-REVIEW-06, ENUM-DISPUTE-STATUS, ENUM-EARNING-STATUS]
@@ -6512,10 +6514,10 @@ For a first 2000-cent service refund on a 4500-cent capture with 900-cent origin
 id: P5-T08
 title: "Admin dispute resolution UI"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: High
-jiraKey: null
+jiraKey: TRIMR-96
 dependsOn: [P0-D03, P0-T17, P5-T06, P5-T07]
 affects: []
 knowledgeBase: [ADR-009, RULE-DISPUTE-04, RULE-DISPUTE-05, RULE-ADMIN-03, RULE-CANCEL-07, RULE-PAY-11]
@@ -6565,10 +6567,10 @@ Result state showing what was actually applied; a Stripe failure states plainly 
 id: P5-T09
 title: "Admin payments and earnings"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: High
-jiraKey: null
+jiraKey: TRIMR-97
 dependsOn: [P0-D02, P0-T17, P1-T02, P3-T03, P3-T04]
 affects: [P5-T10]
 knowledgeBase: [ADR-009, ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-PAY-08, RULE-PAY-10, RULE-PAY-11, RULE-PAY-16, RULE-CANCEL-07, ENUM-PAYMENT-STATUS, ENUM-EARNING-STATUS]
@@ -6622,10 +6624,10 @@ Totals derived from the filtered set and clearly scoped to the filter — a tota
 id: P5-T10
 title: "Admin payout batches"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: Medium
-jiraKey: null
+jiraKey: TRIMR-98
 dependsOn: [P0-D05, P0-T17, P3-T10, P3-T11, P5-T09]
 affects: []
 knowledgeBase: [ADR-009, ROLE-ADMIN, RULE-ADMIN-01, RULE-EARN-05, RULE-EARN-06, RULE-EARN-07, RULE-PAY-10, ENUM-PAYOUT-STATUS, ENUM-EARNING-STATUS]
@@ -6677,10 +6679,10 @@ No bank account details or Stripe secrets — safe transfer/payout references an
 id: P5-T11
 title: "Admin service categories"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: Medium
-jiraKey: null
+jiraKey: TRIMR-99
 dependsOn: [P0-T17, P1-T02, P1-T10]
 affects: []
 knowledgeBase: [ADR-013, RULE-SERVICE-01, RULE-SERVICE-03, RULE-SERVICE-05, RULE-ADMIN-01, RULE-SERVICE-06]
@@ -6733,10 +6735,10 @@ Audit logs written by the backend, and visible in the detail view.
 id: P5-T12
 title: "Admin reviews and moderation"
 issueType: Story
-owner: Tony
+owner: Andrew
 phase: 5
 priority: Low
-jiraKey: null
+jiraKey: TRIMR-100
 dependsOn: [P0-T17, P1-T02, P4-T14]
 affects: []
 knowledgeBase: [ADR-013, RULE-REVIEW-04, RULE-REVIEW-05, RULE-ADMIN-01]
@@ -6781,10 +6783,10 @@ The linked booking, so a review can be checked against what actually happened.
 id: P5-T13
 title: "Admin barber status and reliability management"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 5
 priority: High
-jiraKey: null
+jiraKey: TRIMR-101
 dependsOn: [P0-D04, P1-T02, P3-T12, P5-T03]
 affects: []
 knowledgeBase: [ADR-013, RULE-ADMIN-01, RULE-RELY-01, RULE-RELY-02, RULE-RELY-05, RULE-RELY-06, RULE-ADMIN-BARBER-STATUS-ALIAS, ENUM-RELIABILITY-LEVEL, CFG-RELIABILITY-WINDOW-DAYS, RULE-RELY-07]
