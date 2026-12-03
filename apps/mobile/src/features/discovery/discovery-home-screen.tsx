@@ -53,17 +53,11 @@ export function DiscoveryHomeScreen({
   userId,
   photoBaseUrl,
   onSelectBarber,
-  onMapSearch,
   onNotifications,
 }: {
   userId: string;
   photoBaseUrl: string;
   onSelectBarber: (barber: DiscoveryBrowseCard, addressId: string) => void;
-  onMapSearch: (
-    addressId: string,
-    categoryId: string | null,
-    bookingType: BookingType | null,
-  ) => void;
   onNotifications: () => void;
 }) {
   const { brand, colors, typography } = useTheme();
@@ -510,26 +504,9 @@ export function DiscoveryHomeScreen({
                 </Text>
               )}
             </View>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-              }}
-            >
-              <Text accessibilityRole="header" style={typography.title}>
-                Near you
-              </Text>
-              <Button
-                label="Map search"
-                size="small"
-                variant="ghost"
-                onPress={() =>
-                  onMapSearch(matchingAddress.id, categoryId, bookingType)
-                }
-              />
-            </View>
+            <Text accessibilityRole="header" style={typography.title}>
+              Near you
+            </Text>
           </>
         ) : (
           <EmptyState

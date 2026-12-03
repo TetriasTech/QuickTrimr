@@ -27,7 +27,6 @@ import { queryKeys } from '@/lib/query/query-keys';
 import { useBookingDraftStore } from '@/stores/booking-draft-store';
 
 import { discoveryApi } from './discovery-api';
-import { DiscoveryMapScreen } from './discovery-map-screen';
 import { DiscoveryResultsList } from './discovery-results-list';
 import { RequestedTimeField } from './requested-time-field';
 
@@ -79,8 +78,6 @@ export function DiscoveryFiltersScreen({
     null,
   );
   const [filtersOpen, setFiltersOpen] = useState(true);
-  const [view, setView] = useState<'list' | 'map'>('list');
-  const [areaId, setAreaId] = useState<string | null>(null);
   const key = queryKeys.discovery.inputs(userId, draft.selectedAddressId);
   const inputs = useQuery({
     queryKey: key,
@@ -134,7 +131,6 @@ export function DiscoveryFiltersScreen({
   );
   const complete = readyToSearch && draft.radiusKm !== null && !radiusError;
   function change(values: Partial<BookingDraftValues>) {
-    setAreaId(null);
     cache
       .invalidateQueries({
         queryKey: queryKeys.discovery.all,
@@ -299,34 +295,6 @@ export function DiscoveryFiltersScreen({
     if (!restarting.current && search.hasNextPage && !search.isFetching)
       search.fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
   };
-  if (view === 'map' && !filtersOpen && complete && data.address)
-    return (
-      <DiscoveryMapScreen
-        key={JSON.stringify(filterKey)}
-        point={data.address.point}
-        results={results}
-        refreshIntervalMs={data.map.refreshIntervalMs}
-        serviceName={serviceName}
-        loading={search.isPending && search.fetchStatus !== 'paused'}
-        refreshing={
-          isRestarting || (search.isRefetching && !search.isFetchingNextPage)
-        }
-        error={searchError}
-        hasNextPage={!!search.hasNextPage}
-        fetchingNextPage={search.isFetchingNextPage}
-        onRefresh={restart}
-        onMore={loadMore}
-        onSelectArea={(id) => {
-          setAreaId(id);
-          setView('list');
-        }}
-        onList={() => {
-          setAreaId(null);
-          setView('list');
-        }}
-        onFilters={() => setFiltersOpen(true)}
-      />
-    );
   const header =
     filtersOpen || !complete ? (
       <View style={{ gap: spacing.lg }}>
@@ -554,30 +522,6 @@ export function DiscoveryFiltersScreen({
             ? 'Available Now'
             : `Requested ${new Date(draft.scheduledFor!).toLocaleString()}`}
         </Text>
-        {areaId ? (
-          <Text style={typography.subhead}>
-            Showing loaded matches in{' '}
-            {results.find((r) => r.approximateArea.id === areaId)
-              ?.approximateArea.label ?? 'the selected area'}
-            .
-          </Text>
-        ) : null}
-        <Button
-          label={areaId ? 'Back to map' : 'View map'}
-          variant="secondary"
-          onPress={() => {
-            setAreaId(null);
-            setView('map');
-          }}
-        />
-        {areaId ? (
-          <Button
-            label="Show all loaded results"
-            variant="ghost"
-            size="small"
-            onPress={() => setAreaId(null)}
-          />
-        ) : null}
         <Button
           label="Change filters"
           size="small"
@@ -625,21 +569,8 @@ export function DiscoveryFiltersScreen({
           </View>
         </>
       }
-      results={
-        areaId
-          ? results.filter((r) => r.approximateArea.id === areaId)
-          : results
-      }
-      autoLoadMore={areaId === null}
-      emptyMessage={
-        areaId
-          ? 'No loaded matches remain in this area. Return to the map, refresh or load more results.'
-          : undefined
-      }
-      serviceName={
-        categories.find((c) => c.id === draft.selectedServiceCategoryId)
-          ?.displayName ?? ''
-      }
+      results={results}
+      serviceName={serviceName}
       bookingType={draft.selectedBookingType}
       photoBaseUrl={photoBaseUrl}
       complete={complete}

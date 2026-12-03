@@ -37,16 +37,6 @@ export default function ClientRoute() {
         });
       }}
       onNotifications={() => router.push('/notifications')}
-      onMapSearch={(addressId, categoryId, bookingType) => {
-        Keyboard.dismiss();
-        patchDraft({
-          selectedAddressId: addressId,
-          ...(categoryId ? { selectedServiceCategoryId: categoryId } : {}),
-          ...(bookingType ? { selectedBookingType: bookingType } : {}),
-          selectedBarberId: null,
-        });
-        router.push('/discovery-filters');
-      }}
     />
   ) : null;
 }

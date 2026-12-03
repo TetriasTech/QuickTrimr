@@ -55,11 +55,12 @@ test('When keeps the service filter and the Discover bell opens notifications', 
         userId={userId}
         photoBaseUrl="http://127.0.0.1:55321"
         onSelectBarber={jest.fn()}
-        onMapSearch={jest.fn()}
         onNotifications={openNotifications}
       />
     </QueryClientProvider>,
   );
+  expect(await screen.findByRole('header', { name: 'Near you' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Map search' })).toBeNull();
   await fireEvent.press(await screen.findByRole('button', { name: 'Fade' }));
   await fireEvent.press(screen.getByRole('button', { name: 'When, Any time' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Now' }));

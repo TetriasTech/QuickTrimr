@@ -3157,7 +3157,7 @@ Ordering documented and deliberate: per `CFG-RELIABILITY-SEARCH-PENALTY`, otherw
 
 **Readiness clarification (2026-11-20):** Andrew approved Option A in `RULE-DISCOVERY-06`: independent client radius 1–50 km inclusive/fractional; integer pages 1–50 with omitted-limit default 20; restricted-last, distance ascending, price ascending, rating descending (unrated last), rating count descending, barber ID ascending. Read bounds and the existing distance bands from the cited config. Live pages recheck eligibility; stable traversal is guaranteed for unchanged data, and refresh restarts after live changes. No snapshot lifetime is invented. Encrypt/authenticate any cursor carrying private sort keys; bind it to the verified client and search inputs. Scheduled uses the same endpoint with `bookingType: "scheduled"` and the existing `scheduledFor` timestamp field, returns `availableUntil: null`, and searches configured coverage rather than a live session. It does not claim calendar/slot availability. Current public profiles remain unrated (`rating: null`, `ratingCount: 0`) until Phase 4 owns review storage/aggregation; do not invent review scores here. All six dependencies are Done; the TBC is resolved in place. Filter/list/map/booking-draft consumers must use this policy and preserve cursor opacity.
 
-**Discover homepage** — Apply `RULE-DISCOVERY-08` to `search-available-now-barbers/browse`. Resolve the verified client's saved address on the server, filter by barber name or offered service, and return separate Top rated and Near you sections with signed profile photos. Apply the optional Now or Later choice in both rankings. Keep timed map search available from Near you.
+**Discover homepage** — Apply `RULE-DISCOVERY-08` to `search-available-now-barbers/browse`. Resolve the verified client's saved address on the server, filter by barber name or offered service, and return separate Top rated and Near you sections with signed profile photos. Apply the optional Now or Later choice in both rankings. Show results in lists.
 
 **Contract example** — `search-available-now-barbers`
 
@@ -3347,6 +3347,8 @@ knowledgeBase: [ADR-004, ADR-008, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-DISCOVERY-0
 blockedByTbc: [TBC-DISCOVERY-MAP-POLICY]
 labels: [quicktrimr, phase-2, mobile, maps, security]
 ```
+
+**Retired on 2026-12-04** — Andrew removed the map from client barber discovery. This ticket records the original implementation under `RULE-DISCOVERY-07`.
 
 **Context**
 
