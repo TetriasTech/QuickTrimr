@@ -359,16 +359,29 @@ function alertSpy() {
   return jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 }
 
-async function confirm(alert: ReturnType<typeof alertSpy>) {
-  await act(async () => {
-    alert.mock.calls
-      .at(-1)?.[2]
-      ?.find(({ text }) => text === 'Accept request')
-      ?.onPress?.();
-  });
+async function activateAcceptance() {
+  await fireEvent(
+    await screen.findByRole('button', { name: 'Accept Skin Fade' }),
+    'accessibilityAction',
+    { nativeEvent: { actionName: 'activate' } },
+  );
 }
 
-test('accept requires confirmation, sends once, refreshes the inbox and opens the returned booking', async () => {
+function touch(pageX: number, pageY = 50) {
+  return { nativeEvent: { pageX, pageY } };
+}
+
+async function layoutAcceptSlider() {
+  const slider = await screen.findByRole('button', {
+    name: 'Accept Skin Fade',
+  });
+  await fireEvent(slider, 'layout', {
+    nativeEvent: { layout: { width: 300 } },
+  });
+  return screen.getAllByTestId('accept-request-thumb')[0]!;
+}
+
+test('a completed swipe accepts once, refreshes the inbox and opens the returned booking', async () => {
   const alert = alertSpy();
   const api = mockApi();
   let settle!: (value: Awaited<ReturnType<BarberInboxApi['accept']>>) => void;
@@ -379,21 +392,24 @@ test('accept requires confirmation, sends once, refreshes the inbox and opens th
       }),
   );
   const { onBooking } = await mount(api);
-  const accept = await screen.findByRole('button', {
-    name: 'Accept Skin Fade',
-  });
-  await fireEvent.press(accept);
-  expect(alert.mock.lastCall?.[0]).toEqual('Accept this request?');
+  const thumb = await layoutAcceptSlider();
+  await fireEvent(thumb, 'responderGrant', touch(30));
+  await fireEvent(thumb, 'responderRelease', touch(30));
   expect(api.accept).not.toHaveBeenCalled();
-  await act(async () => alert.mock.lastCall?.[2]?.[0]?.onPress?.());
+  await fireEvent(thumb, 'responderGrant', touch(30));
+  await fireEvent(thumb, 'responderRelease', touch(120));
   expect(api.accept).not.toHaveBeenCalled();
-  await fireEvent.press(accept);
-  const submit = alert.mock.lastCall?.[2]?.[1]?.onPress;
-  expect(submit).toBeDefined();
-  await act(async () => {
-    submit?.();
-    submit?.();
-  });
+  await fireEvent(thumb, 'responderGrant', touch(30));
+  await fireEvent(thumb, 'responderMove', touch(275));
+  await fireEvent(thumb, 'responderTerminate', touch(275));
+  await fireEvent(thumb, 'responderRelease', touch(275));
+  expect(api.accept).not.toHaveBeenCalled();
+  await fireEvent(thumb, 'responderGrant', touch(30));
+  await fireEvent(thumb, 'responderMove', touch(275));
+  expect(api.accept).not.toHaveBeenCalled();
+  await fireEvent(thumb, 'responderRelease', touch(275));
+  await activateAcceptance();
+  expect(alert).not.toHaveBeenCalled();
   expect(api.accept).toHaveBeenCalledTimes(1);
   expect(api.accept).toHaveBeenCalledWith(request.id);
   expect(
@@ -463,13 +479,9 @@ test.each([
     'Finish your current Available Now job before accepting another.',
   ],
 ])('explains the server conflict %s and reloads', async (code, message) => {
-  const alert = alertSpy();
   const api = mockApi();
   api.accept.mockRejectedValueOnce(new EdgeFunctionError(409, { error: code }));
   await mount(api);
-  await fireEvent.press(
-    await screen.findByRole('button', { name: 'Accept Skin Fade' }),
-  );
   api.read.mockResolvedValue(
     page(
       code === 'active_job_exists'
@@ -477,7 +489,7 @@ test.each([
         : { requests: [scheduled] },
     ),
   );
-  await confirm(alert);
+  await activateAcceptance();
   expect(await screen.findByText(message)).toBeOnTheScreen();
   expect(api.read).toHaveBeenCalledTimes(2);
   if (code === 'active_job_exists') {
@@ -542,7 +554,6 @@ const reliabilityCases = [
 test.each(reliabilityCases)(
   'refreshes standing after a conflict and preserves decline for $level',
   async ({ level, allowed, suspended, message }) => {
-    const alert = alertSpy();
     const api = mockApi();
     api.accept.mockRejectedValueOnce(
       new EdgeFunctionError(409, { error: 'barber_unavailable' }),
@@ -558,10 +569,7 @@ test.each(reliabilityCases)(
       },
     });
     await mount(api);
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Accept Skin Fade' }),
-    );
-    await confirm(alert);
+    await activateAcceptance();
     expect(await screen.findByText(message)).toBeOnTheScreen();
     expect(api.readAvailability).toHaveBeenCalledTimes(1);
     await waitFor(() =>
@@ -588,19 +596,18 @@ test.each(reliabilityCases)(
   },
 );
 
-test('does not submit when the request expires while the native confirmation is open', async () => {
-  const alert = alertSpy();
+test('does not submit when the request expires during a swipe', async () => {
   const api = mockApi(
     page({ requests: [{ ...request, expiresAt: '2026-11-23T00:00:02Z' }] }),
   );
   await mount(api);
-  await fireEvent.press(
-    await screen.findByRole('button', { name: 'Accept Skin Fade' }),
-  );
+  const thumb = await layoutAcceptSlider();
+  await fireEvent(thumb, 'responderGrant', touch(30));
+  const finish = thumb.props.onResponderRelease;
   await act(async () => {
     jest.advanceTimersByTime(2100);
+    finish(touch(275));
   });
-  await confirm(alert);
   expect(api.accept).not.toHaveBeenCalled();
   expect(screen.getByText('Request expired')).toBeOnTheScreen();
   expect(

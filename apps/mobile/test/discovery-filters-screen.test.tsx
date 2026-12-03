@@ -31,6 +31,15 @@ jest.mock('@expo/ui', () => {
   );
   return { Host: native.View, Picker };
 });
+jest.mock('../src/features/locations/native-radius-slider', () => {
+  const { View } =
+    jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    NativeRadiusSlider: ({ label, ...props }: { label: string }) => (
+      <View accessibilityLabel={label} {...props} />
+    ),
+  };
+});
 jest.mock('@expo/ui/community/datetime-picker', () => {
   const native =
     jest.requireActual<typeof import('react-native')>('react-native');
@@ -176,9 +185,11 @@ test('invalid filters are blocked; mode/category/radius/address changes invalida
   await fireEvent.press(
     screen.getByRole('button', { name: 'Select saved address' }),
   );
-  const radius = await screen.findByLabelText('Search radius (km)');
-  await fireEvent.changeText(radius, '10.5');
-  await fireEvent(radius, 'blur');
+  const radius = await screen.findByLabelText('Search radius');
+  await fireEvent(radius, 'change', 10);
+  await fireEvent(radius, 'change', 10.5);
+  expect(mockApi.search).not.toHaveBeenCalled();
+  await fireEvent(radius, 'commit');
   await waitFor(() => expect(mockApi.search).toHaveBeenCalled());
   expect(mockApi.search.mock.calls.at(-1)?.[0]).toMatchObject({
     radiusKm: 10.5,
@@ -208,8 +219,9 @@ test('invalid filters are blocked; mode/category/radius/address changes invalida
     'selectedServiceCategoryId',
   ]);
   const before = mockApi.search.mock.calls.length;
-  await fireEvent.changeText(radius, '11');
-  await fireEvent(radius, 'blur');
+  await fireEvent(radius, 'change', 11);
+  expect(mockApi.search.mock.calls).toHaveLength(before);
+  await fireEvent(radius, 'commit');
   await waitFor(() =>
     expect(mockApi.search.mock.calls.length).toBeGreaterThan(before),
   );
@@ -286,7 +298,7 @@ test('draft persists across leaving/remounting, and the current-location action 
   await mount();
   await screen.findByText('01 / WHEN');
   expect(screen.getByRole('button', { name: 'Available Now' })).toBeSelected();
-  expect(screen.getByLabelText('Search radius (km)').props.value).toBe('10');
+  expect(screen.getByLabelText('Search radius').props.value).toBe(10);
   expect(useBookingDraftStore.getState().selectedAddressId).toBe(addressId);
 });
 test('config loading/error/recovery, catalogue empty and search failure retain draft and stay distinct from no matches', async () => {
@@ -422,8 +434,8 @@ test('opaque continuation appends in server order once, and refresh restarts wit
       })[0]![1]!.pages,
     ).toHaveLength(1),
   );
-  await fireEvent.changeText(screen.getByLabelText('Search radius (km)'), '11');
-  await fireEvent(screen.getByLabelText('Search radius (km)'), 'blur');
+  await fireEvent(screen.getByLabelText('Search radius'), 'change', 11);
+  await fireEvent(screen.getByLabelText('Search radius'), 'commit');
   await waitFor(() => expect(mockApi.search).toHaveBeenCalledTimes(4));
   expect(mockApi.search.mock.calls[3]![0]).toMatchObject({ radiusKm: 11 });
   expect(mockApi.search.mock.calls[3]![0]).not.toHaveProperty('cursor');
@@ -452,8 +464,8 @@ test('empty actions open editable radius/service controls and Scheduled without 
   expect(screen.queryByText('01 / WHEN')).toBeNull();
   await fireEvent.press(screen.getByText('Widen search radius'));
   expect(screen.getByText('01 / WHEN')).toBeTruthy();
-  expect(screen.getByLabelText('Search radius (km)').props.value).toBe('');
-  expect(useBookingDraftStore.getState().radiusKm).toBeNull();
+  expect(screen.getByLabelText('Search radius').props.value).toBe(10);
+  expect(useBookingDraftStore.getState().radiusKm).toBe(10);
   await mounted.unmount();
   seed();
   await mount();

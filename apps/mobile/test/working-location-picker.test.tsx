@@ -19,13 +19,16 @@ jest.mock('../src/features/session/session-provider', () => ({
 }));
 jest.mock('expo-location', () => ({
   Accuracy: { High: 4 },
+  hasServicesEnabledAsync: () => mockServicesEnabled(),
+  getForegroundPermissionsAsync: () => mockPermission(),
   requestForegroundPermissionsAsync: () => mockPermission(),
   getCurrentPositionAsync: () => mockPosition(),
 }));
 jest.mock('../src/features/onboarding/barber-profile', () => ({
   searchBarberServiceAreas: (...args: unknown[]) => mockSearch(...args),
 }));
-const mockPermission = jest.fn(),
+const mockServicesEnabled = jest.fn(),
+  mockPermission = jest.fn(),
   mockPosition = jest.fn(),
   mockSearch = jest.fn();
 let selected: WorkingLocationCentre | null = null;
@@ -63,6 +66,7 @@ async function mount() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  mockServicesEnabled.mockResolvedValue(true);
   selected = null;
   mockSearch.mockResolvedValue([
     {
@@ -80,7 +84,7 @@ afterEach(async () => {
   for (const c of caches) c.clear();
   caches.length = 0;
 });
-test.each(['denied', 'restricted', 'unavailable'])(
+test.each(['services off', 'denied', 'restricted', 'unavailable'])(
   '%s GPS keeps manual selection usable',
   async (mode) => {
     mockPermission.mockResolvedValue({
@@ -88,15 +92,21 @@ test.each(['denied', 'restricted', 'unavailable'])(
       canAskAgain: mode !== 'restricted',
     });
     mockPosition.mockRejectedValue(new Error('unavailable'));
+    if (mode === 'services off') mockServicesEnabled.mockResolvedValue(false);
     await mount();
     await fireEvent.press(
       screen.getByRole('button', { name: 'Use current location' }),
     );
     await screen.findByText(
       mode === 'unavailable'
-        ? /Could not get your location/
-        : /Location access is off/,
+        ? /couldn’t get a location fix/
+        : mode === 'services off'
+          ? /Turn on Location Services/
+          : /Allow QuickTrimr to use your location/,
     );
+    expect(
+      Boolean(screen.queryByRole('button', { name: 'Open location settings' })),
+    ).toBe(mode === 'restricted');
     await fireEvent.changeText(
       screen.getByLabelText('Search an Australian address'),
       'Synthetic',
@@ -169,7 +179,7 @@ test('a never-resolving foreground GPS request times out to usable manual entry'
     await act(async () => {
       jest.advanceTimersByTime(10000);
     });
-    expect(await screen.findByText(/Could not get your location/)).toBeTruthy();
+    expect(await screen.findByText(/couldn’t get a location fix/)).toBeTruthy();
     expect(
       screen.getByLabelText('Search an Australian address').props.editable,
     ).toBe(true);

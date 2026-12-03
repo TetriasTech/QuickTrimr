@@ -18,9 +18,12 @@ import {
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
-import { currentWorkingPoint } from '@/features/locations/current-working-point';
+import {
+  CurrentLocationError,
+  currentWorkingPoint,
+} from '@/features/locations/current-working-point';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -74,7 +77,6 @@ export function ClientAddressForm({
   const [selected, setSelected] = useState<ClientAddressCandidate>();
   const [text, setText] = useState('');
   const [searchText, setSearchText] = useState('');
-  const [locationNotice, setLocationNotice] = useState('');
 
   const { control, reset, handleSubmit, setError, getValues } =
     useForm<ClientAddressFields>({
@@ -113,26 +115,16 @@ export function ClientAddressForm({
 
   const locate = useMutation({
     async mutationFn() {
-      const point = await currentWorkingPoint();
-      if (!point) return null;
+      const point = await currentWorkingPoint({ forAddressSearch: true });
       return clientAddressOperation<'nearby'>(supabase, userId, {
         operation: 'nearby',
         lat: point.lat,
         lng: point.lng,
       });
     },
-    onSuccess(result) {
-      if (!result)
-        setLocationNotice(
-          'Location access is off. You can still enter the address manually.',
-        );
-    },
-    onError() {
-      setLocationNotice(
-        'Could not find your location. You can still enter the address manually.',
-      );
-    },
   });
+  const locationIssue =
+    locate.error instanceof CurrentLocationError ? locate.error : null;
 
   const didLocate = useRef(false);
   useEffect(() => {
@@ -268,7 +260,6 @@ export function ClientAddressForm({
             editable={!locate.isPending}
             onChangeText={(value) => {
               locate.reset();
-              setLocationNotice('');
               setText(value);
             }}
           />
@@ -279,7 +270,6 @@ export function ClientAddressForm({
             onPress={() => {
               setText('');
               setSearchText('');
-              setLocationNotice('');
               locate.mutate();
             }}
           />
@@ -299,16 +289,28 @@ export function ClientAddressForm({
               }}
             />
           )}
-          {locationNotice && (
-            <Text accessibilityRole="alert" style={typography.body}>
-              {locationNotice}
-            </Text>
+          {locate.isError && (
+            <>
+              <Text accessibilityRole="alert" style={typography.body}>
+                {locationIssue?.message ??
+                  'Couldn’t look up addresses. Try again or enter the address manually.'}
+              </Text>
+              {locationIssue?.offerSettings && (
+                <Button
+                  label="Open location settings"
+                  variant="secondary"
+                  onPress={() => Linking.openSettings().catch(() => undefined)}
+                />
+              )}
+            </>
           )}
           {((hasCurrentSearch && search.isSuccess) ||
             (!hasCurrentSearch && nearbyResult)) &&
             !candidates.length && (
               <Text style={typography.body}>
-                No addresses found. Try a different search or enter it manually.
+                {hasCurrentSearch
+                  ? 'No addresses found. Try a different search or enter it manually.'
+                  : 'No Australian addresses were found for this location. Search for your address or enter it manually.'}
               </Text>
             )}
           <View style={{ gap: spacing.sm }}>

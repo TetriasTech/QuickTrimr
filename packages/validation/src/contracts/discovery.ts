@@ -122,15 +122,6 @@ export type GetDiscoveryFiltersResponse = z.infer<
   typeof getDiscoveryFiltersResponseSchema
 >;
 
-export const discoveryRadiusFormSchema = z.strictObject({
-  radius: z
-    .string()
-    .refine(
-      (v) => v.trim().length > 0 && Number.isFinite(Number(v)),
-      'Enter a search radius.',
-    ),
-});
-
 export type GetDiscoveryFiltersRequest = z.infer<
   typeof getDiscoveryFiltersRequestSchema
 >;

@@ -1,6 +1,5 @@
 import { Host, Picker } from '@expo/ui';
 import DateTimePicker from '@expo/ui/community/datetime-picker';
-import { zodResolver } from '@hookform/resolvers/zod';
 import {
   scheduledTimeIssue,
   schedulingWindow,
@@ -14,22 +13,20 @@ import {
   ErrorState,
   LoadingState,
   Screen,
-  TextInput,
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
-import { discoveryRadiusFormSchema } from '@quicktrimr/validation';
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
 import { FlatList, Text, View } from 'react-native';
 
 import { ClientAddressesScreen } from '@/features/addresses/client-addresses-screen';
 import { SignOutButton } from '@/features/auth/screens/sign-out-button';
+import { RadiusSlider } from '@/features/locations/radius-slider';
 import { SERVICE_CATALOGUE_PAGE_SIZE } from '@/features/services/service-catalogue';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
@@ -93,14 +90,6 @@ export function DiscoveryFiltersScreen({
   const [view, setView] = useState<'list' | 'map'>('list');
   const [areaId, setAreaId] = useState<string | null>(null);
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
-  const form = useForm<{ radius: string }>({
-    resolver: zodResolver(discoveryRadiusFormSchema),
-    mode: 'onBlur',
-    defaultValues: {
-      radius: draft.radiusKm === null ? '' : String(draft.radiusKm),
-    },
-  });
-  const radiusText = useWatch({ control: form.control, name: 'radius' });
   const key = queryKeys.discovery.inputs(userId, draft.selectedAddressId);
   const inputs = useQuery({
     queryKey: key,
@@ -137,21 +126,22 @@ export function DiscoveryFiltersScreen({
           data.scheduling,
         )
       : null;
-  const radiusError = data ? radiusIssue(Number(radiusText), data) : undefined;
+  const radiusError =
+    data && draft.radiusKm !== null
+      ? radiusIssue(draft.radiusKm, data)
+      : undefined;
   const categoryValid = categories.some(
     (c) => c.id === draft.selectedServiceCategoryId,
   );
-  const complete = !!(
+  const readyToSearch = !!(
     !inputs.isError &&
     !catalogue.isError &&
     data?.address &&
     draft.selectedBookingType &&
     categoryValid &&
-    draft.radiusKm !== null &&
-    Number(radiusText) === draft.radiusKm &&
-    !radiusError &&
     !scheduleIssue
   );
+  const complete = readyToSearch && draft.radiusKm !== null && !radiusError;
   function change(values: Partial<BookingDraftValues>) {
     setAreaId(null);
     cache
@@ -512,40 +502,18 @@ export function DiscoveryFiltersScreen({
             </Text>
           </FilterSection>
           <FilterSection>
-            <Controller
-              control={form.control}
-              name="radius"
-              render={({ field, fieldState }) => (
-                <TextInput
-                  label="Search radius (km)"
-                  keyboardType="decimal-pad"
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  onBlur={() => {
-                    field.onBlur();
-                    const value = Number(form.getValues('radius'));
-                    change({
-                      radiusKm:
-                        Number.isFinite(value) &&
-                        form.getValues('radius').trim()
-                          ? value
-                          : null,
-                    });
-                  }}
-                  error={
-                    fieldState.error?.message ??
-                    (fieldState.isTouched || field.value.trim()
-                      ? radiusError
-                      : undefined) ??
-                    fieldError?.radiusKm
-                  }
-                />
-              )}
+            <RadiusSlider
+              label="Search radius"
+              min={data.radiusKm.min}
+              max={data.radiusKm.max}
+              value={
+                radiusError
+                  ? data.radiusKm.min
+                  : (draft.radiusKm ?? data.radiusKm.min)
+              }
+              onCommit={(radiusKm) => change({ radiusKm })}
+              error={fieldError?.radiusKm}
             />
-            <Text style={typography.caption}>
-              Choose {data.radiusKm.min}–{data.radiusKm.max} km. Fractions are
-              allowed.
-            </Text>
           </FilterSection>
           {draft.selectedBookingType === BOOKING_TYPE_VALUE.SCHEDULED ? (
             <FilterSection label="REQUESTED DATE & TIME">
@@ -620,8 +588,9 @@ export function DiscoveryFiltersScreen({
         <Button
           size="large"
           label="Show barbers"
-          disabled={!complete || inputs.isError || catalogue.isError}
+          disabled={!readyToSearch}
           onPress={() => {
+            if (!complete) change({ radiusKm: data.radiusKm.min });
             setFiltersOpen(false);
             listRef.current?.scrollToOffset({ offset: 0, animated: true });
           }}
@@ -746,10 +715,7 @@ export function DiscoveryFiltersScreen({
       onRefresh={refresh}
       onMore={loadMore}
       onSelect={selectBarber}
-      onWidenRadius={() => {
-        form.setValue('radius', '');
-        edit({ radiusKm: null });
-      }}
+      onWidenRadius={() => edit({})}
       onChangeService={() => edit({ selectedServiceCategoryId: null })}
       onTryScheduled={() =>
         edit({

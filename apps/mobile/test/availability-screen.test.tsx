@@ -37,6 +37,15 @@ jest.mock('@expo/ui', () => {
     ),
   };
 });
+jest.mock('../src/features/locations/native-radius-slider', () => {
+  const { View } =
+    jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    NativeRadiusSlider: ({ label, ...props }: { label: string }) => (
+      <View accessibilityLabel={label} {...props} />
+    ),
+  };
+});
 jest.mock('@expo/ui/community/datetime-picker', () => ({
   __esModule: true,
   default: () => null,
@@ -134,7 +143,11 @@ async function select() {
 test('initial loading, real empty state, displayed runtime bounds and server-confirmed start/stop', async () => {
   await mount();
   expect(await screen.findByText(/Choose a location, radius/)).toBeTruthy();
-  expect(screen.getByText(/1–50 km/)).toBeTruthy();
+  expect(screen.getByLabelText('Travel radius').props).toMatchObject({
+    min: 1,
+    max: 50,
+    value: 1,
+  });
   expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(
     false,
   );
@@ -177,7 +190,8 @@ test('failed start never enables switch, preserves input and pending start canno
   await mount();
   await screen.findByText(/Choose a location, radius/);
   await select();
-  await fireEvent.changeText(screen.getByLabelText('Radius (km)'), '2.5');
+  await fireEvent(screen.getByLabelText('Travel radius'), 'change', 2.5);
+  await fireEvent(screen.getByLabelText('Travel radius'), 'commit');
   let reject: (e: Error) => void = () => undefined;
   mockApi.start.mockImplementation(
     () =>
@@ -196,7 +210,7 @@ test('failed start never enables switch, preserves input and pending start canno
   expect(mockApi.start).toHaveBeenCalledTimes(1);
   reject(new Error('offline'));
   await screen.findByText(/Could not confirm the change/);
-  expect(screen.getByLabelText('Radius (km)').props.value).toBe('2.5');
+  expect(screen.getByLabelText('Travel radius').props.value).toBe(2.5);
   expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(
     false,
   );
@@ -299,7 +313,8 @@ test('initial load failure has retry; update preserves the stored location', asy
   mockApi.read.mockResolvedValue({ ...state, session });
   await mount();
   await screen.findByText('Available Now is on');
-  await fireEvent.changeText(screen.getByLabelText('Radius (km)'), '3.25');
+  await fireEvent(screen.getByLabelText('Travel radius'), 'change', 3.25);
+  await fireEvent(screen.getByLabelText('Travel radius'), 'commit');
   mockApi.update.mockResolvedValue({});
   await fireEvent.press(screen.getByRole('button', { name: 'Update session' }));
   await waitFor(() =>

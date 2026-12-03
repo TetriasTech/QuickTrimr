@@ -24,6 +24,7 @@ import { Text, View } from 'react-native';
 
 import { SignOutButton } from '@/features/auth/screens/sign-out-button';
 import { ConnectCard } from '@/features/connect/connect-card';
+import { RadiusSlider } from '@/features/locations/radius-slider';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { mobileEnv } from '@/lib/env';
@@ -63,7 +64,9 @@ function profileDefaults(
     displayName: profile?.displayName ?? '',
     bio: profile?.bio ?? '',
     yearsExperience: profile ? String(profile.yearsExperience) : '',
-    serviceRadiusKm: profile ? String(profile.serviceRadiusKm) : '',
+    serviceRadiusKm: String(
+      profile?.serviceRadiusKm ?? barberServiceRadiusKm.min,
+    ),
   };
 }
 
@@ -272,14 +275,13 @@ function BarberProfileForm({
         control={control}
         name="serviceRadiusKm"
         render={({ field, fieldState }) => (
-          <TextInput
-            label="Travel radius (km)"
-            placeholder={`${barberServiceRadiusKm.min}–${barberServiceRadiusKm.max} km`}
-            value={field.value}
-            keyboardType="decimal-pad"
-            editable={!busy}
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
+          <RadiusSlider
+            label="Travel radius"
+            min={barberServiceRadiusKm.min}
+            max={barberServiceRadiusKm.max}
+            value={Number(field.value)}
+            disabled={busy}
+            onCommit={(value) => field.onChange(String(value))}
             error={fieldState.error?.message}
           />
         )}
