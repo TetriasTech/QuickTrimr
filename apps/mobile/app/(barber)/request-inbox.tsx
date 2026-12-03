@@ -21,6 +21,8 @@ export default function BarberInboxRoute() {
           headerShown: true,
           title: 'Booking requests',
           headerBackButtonDisplayMode: 'minimal',
+          // On iOS 26, the full-screen back gesture intercepts the accept swipe.
+          fullScreenGestureEnabled: false,
         }}
       />
       {userId ? (

@@ -23,6 +23,7 @@ export default function ClientRoute() {
         options={{
           headerShown: true,
           title: 'Find a barber',
+          fullScreenGestureEnabled: false,
           headerTitle: () => <BrandLockup compact />,
           headerRight: () => (
             <Pressable

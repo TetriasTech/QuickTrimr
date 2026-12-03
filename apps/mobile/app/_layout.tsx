@@ -62,6 +62,7 @@ function RootNavigator() {
               headerShown: true,
               title: 'Available Now',
               headerBackButtonDisplayMode: 'minimal',
+              fullScreenGestureEnabled: false,
             }}
           />
         </Stack.Protected>
@@ -76,7 +77,14 @@ function RootNavigator() {
         </Stack.Protected>
 
         <Stack.Protected guard={access.onboarding}>
-          <Stack.Screen name="onboarding" />
+          <Stack.Screen
+            name="onboarding"
+            options={
+              state.status === 'signed-in' && state.role === 'barber'
+                ? { fullScreenGestureEnabled: false }
+                : {}
+            }
+          />
         </Stack.Protected>
 
         <Stack.Protected guard={access.client}>
