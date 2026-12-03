@@ -136,6 +136,7 @@ export function createDiscoveryHandler({
             p_address_id: parsed.data.addressId ?? null,
             p_service_category_id: parsed.data.serviceCategoryId ?? null,
             p_query: parsed.data.query ?? null,
+            p_booking_type: parsed.data.bookingType ?? null,
           }),
         );
         const rows = [...result.topRated, ...result.nearby];

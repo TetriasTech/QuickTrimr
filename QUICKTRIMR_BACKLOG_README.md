@@ -3157,7 +3157,7 @@ Ordering documented and deliberate: per `CFG-RELIABILITY-SEARCH-PENALTY`, otherw
 
 **Readiness clarification (2026-11-20):** Andrew approved Option A in `RULE-DISCOVERY-06`: independent client radius 1–50 km inclusive/fractional; integer pages 1–50 with omitted-limit default 20; restricted-last, distance ascending, price ascending, rating descending (unrated last), rating count descending, barber ID ascending. Read bounds and the existing distance bands from the cited config. Live pages recheck eligibility; stable traversal is guaranteed for unchanged data, and refresh restarts after live changes. No snapshot lifetime is invented. Encrypt/authenticate any cursor carrying private sort keys; bind it to the verified client and search inputs. Scheduled uses the same endpoint with `bookingType: "scheduled"` and the existing `scheduledFor` timestamp field, returns `availableUntil: null`, and searches configured coverage rather than a live session. It does not claim calendar/slot availability. Current public profiles remain unrated (`rating: null`, `ratingCount: 0`) until Phase 4 owns review storage/aggregation; do not invent review scores here. All six dependencies are Done; the TBC is resolved in place. Filter/list/map/booking-draft consumers must use this policy and preserve cursor opacity.
 
-**Discover homepage** — Apply `RULE-DISCOVERY-08` to `search-available-now-barbers/browse`. Resolve the verified client's saved address on the server, filter by barber name or offered service, and return separate Top rated and Near you sections with signed profile photos. Keep the timed search and map available from the homepage.
+**Discover homepage** — Apply `RULE-DISCOVERY-08` to `search-available-now-barbers/browse`. Resolve the verified client's saved address on the server, filter by barber name or offered service, and return separate Top rated and Near you sections with signed profile photos. Apply the optional Now or Later choice in both rankings. Keep timed map search available from Near you.
 
 **Contract example** — `search-available-now-barbers`
 
@@ -6931,7 +6931,7 @@ priority: High
 jiraKey: null
 dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P6-T01]
 affects: []
-knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06]
+knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, backend, notifications]
 ```
@@ -6988,6 +6988,8 @@ Copy compliant with `RULE-COPY-01` — nothing implying a charge that is only a 
 - [ ] The helper is reused by every triggering ticket rather than reimplemented.
 
 **Tests** — payload content asserted per type for absence of personal data; a forced send failure leaving the state change committed; duplicate trigger producing one logical notification; every `RULE-NOTIF-01` event covered; crash after state commit before dispatch, missing dispatch work and interrupted claims; repeated concurrent dispatch; stopped-cron heartbeat/oldest-unsent alerts and worker API denial; no business-state rollback on push failure.
+
+The Discover bell opens the client booking updates defined in `RULE-NOTIF-05`. Its read model uses committed booking and request state independently of this ticket's push delivery.
 
 **Out of scope** — token registration (`P6-T01`); notification preferences; SMS and email.
 

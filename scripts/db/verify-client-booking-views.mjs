@@ -6,6 +6,7 @@ import {
   clientBookingDetailSchema,
   clientBookingPageSchema,
   clientBookingRequestSchema,
+  clientBookingUpdatesPageSchema,
 } from '../../packages/validation/src/index.ts';
 
 import { apiJson, assertRawBody, makeUsers } from './api-test-helpers.mjs';
@@ -328,4 +329,77 @@ expectStatus(
 );
 console.log(
   'PASS three segments, deduplication, chronological order and stable 20-row cursor paging.',
+);
+
+sql(`update public.bookings set status='on_the_way' where id=${q(future.id)};
+     insert into public.booking_status_history (booking_id,from_status,to_status,reason)
+     values (${q(future.id)},'paid_confirmed','on_the_way','Synthetic in-app update');`);
+const readUpdates = (cursor, token = tokens.clientA) =>
+  rpc('list_client_booking_updates', { p_cursor: cursor }, token);
+const firstUpdates = await readUpdates(null);
+expectStatus(firstUpdates, 200, 'Owner notifications');
+const updates = clientBookingUpdatesPageSchema.parse(firstUpdates.body);
+assert.equal(updates.items.length, 20);
+assert.ok(updates.nextCursor);
+const remainingUpdates = clientBookingUpdatesPageSchema.parse(
+  (await readUpdates(updates.nextCursor)).body,
+);
+const timeline = [...updates.items, ...remainingUpdates.items];
+assert.equal(remainingUpdates.nextCursor, null);
+assert.equal(
+  new Set(timeline.map(({ id, kind }) => `${kind}:${id}`)).size,
+  timeline.length,
+);
+assertRawBody(
+  timeline.map(({ occurredAt }) => occurredAt),
+  timeline
+    .map(({ occurredAt }) => occurredAt)
+    .toSorted((a, b) => Date.parse(b) - Date.parse(a)),
+  'Newest events first',
+);
+assert.ok(
+  timeline.some(
+    (row) =>
+      row.targetId === held.id && row.status === 'accepted_pending_payment',
+  ),
+);
+assert.ok(
+  timeline.some(
+    (row) =>
+      row.targetId === declined &&
+      row.kind === 'request' &&
+      row.status === 'declined',
+  ),
+);
+assertRawBody(
+  timeline.filter((row) => row.targetId === future.id).map((row) => row.status),
+  ['on_the_way', 'paid_confirmed'],
+  'Keep earlier booking milestones',
+);
+assert.ok(
+  !timeline.some((row) =>
+    [hidden, pending, someoneElses.id].includes(row.targetId),
+  ),
+);
+const otherUpdates = clientBookingUpdatesPageSchema.parse(
+  (await readUpdates(null, tokens.clientB)).body,
+);
+assertRawBody(
+  otherUpdates.items.map(({ targetId }) => targetId),
+  [someoneElses.id],
+  'Other client only sees their events',
+);
+expectStatus(
+  await readUpdates(null, tokens.barberA),
+  403,
+  'Barber updates denied',
+);
+expectStatus(await readUpdates(null, null), 401, 'Signed-out updates denied');
+expectStatus(
+  await readUpdates({ ...updates.nextCursor, occurredAt: 'infinity' }),
+  422,
+  'Invalid update cursor',
+);
+console.log(
+  'PASS recent owned notification history, strict public fields, event links, denial and stable pagination.',
 );

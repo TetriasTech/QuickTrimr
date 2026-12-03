@@ -258,6 +258,40 @@ try {
       200,
       'Readable signed profile photo',
     );
+    const nowOnly = browseDiscoveryResponseSchema.parse(
+      (
+        await home({
+          serviceCategoryId: category,
+          bookingType: 'available_now',
+        })
+      ).body,
+    );
+    assertRawBody(
+      nowOnly.nearby.map((row) => row.barberId),
+      [users.barberA],
+      'Now uses the active session',
+    );
+    assertRawBody(
+      nowOnly.topRated.map((row) => row.barberId),
+      [users.barberA],
+      'Now filters the rating section too',
+    );
+    const laterOnly = browseDiscoveryResponseSchema.parse(
+      (await home({ serviceCategoryId: category, bookingType: 'scheduled' }))
+        .body,
+    );
+    assertRawBody(
+      laterOnly.nearby.map((row) => row.barberId),
+      [users.barberB, users.barberA],
+      'Later uses Scheduled centres',
+    );
+    assert.ok(laterOnly.topRated.every((row) => row.availableUntil === null));
+    assert.equal(
+      laterOnly.topRated.find((row) => row.barberId === users.barberA)
+        .approximateArea.id,
+      areaTwo,
+    );
+    assert.equal((await home({ bookingType: 'invalid' })).status, 422);
     for (const [text, expected] of [
       ['  sTuDiO biRcH  ', [users.barberB]],
       ['demo HAIRCUT', [users.barberA, users.barberB]],

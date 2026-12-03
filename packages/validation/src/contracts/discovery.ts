@@ -59,6 +59,7 @@ export const DISCOVERY_BROWSE_QUERY_LENGTH = 120;
 export const browseDiscoveryRequestSchema = requestObject({
   addressId: postgresUuidSchema.optional(),
   serviceCategoryId: postgresUuidSchema.optional(),
+  bookingType: bookingTypeSchema.optional(),
   query: z.string().trim().max(DISCOVERY_BROWSE_QUERY_LENGTH).optional(),
 });
 export const discoveryBrowseCardSchema = discoveryResultSchema.extend({

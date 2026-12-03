@@ -1,4 +1,6 @@
+import { BOOKING_TYPE_VALUE } from '@quicktrimr/shared';
 import {
+  brandAssets,
   Button,
   EmptyState,
   ErrorState,
@@ -11,6 +13,7 @@ import {
 } from '@quicktrimr/ui';
 import { DISCOVERY_BROWSE_QUERY_LENGTH } from '@quicktrimr/validation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -35,21 +38,33 @@ import { useBookingDraftStore } from '@/stores/booking-draft-store';
 import { discoveryApi } from './discovery-api';
 import { DiscoveryHomeCard } from './discovery-home-card';
 
+import type { BookingType } from '@quicktrimr/shared';
 import type { DiscoveryBrowseCard } from '@quicktrimr/validation';
 
 const searchDebounceMs = 300;
 const barberKey = (barber: DiscoveryBrowseCard) => barber.barberId;
+const whenOptions = [
+  { label: 'Any time', value: null },
+  { label: 'Now', value: BOOKING_TYPE_VALUE.AVAILABLE_NOW },
+  { label: 'Later', value: BOOKING_TYPE_VALUE.SCHEDULED },
+] as const;
 
 export function DiscoveryHomeScreen({
   userId,
   photoBaseUrl,
   onSelectBarber,
-  onFilters,
+  onMapSearch,
+  onNotifications,
 }: {
   userId: string;
   photoBaseUrl: string;
   onSelectBarber: (barber: DiscoveryBrowseCard, addressId: string) => void;
-  onFilters: (addressId: string | null, categoryId: string | null) => void;
+  onMapSearch: (
+    addressId: string,
+    categoryId: string | null,
+    bookingType: BookingType | null,
+  ) => void;
+  onNotifications: () => void;
 }) {
   const { brand, colors, typography } = useTheme();
   const { width } = useWindowDimensions();
@@ -63,6 +78,8 @@ export function DiscoveryHomeScreen({
     'manage' | 'current' | null
   >(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [bookingType, setBookingType] = useState<BookingType | null>(null);
+  const [whenOpen, setWhenOpen] = useState(false);
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const term = input.trim();
@@ -92,6 +109,7 @@ export function DiscoveryHomeScreen({
     queryKey: queryKeys.discovery.home(userId, {
       addressId,
       categoryId,
+      bookingType,
       search,
     }),
     queryFn: ({ signal }) =>
@@ -99,6 +117,7 @@ export function DiscoveryHomeScreen({
         {
           ...(addressId ? { addressId } : {}),
           ...(categoryId ? { serviceCategoryId: categoryId } : {}),
+          ...(bookingType ? { bookingType } : {}),
           ...(search ? { query: search } : {}),
         },
         signal,
@@ -120,6 +139,7 @@ export function DiscoveryHomeScreen({
     term === search && !browse.isPlaceholderData && !addressError
       ? browse.data
       : undefined;
+  const matchingAddress = results?.address;
   const shownAddress = addressError ? null : address;
   const locationLabel = shownAddress
     ? `${shownAddress.suburb}, ${shownAddress.state}`
@@ -129,6 +149,8 @@ export function DiscoveryHomeScreen({
     Math.max(138, (width - 2 * spacing.lg) / 2.1),
   );
   const offline = browse.fetchStatus === 'paused';
+  const whenLabel =
+    whenOptions.find(({ value }) => value === bookingType)?.label ?? 'Any time';
 
   function chooseLocation(id: string) {
     patchDraft({ selectedAddressId: id, selectedBarberId: null });
@@ -137,7 +159,7 @@ export function DiscoveryHomeScreen({
   }
 
   function selectBarber(barber: DiscoveryBrowseCard) {
-    if (results?.address) onSelectBarber(barber, results.address.id);
+    if (matchingAddress) onSelectBarber(barber, matchingAddress.id);
   }
 
   function openAddressScreen(mode: 'manage' | 'current') {
@@ -160,25 +182,61 @@ export function DiscoveryHomeScreen({
   const header = (
     <View style={{ gap: spacing.lg }}>
       <View style={{ gap: spacing.sm }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Service address, ${locationLabel}`}
-          accessibilityState={{ expanded: locationOpen }}
-          onPress={() => {
-            Keyboard.dismiss();
-            setLocationOpen(!locationOpen);
-          }}
+        <View
           style={{
-            alignSelf: 'flex-start',
-            minHeight: sizes.controlSmall,
-            justifyContent: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: spacing.sm,
           }}
         >
-          <Text style={typography.eyebrow}>YOUR LOCATION</Text>
-          <Text style={typography.headline}>
-            {locationLabel} {locationOpen ? '⌃' : '⌄'}
-          </Text>
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Service address, ${locationLabel}`}
+            accessibilityState={{ expanded: locationOpen }}
+            onPress={() => {
+              Keyboard.dismiss();
+              setWhenOpen(false);
+              setLocationOpen(!locationOpen);
+            }}
+            style={{
+              alignSelf: 'flex-start',
+              flexShrink: 1,
+              minHeight: sizes.controlSmall,
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={typography.eyebrow}>YOUR LOCATION</Text>
+            <Text style={typography.headline}>
+              {locationLabel} {locationOpen ? '⌃' : '⌄'}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            onPress={() => {
+              Keyboard.dismiss();
+              onNotifications();
+            }}
+            style={({ pressed }) => ({
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: sizes.controlSmall,
+              height: sizes.controlSmall,
+              borderRadius: radius.full,
+              backgroundColor: pressed ? colors.surfaceMuted : colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+            })}
+          >
+            <Image
+              accessible={false}
+              source={brandAssets.bellIcon}
+              tintColor={colors.text}
+              style={{ width: sizes.iconMedium, height: sizes.iconMedium }}
+            />
+          </Pressable>
+        </View>
         {locationOpen ? (
           <View
             style={{
@@ -327,14 +385,43 @@ export function DiscoveryHomeScreen({
           ) : null}
         </View>
         <Button
-          label="Filters"
-          accessibilityLabel="Open booking and map filters"
+          label={`${bookingType ? whenLabel : 'When'} ${whenOpen ? '⌃' : '⌄'}`}
+          accessibilityLabel={`When, ${whenLabel}`}
+          accessibilityState={{ expanded: whenOpen }}
           variant="highlight"
           size="small"
           style={{ minHeight: sizes.controlMedium }}
-          onPress={() => onFilters(address?.id ?? addressId, categoryId)}
+          onPress={() => {
+            Keyboard.dismiss();
+            setLocationOpen(false);
+            setWhenOpen(!whenOpen);
+          }}
         />
       </View>
+      {whenOpen ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'flex-end',
+            flexWrap: 'wrap',
+            gap: spacing.sm,
+          }}
+        >
+          {whenOptions.map(({ label, value }) => (
+            <Button
+              key={label}
+              label={label}
+              size="small"
+              variant={bookingType === value ? 'highlight' : 'secondary'}
+              accessibilityState={{ selected: bookingType === value }}
+              onPress={() => {
+                setBookingType(value);
+                setWhenOpen(false);
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
 
       <ScrollView
         horizontal
@@ -394,7 +481,7 @@ export function DiscoveryHomeScreen({
           }
         />
       ) : results ? (
-        results.address ? (
+        matchingAddress ? (
           <>
             <View style={{ gap: spacing.sm }}>
               <Text accessibilityRole="header" style={typography.title}>
@@ -423,9 +510,26 @@ export function DiscoveryHomeScreen({
                 </Text>
               )}
             </View>
-            <Text accessibilityRole="header" style={typography.title}>
-              Near you
-            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+              }}
+            >
+              <Text accessibilityRole="header" style={typography.title}>
+                Near you
+              </Text>
+              <Button
+                label="Map search"
+                size="small"
+                variant="ghost"
+                onPress={() =>
+                  onMapSearch(matchingAddress.id, categoryId, bookingType)
+                }
+              />
+            </View>
           </>
         ) : (
           <EmptyState
@@ -460,7 +564,17 @@ export function DiscoveryHomeScreen({
         ListHeaderComponent={header}
         ListEmptyComponent={
           results?.address && !browse.isError ? (
-            <EmptyState message="No barbers match. Try another name, service or location." />
+            bookingType === BOOKING_TYPE_VALUE.AVAILABLE_NOW ? (
+              <EmptyState
+                message="No barbers available now match your search."
+                action={{
+                  label: 'See later options',
+                  onPress: () => setBookingType(BOOKING_TYPE_VALUE.SCHEDULED),
+                }}
+              />
+            ) : (
+              <EmptyState message="No barbers match. Try another name, service or location." />
+            )
           ) : null
         }
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}

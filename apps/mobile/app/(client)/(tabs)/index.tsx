@@ -36,11 +36,13 @@ export default function ClientRoute() {
           },
         });
       }}
-      onFilters={(addressId, categoryId) => {
+      onNotifications={() => router.push('/notifications')}
+      onMapSearch={(addressId, categoryId, bookingType) => {
         Keyboard.dismiss();
         patchDraft({
           selectedAddressId: addressId,
           ...(categoryId ? { selectedServiceCategoryId: categoryId } : {}),
+          ...(bookingType ? { selectedBookingType: bookingType } : {}),
           selectedBarberId: null,
         });
         router.push('/discovery-filters');
