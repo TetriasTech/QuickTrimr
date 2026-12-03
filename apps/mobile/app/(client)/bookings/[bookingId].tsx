@@ -41,6 +41,12 @@ export default function ClientBookingDetailRoute() {
           userId={userId}
           bookingId={id.data}
           focused={focused}
+          onReview={(id) =>
+            router.push({
+              pathname: '/booking-review/[bookingId]',
+              params: { bookingId: id },
+            })
+          }
           onReportIssue={(id) =>
             router.push({
               pathname: '/report-issue/[bookingId]',

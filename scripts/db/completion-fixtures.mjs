@@ -10,7 +10,7 @@ import { queryLocal } from './verify.mjs';
 export async function completionFixtures(workdir) {
   assert.ok(workdir, 'Pass the disposable completion test workdir.');
   const project =
-    /^project_id = "(quicktrimr_(?:completion|dispute|dispute_form|review)_test)"$/m.exec(
+    /^project_id = "(quicktrimr_(?:completion|dispute|dispute_form|review|review_ui)_test)"$/m.exec(
       readFileSync(workdir + '/supabase/config.toml', 'utf8'),
     )?.[1];
   assert.ok(

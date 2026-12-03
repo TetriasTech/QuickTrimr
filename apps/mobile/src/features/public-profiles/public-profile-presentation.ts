@@ -14,5 +14,5 @@ export function publicRatingLabel({
 }: Pick<PublicBarberProfile, 'rating' | 'ratingCount'>) {
   return rating === null || ratingCount === 0
     ? 'No reviews yet'
-    : `${rating} out of 5 · ${ratingCount} reviews`;
+    : `${rating} out of 5 · ${ratingCount} ${ratingCount === 1 ? 'review' : 'reviews'}`;
 }

@@ -15,6 +15,7 @@ import {
 import { requestObject } from '../request-object.ts';
 
 import { cancelBookingReceiptSchema } from './lifecycle.ts';
+import { savedReviewSchema } from './reviews.ts';
 
 export const clientBookingSegmentSchema = z.enum(CLIENT_BOOKING_SEGMENTS);
 const bookingKinds = ['booking', 'request'] as const;
@@ -74,6 +75,7 @@ export const clientBookingDetailSchema = summarySchema.extend({
   recoveryEndsAt: timestampSchema.nullable(),
   actions: z.array(z.enum(bookingActions)),
   cancellation: cancelBookingReceiptSchema.nullable(),
+  savedReview: savedReviewSchema.nullable().optional(),
   completion: z
     .strictObject({
       serverNow: timestampSchema,
@@ -88,10 +90,14 @@ export type ClientBookingSummary = z.infer<typeof summarySchema>;
 export type ClientBookingDetail = z.infer<typeof clientBookingDetailSchema>;
 
 export const readClientBookingsRequestSchema = z.union([
-  requestObject({ bookingId: postgresUuidSchema }),
+  requestObject({
+    bookingId: postgresUuidSchema,
+    includeReviewDetails: z.literal(true).optional(),
+  }),
   requestObject({
     segment: clientBookingSegmentSchema,
     cursor: cursorSchema.nullable().optional(),
+    includeReviewDetails: z.literal(true).optional(),
   }),
 ]);
 export type ReadClientBookingsRequest = z.infer<
@@ -101,11 +107,13 @@ export type ReadClientBookingsRequest = z.infer<
 export const readClientBookingsResponseSchema = z.union([
   z.strictObject({
     booking: clientBookingDetailSchema.extend({ review: reviewStateSchema }),
+    reviewServerNow: timestampSchema.optional(),
   }),
   z.strictObject({
     page: clientBookingPageSchema.extend({
       items: z.array(summarySchema.extend({ review: reviewStateSchema })),
     }),
+    reviewServerNow: timestampSchema.optional(),
   }),
 ]);
 export type ReadClientBookingsResponse = z.infer<

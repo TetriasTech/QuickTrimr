@@ -783,7 +783,7 @@ export const CONTRACT_DETAILS = {
     'P4-T14',
     [c],
     ['RULE-CLIENT-BOOKING-VIEWS-01', 'RULE-REVIEW-02', 'RULE-REVIEW-06'],
-    'Read the owned booking detail by bookingId or the bounded list by segment and optional cursor. Each item returns review eligibility, deadline and an existing owned review ID when present.',
+    'Read the owned booking detail by bookingId or the bounded list by segment and optional cursor. Each item returns review eligibility, deadline and any existing review ID. Opt in with includeReviewDetails to receive the server evaluation time and the saved review on detail.',
     [notFound],
   ),
   'admin-list-bookings': user(

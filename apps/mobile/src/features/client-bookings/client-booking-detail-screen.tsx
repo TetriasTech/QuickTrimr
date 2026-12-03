@@ -30,6 +30,7 @@ import {
 import { ClientBookingEta } from './client-booking-eta';
 import { ClientCompletionControl } from './client-completion-control';
 import { useClientBookingDetail } from './use-client-booking-detail';
+import { useReviewAction } from './use-review-action';
 
 import type { ClientBookingsApi } from './client-bookings-api';
 import type { ObservedClientBooking } from './use-client-booking-detail';
@@ -44,6 +45,7 @@ export function ClientBookingDetailScreen({
   focused,
   onRecovery,
   onReportIssue,
+  onReview,
 }: {
   api: ClientBookingsApi;
   cancellationApi: ClientCancellationApi;
@@ -52,12 +54,14 @@ export function ClientBookingDetailScreen({
   focused: boolean;
   onRecovery?: (requestId: string) => void;
   onReportIssue?: (bookingId: string) => void;
+  onReview?: (bookingId: string) => void;
 }) {
   const { typography } = useTheme();
   const cache = useQueryClient();
   const { query, queryKey, active, booking, failed, live, refresh } =
     useClientBookingDetail(api, userId, bookingId, focused);
   const onTheWay = booking?.status === BOOKING_STATUS_VALUE.ON_THE_WAY;
+  const review = useReviewAction(booking, live && Boolean(onReview));
 
   async function recorded(receipt?: CancelBookingReceipt) {
     if (!receipt || receipt.bookingId !== bookingId) return;
@@ -117,6 +121,13 @@ export function ClientBookingDetailScreen({
               </Text>
             )}
           </Card>
+          {review && onReview ? (
+            <Button
+              label={review}
+              variant="secondary"
+              onPress={() => onReview(booking.id)}
+            />
+          ) : null}
           {active ? (
             <ClientCompletionControl
               booking={booking}

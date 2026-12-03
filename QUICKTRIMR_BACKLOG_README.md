@@ -6037,8 +6037,8 @@ phase: 4
 priority: Medium
 jiraKey: TRIMR-87
 dependsOn: [P0-D08, P0-T14, P1-T12, P4-T01, P4-T14]
-affects: []
-knowledgeBase: [RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-06, RULE-REVIEW-07, CFG-REVIEW-DEADLINE-DAYS, CFG-REVIEW-TEXT-MAX-CHARS]
+affects: [P1-T12, P2-T04, P2-T06, P4-T01, P5-T12]
+knowledgeBase: [RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-05, RULE-REVIEW-06, RULE-REVIEW-07, RULE-REVIEW-08, CFG-REVIEW-DEADLINE-DAYS, CFG-REVIEW-TEXT-MAX-CHARS, CFG-PROFILE-REVIEW-PAGE-SIZE]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, mobile]
 ```
@@ -6057,7 +6057,9 @@ Submission disabled while in flight; a `409 review_already_exists` shows the exi
 
 Use server-provided eligibility and the review deadline for prompts. If eligibility changes or the deadline passes while the form is open, handle `409 booking_not_reviewable` and `409 review_window_closed` with an explanation and refresh the booking state; the backend is authoritative even if the device clock differs.
 
-The submitted review is visible on the barber's profile (`P1-T12`).
+The submitted review appears on the barber's profile under `RULE-REVIEW-08`, newest first in pages of `CFG-PROFILE-REVIEW-PAGE-SIZE`. The profile reads a review page using `list_public_barber_reviews` with `p_barber_id` and a nullable `p_after` cursor. A page returns `{ items: [{ id, rating, text }], nextCursor }`. Exclude hidden reviews and return no reviewer identity or booking details. The shared profile and discovery rating schemas accept the approved 0.5-star minimum.
+
+The review-aware booking read supplies the server evaluation time for prompt display. The owned booking detail also returns the author's saved rating and text for confirmation and duplicate recovery.
 
 Dismissible without penalty, and re-reachable from the booking later while still within any deadline.
 
@@ -6069,13 +6071,15 @@ Dismissible without penalty, and re-reachable from the booking later while still
 - [ ] Submission is disabled while in flight; **a double tap creates one review.**
 - [ ] `409 review_already_exists` shows the existing review.
 - [ ] A form left open past the deadline or an intervening dispute handles `409 review_window_closed` / `409 booking_not_reviewable` and refreshes eligibility.
-- [ ] The submitted review appears on the barber profile.
+- [ ] The submitted review appears on the barber profile. The feed pages newest first, omits hidden reviews and contains no reviewer or booking details.
 - [ ] The prompt is dismissible and the review remains reachable from the booking within the deadline.
 - [ ] Loading, error and success states exist.
 
 **Tests** — prompt visibility per booking outcome; deadline boundaries from completion and eligible admin resolution; a form left open past expiry or an intervening dispute; double submit producing one review; the already-exists path; the review appearing on the profile.
 
-**Out of scope** — the backend (`P4-T14`); barber responses; moderation (`P5-T12`).
+**Out of scope** — changing review creation, eligibility or moderation writes (`P4-T14`); barber responses; moderation UI (`P5-T12`).
+
+**Sync notes** — `P1-T12` hosts the feed, and `P2-T04` and `P2-T06` retain the same public aggregate. `P4-T01` supplies owned reads and `P5-T12` controls visibility through the existing endpoint.
 
 ---
 ## Phase 5 — Admin Dashboard

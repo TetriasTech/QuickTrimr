@@ -5,13 +5,14 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { queryKeys } from '@/lib/query/query-keys';
 
 import type { ClientBookingsApi } from './client-bookings-api';
-import type { ClientBookingDetail } from '@quicktrimr/validation';
 
 const subscribeForeground = (listener: () => void) =>
   focusManager.subscribe(listener);
 const isForeground = () => focusManager.isFocused();
 
-export type ObservedClientBooking = ClientBookingDetail & {
+export type ObservedClientBooking = NonNullable<
+  Awaited<ReturnType<ClientBookingsApi['detail']>>
+> & {
   observedAt: number;
 };
 

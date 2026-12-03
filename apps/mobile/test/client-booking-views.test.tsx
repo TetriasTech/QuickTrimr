@@ -24,6 +24,7 @@ import { Alert } from 'react-native';
 import { clientBookingNextStep } from '../src/features/client-bookings/booking-presentation';
 import { ClientBookingDetailScreen } from '../src/features/client-bookings/client-booking-detail-screen';
 import { ClientBookingsScreen } from '../src/features/client-bookings/client-bookings-screen';
+import { ClientReviewScreen } from '../src/features/client-bookings/client-review-screen';
 import { ReportIssueScreen } from '../src/features/client-bookings/report-issue-screen';
 import { EdgeFunctionError } from '../src/lib/api/invoke-edge-function';
 
@@ -129,6 +130,10 @@ function makeApi() {
     complete: jest.fn<
       ReturnType<ClientBookingsApi['complete']>,
       Parameters<ClientBookingsApi['complete']>
+    >(),
+    createReview: jest.fn<
+      ReturnType<ClientBookingsApi['createReview']>,
+      Parameters<ClientBookingsApi['createReview']>
     >(),
     openDispute: jest
       .fn<
@@ -931,4 +936,274 @@ test('Booking detail keeps loading and retry states while ETA is unavailable', a
   api.detail.mockResolvedValue({ ...booking, status: 'on_the_way' });
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText('ETA unavailable.')).toBeVisible();
+});
+
+const reviewDeadline = '2026-12-15T06:00:00Z';
+const savedReviewId = '5406bbbb-0645-4cf8-8b30-53a58d54a192';
+const reviewEligible: Awaited<ReturnType<ClientBookingsApi['detail']>> = {
+  ...booking,
+  status: 'completed',
+  actions: [],
+  review: { eligible: true, deadline: reviewDeadline, reviewId: null },
+  reviewDeadlineAt: Number.MAX_SAFE_INTEGER,
+  savedReview: null,
+};
+
+async function openReviewScreen(
+  api = makeApi(),
+  detail: Awaited<ReturnType<ClientBookingsApi['detail']>> = reviewEligible,
+) {
+  api.detail.mockResolvedValue(detail);
+  const Provider = wrapper();
+  const onBack = jest.fn();
+  await render(
+    <Provider>
+      <ClientReviewScreen
+        api={api}
+        userId="client"
+        bookingId={booking.id}
+        focused
+        onBack={onBack}
+      />
+    </Provider>,
+  );
+  return { api, onBack };
+}
+
+test('the booking list offers exactly the server-approved prompt and reopens submitted reviews', async () => {
+  const api = makeApi();
+  const onReview = jest.fn();
+  const eligibleResolved = {
+    ...reviewEligible,
+    id: requestId,
+    status: 'admin_resolved' as const,
+  };
+  const alreadyReviewed = {
+    ...booking,
+    status: 'completed' as const,
+    review: {
+      eligible: false,
+      deadline: reviewDeadline,
+      reviewId: savedReviewId,
+    },
+  };
+  api.list.mockResolvedValue({
+    items: [
+      eligibleResolved,
+      alreadyReviewed,
+      {
+        ...booking,
+        id: savedReviewId,
+        status: 'disputed',
+        review: { eligible: false, deadline: null, reviewId: null },
+      },
+    ],
+    nextCursor: null,
+  });
+  const Provider = wrapper();
+  await render(
+    <Provider>
+      <ClientBookingsScreen
+        api={api}
+        focused
+        userId="client"
+        onOpen={jest.fn()}
+        onReview={onReview}
+      />
+    </Provider>,
+  );
+  await fireEvent.press(await screen.findByText('Leave a review'));
+  expect(onReview).toHaveBeenLastCalledWith(requestId);
+  await fireEvent.press(screen.getByText('View review'));
+  expect(onReview).toHaveBeenLastCalledWith(booking.id);
+});
+
+test('the detail prompt disappears at the presentation deadline for an admin-resolved booking', async () => {
+  jest.useFakeTimers();
+  try {
+    const api = makeApi();
+    api.detail.mockResolvedValue({
+      ...reviewEligible,
+      status: 'admin_resolved',
+      reviewDeadlineAt: performance.now() + 10_000,
+    });
+    const Provider = wrapper();
+    await render(
+      <Provider>
+        <ClientBookingDetailScreen
+          api={api}
+          cancellationApi={cancellationApi}
+          userId="client"
+          bookingId={booking.id}
+          focused
+          onReview={jest.fn()}
+        />
+      </Provider>,
+    );
+    expect(await screen.findByText('Leave a review')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(screen.queryByText('Leave a review')).not.toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('rating picker selects all ten values, supports accessibility increments and rejects over-limit text', async () => {
+  const { api, onBack } = await openReviewScreen();
+  await screen.findByText('How was your cut?');
+  await fireEvent.press(screen.getByText('Submit review'));
+  expect(screen.getByText('Choose a star rating.')).toBeOnTheScreen();
+  for (let halfStars = 1; halfStars <= 10; halfStars++) {
+    const value = halfStars / 2;
+    await fireEvent.press(
+      screen.getByTestId(`review-star-${value}`, {
+        includeHiddenElements: true,
+      }),
+    );
+    expect(screen.getByRole('adjustable').props.accessibilityValue.text).toBe(
+      `${value} out of 5 stars`,
+    );
+  }
+  await fireEvent(screen.getByRole('adjustable'), 'accessibilityAction', {
+    nativeEvent: { actionName: 'decrement' },
+  });
+  expect(screen.getByRole('adjustable').props.accessibilityValue.text).toBe(
+    '4.5 out of 5 stars',
+  );
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Share what stood out'),
+    '💈'.repeat(501),
+  );
+  await fireEvent.press(screen.getByText('Submit review'));
+  expect(screen.getByText('501 / 500 characters')).toBeOnTheScreen();
+  expect(screen.getByText('Use 500 characters or fewer.')).toBeOnTheScreen();
+  expect(api.createReview).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('Back to booking'));
+  expect(onBack).toHaveBeenCalledTimes(1);
+});
+
+test('a pending double tap submits once and shows the saved half-star review', async () => {
+  const api = makeApi();
+  let finish!: (
+    receipt: Awaited<ReturnType<ClientBookingsApi['createReview']>>,
+  ) => void;
+  api.createReview.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await openReviewScreen(api);
+  await screen.findByText('Submit review');
+  await fireEvent.press(
+    screen.getByTestId('review-star-4.5', { includeHiddenElements: true }),
+  );
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Share what stood out'),
+    '  Great haircut.  ',
+  );
+  const submit = screen.getByRole('button', { name: 'Submit review' });
+  await act(async () => {
+    await fireEvent.press(submit);
+    await fireEvent.press(submit);
+  });
+  expect(api.createReview).toHaveBeenCalledTimes(1);
+  expect(api.createReview).toHaveBeenCalledWith({
+    bookingId: booking.id,
+    rating: 4.5,
+    text: 'Great haircut.',
+  });
+  await act(async () =>
+    finish({
+      reviewId: savedReviewId,
+      rating: 4.5,
+      barberRating: 4.5,
+      barberRatingCount: 1,
+    }),
+  );
+  expect(await screen.findByText('Review submitted')).toBeOnTheScreen();
+  expect(screen.getByText('Great haircut.')).toBeOnTheScreen();
+});
+
+test('duplicate submission refreshes and shows the original saved review', async () => {
+  const api = makeApi();
+  await openReviewScreen(api);
+  await screen.findByText('Submit review');
+  api.detail.mockResolvedValue({
+    ...reviewEligible,
+    review: {
+      eligible: false,
+      deadline: reviewDeadline,
+      reviewId: savedReviewId,
+    },
+    savedReview: { id: savedReviewId, rating: 0.5, text: 'Original review' },
+  });
+  api.createReview.mockRejectedValue(
+    new EdgeFunctionError(409, { error: 'review_already_exists' }),
+  );
+  await fireEvent.press(
+    screen.getByTestId('review-star-5', { includeHiddenElements: true }),
+  );
+  await fireEvent.press(screen.getByText('Submit review'));
+  expect(await screen.findByText('Your review')).toBeOnTheScreen();
+  expect(screen.getByText('Original review')).toBeOnTheScreen();
+  expect(screen.getByText('0.5 out of 5 stars')).toBeOnTheScreen();
+});
+
+test.each([
+  ['review_window_closed', 'The review window has closed.', reviewDeadline],
+  ['booking_not_reviewable', 'This booking is unavailable for reviews.', null],
+])(
+  'a stale form handles %s and refreshes the booking',
+  async (error, message, deadline) => {
+    const api = makeApi();
+    await openReviewScreen(api);
+    await screen.findByText('Submit review');
+    api.detail.mockResolvedValue({
+      ...booking,
+      review: { eligible: false, deadline, reviewId: null },
+    });
+    api.createReview.mockRejectedValue(new EdgeFunctionError(409, { error }));
+    await fireEvent.press(
+      screen.getByTestId('review-star-3.5', { includeHiddenElements: true }),
+    );
+    await fireEvent.press(screen.getByText('Submit review'));
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+    expect(screen.queryByText('Submit review')).not.toBeOnTheScreen();
+    expect(api.detail.mock.calls.length).toBeGreaterThan(1);
+  },
+);
+
+test('review read failure retries and a failed submission preserves the draft', async () => {
+  const api = makeApi();
+  api.detail.mockRejectedValueOnce(new Error('offline'));
+  api.createReview
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({
+      reviewId: savedReviewId,
+      rating: 2.5,
+      barberRating: 2.5,
+      barberRatingCount: 1,
+    });
+  await openReviewScreen(api);
+  expect(
+    await screen.findByText('Could not check this booking.'),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Try again'));
+  await screen.findByText('Submit review');
+  await fireEvent.press(
+    screen.getByTestId('review-star-2.5', { includeHiddenElements: true }),
+  );
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Share what stood out'),
+    'Draft comment',
+  );
+  await fireEvent.press(screen.getByText('Submit review'));
+  expect(
+    await screen.findByText(/Your rating and comment are still here/),
+  ).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('Draft comment')).toBeOnTheScreen();
+  expect(screen.getByText('2.5 out of 5 stars')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Submit review'));
+  expect(await screen.findByText('Review submitted')).toBeOnTheScreen();
 });

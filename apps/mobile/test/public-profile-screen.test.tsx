@@ -14,6 +14,8 @@ import {
 
 import { PublicBarberProfileScreen } from '../src/features/public-profiles/public-profile-screen';
 
+import type { PublicProfileApi } from '../src/features/public-profiles/public-profile-api';
+
 jest.mock('expo-image', () => ({ Image: () => null }));
 const fixture = API_FIXTURES['get-public-barber-profile'].response;
 const profile = fixture.profile!;
@@ -22,6 +24,10 @@ const page = jest.fn<
   [unknown, AbortSignal]
 >();
 const back = jest.fn();
+const reviews = jest.fn<
+  ReturnType<PublicProfileApi['reviews']>,
+  Parameters<PublicProfileApi['reviews']>
+>();
 const caches: QueryClient[] = [];
 async function mount(barberId = profile.barberId) {
   const cache = new QueryClient({
@@ -36,7 +42,7 @@ async function mount(barberId = profile.barberId) {
       <PublicBarberProfileScreen
         userId="synthetic-client"
         barberId={barberId}
-        api={{ page }}
+        api={{ page, reviews }}
         selectedServiceId={profile.services[0]!.serviceCategoryId}
         photoBaseUrl="http://127.0.0.1:55321"
         onBack={back}
@@ -48,6 +54,7 @@ async function mount(barberId = profile.barberId) {
 beforeEach(() => {
   jest.resetAllMocks();
   page.mockResolvedValue(fixture);
+  reviews.mockResolvedValue({ items: [], nextCursor: null });
 });
 afterEach(async () => {
   await cleanup();
@@ -201,4 +208,46 @@ test('selected service beyond the first page appears immediately with current se
   await cache.invalidateQueries();
   await screen.findByText(/This selected service is no longer available/);
   expect(screen.queryByText('A$46.25')).toBeNull();
+});
+
+test('renders anonymous half-star cards and lets a client move between bounded pages', async () => {
+  const first = {
+    id: 'c4ec042a-be5e-4ded-942d-b454285c6aae',
+    rating: 0.5,
+    text: 'Recent verified review.',
+  };
+  const second = {
+    id: '7081ec02-f330-4f75-b999-e2f4376f5ae1',
+    rating: 4.5,
+    text: 'An older review.',
+  };
+  page.mockResolvedValue({
+    profile: { ...profile, rating: 0.5, ratingCount: 1 },
+  });
+  reviews.mockImplementation(async (cursor) =>
+    cursor === first.id
+      ? { items: [second], nextCursor: null }
+      : { items: [first], nextCursor: first.id },
+  );
+  await mount();
+  expect(await screen.findByText(first.text)).toBeOnTheScreen();
+  expect(screen.getByText('0.5 out of 5 · 1 review')).toBeOnTheScreen();
+  expect(screen.getByLabelText('0.5 out of 5 stars')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Older reviews'));
+  expect(await screen.findByText(second.text)).toBeOnTheScreen();
+  expect(screen.queryByText(first.text)).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Newer reviews'));
+  expect(await screen.findByText(first.text)).toBeOnTheScreen();
+});
+
+test('an anonymous feed read failure retries independently of the service menu', async () => {
+  reviews.mockRejectedValueOnce(new Error('offline'));
+  await mount();
+  expect(await screen.findByText('Could not load reviews.')).toBeOnTheScreen();
+  expect(screen.getByText('Skin Fade')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Try again'));
+  expect(
+    await screen.findByText('Client reviews will appear here.'),
+  ).toBeOnTheScreen();
+  expect(page).toHaveBeenCalledTimes(1);
 });

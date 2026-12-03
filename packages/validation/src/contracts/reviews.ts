@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { nonNegativeIntegerSchema, postgresUuidSchema } from '../primitives.ts';
 import { requestObject } from '../request-object.ts';
 
-const starRatingSchema = z
+export const starRatingSchema = z
   .number()
   .min(reviewStars.min)
   .max(reviewStars.max)
@@ -33,3 +33,9 @@ export const createReviewResponseSchema = z.strictObject({
   barberRatingCount: nonNegativeIntegerSchema.positive(),
 });
 export type CreateReviewResponse = z.infer<typeof createReviewResponseSchema>;
+
+export const savedReviewSchema = z.strictObject({
+  id: postgresUuidSchema,
+  rating: starRatingSchema,
+  text: z.string().nullable(),
+});
