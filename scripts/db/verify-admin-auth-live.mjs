@@ -6,6 +6,10 @@ import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
+  assertClientReadsDenied,
+  verifyAdminClients,
+} from './admin-client-checks.mjs';
+import {
   assertOverviewDenied,
   verifyAdminOverview,
 } from './admin-overview-checks.mjs';
@@ -14,6 +18,8 @@ import { localStatus } from './local-api.mjs';
 
 const status = localStatus();
 const withOverview = process.argv.slice(2).includes('--overview');
+const withClients = process.argv.slice(2).includes('--clients');
+const absentCustomer = randomUUID();
 const origin = 'http://127.0.0.1:3102';
 const adminRoot = resolve(import.meta.dirname, '../../apps/admin');
 const adminRequire = createRequire(resolve(adminRoot, 'package.json'));
@@ -94,6 +100,12 @@ const overview = (token, input) =>
     body: JSON.stringify(input),
   });
 
+const customerRpc = (operation, token, input) =>
+  apiJson(status, '/rest/v1/rpc/' + operation, token, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
 async function audit(actorId) {
   const result = await apiJson(
     status,
@@ -109,8 +121,16 @@ async function audit(actorId) {
 }
 
 async function assertDenied(cookie, expected, redirect) {
+  const paths = withClients
+    ? ['/', '/clients', '/clients/' + absentCustomer]
+    : ['/'];
+  for (const path of paths)
+    await assertPageDenied(path, cookie, expected, redirect);
+}
+
+async function assertPageDenied(path, cookie, expected, redirect) {
   for (const rsc of [false, true]) {
-    const response = await fetch(origin + (rsc ? '/?_rsc' : '/'), {
+    const response = await fetch(origin + path + (rsc ? '?_rsc' : ''), {
       redirect: 'manual',
       signal: AbortSignal.timeout(7000),
       headers: { ...(cookie ? { cookie } : {}), ...(rsc ? { RSC: '1' } : {}) },
@@ -122,7 +142,10 @@ async function assertDenied(cookie, expected, redirect) {
       `${rsc ? 'RSC' : 'HTML'} guard status`,
     );
     assert.ok(
-      !unsafeBody.test(body),
+      !unsafeBody.test(body) &&
+        !/Customer directory|Customer history|displayName|onboardingComplete/.test(
+          body,
+        ),
       'Denied response contains protected data.',
     );
     assert.match(response.headers.get('cache-control') ?? '', /no-store/);
@@ -237,6 +260,8 @@ try {
     const session = await providerLogin(account);
     await assertDenied(session.cookie(), 403);
     if (withOverview) await assertOverviewDenied(overview, session.token);
+    if (withClients)
+      await assertClientReadsDenied(customerRpc, session.token, client.id);
     for (const operation of ['open', 'check', 'close']) {
       const result = await rpc(session.token, operation);
       assert.equal(result.status, 200);
@@ -264,6 +289,15 @@ try {
   if (withOverview) {
     await assertOverviewDenied(overview, undefined);
     await assertOverviewDenied(overview, status.SERVICE_ROLE_KEY);
+  }
+
+  if (withClients) {
+    await assertClientReadsDenied(customerRpc, undefined, client.id);
+    await assertClientReadsDenied(
+      customerRpc,
+      status.SERVICE_ROLE_KEY,
+      client.id,
+    );
   }
 
   browser = await chromium.launch();
@@ -302,7 +336,7 @@ try {
       ),
     'Admin cookies are HttpOnly, Secure and SameSite=Lax.',
   );
-  if (withOverview) {
+  if (withOverview || withClients) {
     const provider = createServerClient(status.API_URL, status.ANON_KEY, {
       cookieOptions: { name: 'quicktrimr-admin-auth' },
       cookies: {
@@ -311,12 +345,23 @@ try {
     });
     const { data } = await provider.auth.getSession();
     assert.ok(data.session, 'Reuse the actual admin browser session.');
-    await verifyAdminOverview({
-      page,
-      overview,
-      token: data.session.access_token,
-      localSql,
-    });
+    if (withOverview)
+      await verifyAdminOverview({
+        page,
+        overview,
+        token: data.session.access_token,
+        localSql,
+      });
+    if (withClients)
+      await verifyAdminClients({
+        page,
+        customerRpc,
+        token: data.session.access_token,
+        localSql,
+        client,
+        barber,
+        admin,
+      });
   }
   const signedIn = await audit(admin.id);
   assert.equal(signedIn.length, 1);
@@ -351,6 +396,8 @@ try {
     const session = await providerLogin(admin);
     await assertDenied(session.cookie(), 403);
     if (withOverview) await assertOverviewDenied(overview, session.token);
+    if (withClients)
+      await assertClientReadsDenied(customerRpc, session.token, client.id);
     const opened = await Promise.all(
       Array.from({ length: 6 }, () => rpc(session.token, 'open')),
     );
@@ -423,6 +470,8 @@ try {
   );
   await assertDenied(ageing.cookie(), 302, '/login?reason=expired');
   if (withOverview) await assertOverviewDenied(overview, ageing.token);
+  if (withClients)
+    await assertClientReadsDenied(customerRpc, ageing.token, client.id);
   const newSignIn = await providerLogin(admin);
   assertRawBody(
     (await rpc(newSignIn.token, 'open')).body,
@@ -438,6 +487,8 @@ try {
   assert.equal(roleChange.status, 200);
   assert.equal(roleChange.body.length, 1);
   await assertDenied(newSignIn.cookie(), 403);
+  if (withClients)
+    await assertClientReadsDenied(customerRpc, newSignIn.token, client.id);
 
   console.log(
     'Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.',

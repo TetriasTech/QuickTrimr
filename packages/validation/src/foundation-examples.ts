@@ -448,6 +448,39 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
   ),
   'admin-update-reliability-state': reliability,
   'admin-update-barber-status': reliability,
+  'admin-list-clients': {
+    request: {
+      valid: { search: 'Example', setup: 'complete' },
+      invalid: [{ search: 42 }, { setup: 'unsupported' }, { afterId: ID }],
+    },
+    response: side({
+      rows: [
+        {
+          reference: ID,
+          displayName: 'Example Customer',
+          joinedAt: AT,
+          onboardingComplete: true,
+        },
+      ],
+      nextCursor: null,
+    }),
+  },
+  'admin-read-client-detail': example(
+    { clientId: ID, section: 'addresses' },
+    {
+      profile: {
+        reference: ID,
+        displayName: 'Example Customer',
+        joinedAt: AT,
+        onboardingComplete: true,
+        email: 'customer@example.invalid',
+        mobile: null,
+      },
+      section: 'addresses',
+      rows: [],
+      nextCursor: null,
+    },
+  ),
   'admin-view-platform-analytics': example(
     { from: AT, to: LATER },
     {

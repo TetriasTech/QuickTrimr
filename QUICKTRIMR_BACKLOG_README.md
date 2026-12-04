@@ -6175,9 +6175,9 @@ owner: Andrew
 phase: 5
 priority: High
 jiraKey: TRIMR-90
-dependsOn: [P0-T17, P1-T02, P1-T04, P1-T05]
+dependsOn: [P0-T17, P1-T02, P1-T04, P1-T05, P3-T01, P4-T14]
 affects: []
-knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, ADR-013]
+knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, ADR-013, RULE-ADMIN-CLIENT-DIRECTORY, RULE-ADMIN-CLIENT-DETAIL, CFG-ADMIN-CLIENT-READS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin, security]
 ```
@@ -6188,20 +6188,20 @@ Client records include home addresses. An admin can see them, and **admin access
 
 **Scope**
 
-A client list with server-side search, filter and pagination, and a detail view: profile, addresses, bookings, payments, disputes and reviews.
+Provide a read-only customer directory and detail page using the existing admin dashboard guard. Apply `RULE-ADMIN-CLIENT-DIRECTORY` and `RULE-ADMIN-CLIENT-DETAIL` to the server projections, filters and audit writes. Keep all pages bounded by `CFG-ADMIN-CLIENT-READS`. Show one independently paged related-record section per detail request.
 
-Read-only. Editing client data is not in scope; a correction goes through a defined process, not an admin typing over a record.
+**API examples**
 
-Addresses shown only in the detail view, not the list — a list of every client's home address on one screen is an unnecessary exposure.
-
-Audit log on viewing a client detail record.
+- `admin-list-clients` accepts `{"search":"Example","setup":"complete"}` and returns `{"rows":[{"reference":"10000000-0000-4000-8000-000000000001","displayName":"Example Customer","joinedAt":"2026-12-01T00:00:00Z","onboardingComplete":true}],"nextCursor":null}`. Submit the search as POST data.
+- `admin-read-client-detail` accepts `{"clientId":"10000000-0000-4000-8000-000000000001","section":"addresses"}` and returns `{"profile":{"reference":"10000000-0000-4000-8000-000000000001","displayName":"Example Customer","email":"example@example.test","mobile":null,"joinedAt":"2026-12-01T00:00:00Z","onboardingComplete":true},"section":"addresses","rows":[],"nextCursor":null}`. Use the same operation for bookings, payments, disputes and reviews, each with its own cursor.
+- Both accept a paired `afterAt` and `afterId` for continuation. Missing dashboard access returns a safe denial. Invalid filters or cursors return 422. A well-formed reference without a customer returns 404. No private data accompanies errors.
 
 **Acceptance criteria**
 
 - [ ] An admin can search, filter and page through clients, all server-side.
 - [ ] The detail view shows profile, addresses, bookings, payments, disputes and reviews.
 - [ ] **Addresses do not appear in the list view**, only in detail.
-- [ ] Viewing a client detail writes an audit log entry.
+- [ ] Every successful directory or detail read writes a minimal audit entry before returning data.
 - [ ] The view is read-only; no edit path exists.
 - [ ] **A non-admin receives no client data in the response body.**
 - [ ] Pagination is server-side; no query returns an unbounded set (`RULE-ADMIN-04`).

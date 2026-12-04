@@ -830,6 +830,30 @@ export const CONTRACT_DETAILS = {
   ),
   'admin-update-barber-status': reliability,
   'admin-update-reliability-state': reliability,
+  'admin-list-clients': user(
+    'P5-T02',
+    [a],
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-04',
+      'RULE-ADMIN-CLIENT-DIRECTORY',
+      'CFG-ADMIN-CLIENT-READS',
+    ],
+    'The authenticated admin_list_clients RPC rechecks dashboard access and audits every successful read. Search by literal case-insensitive name prefix or exact UUID. The list contains only customer reference, display name, join date and setup status. Submit search as POST data.',
+  ),
+  'admin-read-client-detail': user(
+    'P5-T02',
+    [a],
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-04',
+      'RULE-ADMIN-CLIENT-DETAIL',
+      'CFG-ADMIN-CLIENT-READS',
+      'ADR-013',
+    ],
+    'The authenticated admin_read_client_detail RPC rechecks dashboard access and audits every successful read before returning the customer profile and one bounded related-record page. The default section is addresses. Use a matching section and both cursor fields to continue.',
+    [notFound],
+  ),
   'admin-view-platform-analytics': user(
     'P5-T01',
     [a],
