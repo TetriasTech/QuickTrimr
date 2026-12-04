@@ -460,6 +460,13 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
       captureFailedCount: 0,
       acceptedPendingPaymentCount: 0,
       failedPayoutItemCount: 0,
+      range: {
+        from: '2026-11-02',
+        to: '2026-11-02',
+        timezone: 'Australia/Sydney',
+        maxDays: 90,
+      },
+      attention: null,
     },
   ),
 } as const;

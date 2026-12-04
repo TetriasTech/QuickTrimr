@@ -59,6 +59,7 @@ export { REQUEST_DECLINE_REASONS } from './request-decline-reason.ts';
 export type { LocationSource } from './location-source.ts';
 export { assertPostgresEnumValuesMatch } from './postgres-enum-parity.ts';
 export { CLIENT_BOOKING_SEGMENTS } from './client-booking-segments.ts';
+export { ADMIN_OVERVIEW_ATTENTION_KINDS } from './admin-overview-attention-kinds.ts';
 export {
   barberGalleryMaxPhotos,
   reviewMaxPhotos,

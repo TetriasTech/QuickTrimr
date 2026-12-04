@@ -1,4 +1,8 @@
-import { DISPUTE_STATUS_VALUE, EARNING_STATUS_VALUE } from '@quicktrimr/shared';
+import {
+  ADMIN_OVERVIEW_ATTENTION_KINDS,
+  DISPUTE_STATUS_VALUE,
+  EARNING_STATUS_VALUE,
+} from '@quicktrimr/shared';
 import { z } from 'zod';
 
 import {
@@ -10,6 +14,7 @@ import {
   nonEmptyStringSchema,
   nonNegativeIntegerSchema,
   paymentStatusSchema,
+  payoutStatusSchema,
   postgresUuidSchema,
   reliabilityLevelSchema,
   timestampSchema,
@@ -50,7 +55,6 @@ export type UpdateReviewAdminVisibilityResponse = z.infer<
   typeof updateReviewAdminVisibilityResponseSchema
 >;
 
-const dateRangeFields = { from: timestampSchema, to: timestampSchema };
 function orderedRange(
   value: { from?: string | undefined; to?: string | undefined },
   context: z.RefinementCtx,
@@ -283,8 +287,48 @@ export type AdminUpdateBarberStatusResponse = z.infer<
   typeof adminUpdateBarberStatusResponseSchema
 >;
 
-export const adminViewPlatformAnalyticsRequestSchema =
-  requestObject(dateRangeFields).superRefine(orderedRange);
+export const adminOverviewAttentionKindSchema = z.enum(
+  ADMIN_OVERVIEW_ATTENTION_KINDS,
+);
+export type AdminOverviewAttentionKind = z.infer<
+  typeof adminOverviewAttentionKindSchema
+>;
+const overviewBoundarySchema = z.union([z.iso.date(), timestampSchema]);
+const overviewCursorSchema = z.strictObject({
+  reference: postgresUuidSchema,
+  createdAt: timestampSchema,
+});
+export const adminViewPlatformAnalyticsRequestSchema = requestObject({
+  from: overviewBoundarySchema.optional(),
+  to: overviewBoundarySchema.optional(),
+  attention: adminOverviewAttentionKindSchema.optional(),
+  afterAt: timestampSchema.optional(),
+  afterId: postgresUuidSchema.optional(),
+}).superRefine((value, ctx) => {
+  if (value.from === undefined || value.to === undefined) {
+    if (value.from !== value.to)
+      ctx.addIssue({
+        code: 'custom',
+        path: [value.from === undefined ? 'from' : 'to'],
+        message: 'Choose both dates',
+      });
+  } else if (value.from.includes('T') !== value.to.includes('T')) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['to'],
+      message: 'Use matching date formats',
+    });
+  } else orderedRange(value, ctx);
+  if (
+    (value.afterAt === undefined) !== (value.afterId === undefined) ||
+    (value.afterId !== undefined && value.attention === undefined)
+  )
+    ctx.addIssue({
+      code: 'custom',
+      path: ['afterId'],
+      message: 'Invalid attention page',
+    });
+});
 export type AdminViewPlatformAnalyticsRequest = z.infer<
   typeof adminViewPlatformAnalyticsRequestSchema
 >;
@@ -308,6 +352,28 @@ export const adminViewPlatformAnalyticsResponseSchema = z.strictObject({
   captureFailedCount: nonNegativeIntegerSchema,
   acceptedPendingPaymentCount: nonNegativeIntegerSchema,
   failedPayoutItemCount: nonNegativeIntegerSchema,
+  range: z.strictObject({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    timezone: nonEmptyStringSchema,
+    maxDays: z.number().int().positive(),
+  }),
+  attention: z
+    .strictObject({
+      kind: adminOverviewAttentionKindSchema,
+      rows: z.array(
+        overviewCursorSchema.extend({
+          status: z.union([
+            bookingStatusSchema,
+            paymentStatusSchema,
+            disputeStatusSchema,
+            payoutStatusSchema,
+          ]),
+        }),
+      ),
+      nextCursor: overviewCursorSchema.nullable(),
+    })
+    .nullable(),
 });
 export type AdminViewPlatformAnalyticsResponse = z.infer<
   typeof adminViewPlatformAnalyticsResponseSchema

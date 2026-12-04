@@ -6129,24 +6129,24 @@ owner: Andrew
 phase: 5
 priority: High
 jiraKey: TRIMR-89
-dependsOn: [P0-T12, P0-T17, P1-T02]
+dependsOn: [P0-T12, P0-T17, P1-T02, P4-T12]
 affects: []
-knowledgeBase: [RULE-ADMIN-01, RULE-ADMIN-04, ENUM-BOOKING-STATUS, ENUM-DISPUTE-STATUS, ENUM-PAYMENT-STATUS]
-blockedByTbc: []
+knowledgeBase: [RULE-ADMIN-01, RULE-ADMIN-04, ENUM-BOOKING-STATUS, ENUM-DISPUTE-STATUS, ENUM-PAYMENT-STATUS, ENUM-EARNING-STATUS, ENUM-PAYOUT-STATUS, RULE-ADMIN-OVERVIEW-01, RULE-ADMIN-OVERVIEW-02, CFG-ADMIN-OVERVIEW, RULE-DISPUTE-08]
+blockedByTbc: [TBC-ADMIN-OVERVIEW-COUNTS, TBC-ADMIN-OVERVIEW-DRILLDOWNS]
 labels: [quicktrimr, phase-5, admin]
 ```
 
 **Context**
 
-The landing page, and its real job is surfacing what needs attention rather than looking impressive. The counts that matter operationally are the stuck ones: bookings at `accepted_pending_payment` (a capture failed, `RULE-PAY-05`), open disputes holding earnings, and failed payout items.
+The landing page, and its real job is surfacing what needs attention rather than looking impressive. The counts that matter operationally include bookings awaiting capture (`RULE-PAY-05`), open disputes holding earnings, and failed payout items.
 
 **Scope**
 
 An overview with operational counts: clients, barbers, active bookings, open disputes, payments by status, and earnings by status.
 
-**Attention panels** for the states that need a human: bookings stuck at `accepted_pending_payment`, payments at `capture_failed`, open disputes ordered oldest first, and failed payout items — each linking to the filtered list.
+**Attention panels** for bookings at `accepted_pending_payment`, payments at `capture_failed`, open or under-review disputes, and failed payout items. Each links to a bounded, read-only filtered list within the overview, oldest first, with reference, status and creation date (`RULE-ADMIN-OVERVIEW-02`). Keep the latest active dispute notice from `P4-T12`.
 
-A date range filter where relevant.
+A Sydney calendar date filter applies to payment and earning creation dates only. Profile, active booking, active dispute and attention counts reflect current state at all ages (`RULE-ADMIN-OVERVIEW-01`). Use the shared `admin-view-platform-analytics` contract and the server configuration `CFG-ADMIN-OVERVIEW`.
 
 Aggregate queries, filtered and indexed, never counting in the browser (`RULE-ADMIN-04`).
 
@@ -6155,13 +6155,13 @@ Aggregate queries, filtered and indexed, never counting in the browser (`RULE-AD
 - [ ] The overview shows counts for users, barbers, bookings, disputes, payments and earnings by status.
 - [ ] **Attention panels surface stuck states** — `accepted_pending_payment`, `capture_failed`, open disputes, failed payout items — each linking to the filtered list.
 - [ ] Counts come from aggregate queries; no screen fetches rows to count them.
-- [ ] A date range filter applies where relevant.
+- [ ] The Sydney date range filters only the payment and earning status breakdowns at the approved bounds.
 - [ ] Admin-only access enforced server-side; a non-admin request returns no data in the body.
 - [ ] Loading, error and empty states exist.
 
 **Tests** — non-admin request asserted on the raw body for absence of counts; attention panels populated from seed data; query plans asserted as aggregates.
 
-**Out of scope** — deep analytics (`P6-T04`); the individual lists.
+**Out of scope** — deep analytics (`P6-T04`); full operational lists and details (`P5-T04`, `P5-T06`, `P5-T09`, `P5-T10`); state changes and provider calls.
 
 ---
 

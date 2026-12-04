@@ -386,9 +386,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P5-T01. Caller: **user**. Roles: admin.
 
-Rules: `RULE-ADMIN-01`, `RULE-ADMIN-04`.
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-04`, `RULE-ADMIN-OVERVIEW-01`, `RULE-ADMIN-OVERVIEW-02`, `CFG-ADMIN-OVERVIEW`.
 
-Server-authorized aggregate counts for the validated date interval, indexed queries not browser counts or full-table downloads. No PII in the aggregate response.
+Implemented by the authenticated admin_view_platform_analytics RPC. Omit dates for the server default. Supply inclusive Sydney calendar days or a half-open timestamp interval to filter payment and earning counts by creation time. Attention stays unfiltered by date. The optional attention page is oldest first and contains only reference, status and creation time.
 
 Shared request schema: `adminViewPlatformAnalyticsRequestSchema`.
 Shared response schema: `adminViewPlatformAnalyticsResponseSchema`.
@@ -425,7 +425,14 @@ Request (decoded envelope only for Stripe):
   ],
   "captureFailedCount": 0,
   "acceptedPendingPaymentCount": 0,
-  "failedPayoutItemCount": 0
+  "failedPayoutItemCount": 0,
+  "range": {
+    "from": "2026-11-02",
+    "to": "2026-11-02",
+    "timezone": "Australia/Sydney",
+    "maxDays": 90
+  },
+  "attention": null
 }
 ```
 
