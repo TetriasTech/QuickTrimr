@@ -2678,7 +2678,7 @@ priority: High
 jiraKey: TRIMR-41
 dependsOn: [P0-D01, P1-T06, P1-T10]
 affects: [P1-T12, P2-T04, P2-T08, P5-T03]
-knowledgeBase: [ADR-009, ADR-013, RULE-SERVICE-02, RULE-SERVICE-04, RULE-SERVICE-05, RULE-ONBOARD-04, RULE-SERVICE-06]
+knowledgeBase: [ADR-009, ADR-013, RULE-SERVICE-02, RULE-SERVICE-04, RULE-SERVICE-05, RULE-ONBOARD-04, RULE-SERVICE-06, RULE-BARBER-SERVICE-PHOTO-01]
 blockedByTbc: []
 labels: [quicktrimr, phase-1, mobile, database]
 ```
@@ -2692,6 +2692,8 @@ Prices are integer cents. A price entry field is the single most likely place a 
 **Scope**
 
 A screen in the barber journey listing active categories with a toggle and a price field per category.
+
+An active saved service can show one replaceable photo managed from the barber's Profile tab. The upload verifies service ownership and normalizes the image before storage (`RULE-BARBER-SERVICE-PHOTO-01`).
 
 `upsert-barber-service` and `archive-barber-service` Edge Functions. A barber may only write their own rows.
 
@@ -2762,7 +2764,7 @@ priority: Medium
 jiraKey: TRIMR-42
 dependsOn: [P0-D01, P1-T10, P1-T11]
 affects: [P2-T06, P2-T09, P4-T15]
-knowledgeBase: [RULE-ONBOARD-05, RULE-ONBOARD-04, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-BARBER-PHOTO-01, CFG-BARBER-PHOTO-LIMITS, RULE-REVIEW-04]
+knowledgeBase: [RULE-ONBOARD-05, RULE-ONBOARD-04, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-BARBER-PHOTO-01, CFG-BARBER-PHOTO-LIMITS, RULE-REVIEW-04, RULE-BARBER-SERVICE-PHOTO-01]
 blockedByTbc: []
 labels: [quicktrimr, phase-1, mobile]
 ```
@@ -2776,6 +2778,8 @@ The rating aggregate appears here but reviews do not exist until Phase 4, so thi
 **Scope**
 
 A barber profile screen in the client journey: photo, display name, bio, years of experience, services with prices, approximate area, and rating aggregate.
+
+An active service in the public menu can include an expiring signed photo. A missing photo leaves its service and price visible (`RULE-BARBER-SERVICE-PHOTO-01`).
 
 Data comes from the **public projection** defined in `P1-T06` (`RULE-ONBOARD-05`). This screen must not have a query path to private fields.
 
@@ -3126,7 +3130,7 @@ priority: Highest
 jiraKey: TRIMR-47
 dependsOn: [P0-D01, P0-D04, P0-D06, P1-T09, P1-T11, P2-T01]
 affects: [P2-T05, P2-T06, P2-T07, P2-T09]
-knowledgeBase: [ADR-008, RULE-DISCOVERY-01, RULE-DISCOVERY-02, RULE-DISCOVERY-03, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-ONBOARD-04, RULE-SERVICE-05, RULE-RELY-06, CFG-RELIABILITY-SEARCH-PENALTY, RULE-SERVICE-06, RULE-DISCOVERY-06, CFG-DISCOVERY-RADIUS-KM, CFG-DISCOVERY-PAGE-SIZE, CFG-DISCOVERY-DISTANCE-BANDS]
+knowledgeBase: [ADR-008, RULE-DISCOVERY-01, RULE-DISCOVERY-02, RULE-DISCOVERY-03, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-ONBOARD-04, RULE-SERVICE-05, RULE-RELY-06, CFG-RELIABILITY-SEARCH-PENALTY, RULE-SERVICE-06, RULE-DISCOVERY-06, CFG-DISCOVERY-RADIUS-KM, CFG-DISCOVERY-PAGE-SIZE, CFG-DISCOVERY-DISTANCE-BANDS, RULE-DISCOVERY-08]
 blockedByTbc: []
 labels: [quicktrimr, phase-2, backend, maps, security]
 ```
@@ -3152,6 +3156,8 @@ Response carries the **public projection only** (`RULE-ONBOARD-05`), at the prec
 Ordering documented and deliberate: per `CFG-RELIABILITY-SEARCH-PENALTY`, otherwise eligible restricted barbers follow non-restricted barbers in both booking types, before normal deterministic distance/price/rating ordering within each group. Apply that ordering in the bounded database query before pagination, never re-sort a fetched page or expose private offence history in public results.
 
 **Readiness clarification (2026-11-20):** Andrew approved Option A in `RULE-DISCOVERY-06`: independent client radius 1–50 km inclusive/fractional; integer pages 1–50 with omitted-limit default 20; restricted-last, distance ascending, price ascending, rating descending (unrated last), rating count descending, barber ID ascending. Read bounds and the existing distance bands from the cited config. Live pages recheck eligibility; stable traversal is guaranteed for unchanged data, and refresh restarts after live changes. No snapshot lifetime is invented. Encrypt/authenticate any cursor carrying private sort keys; bind it to the verified client and search inputs. Scheduled uses the same endpoint with `bookingType: "scheduled"` and the existing `scheduledFor` timestamp field, returns `availableUntil: null`, and searches configured coverage rather than a live session. It does not claim calendar/slot availability. Current public profiles remain unrated (`rating: null`, `ratingCount: 0`) until Phase 4 owns review storage/aggregation; do not invent review scores here. All six dependencies are Done; the TBC is resolved in place. Filter/list/map/booking-draft consumers must use this policy and preserve cursor opacity.
+
+**Discover homepage** — Apply `RULE-DISCOVERY-08` to `search-available-now-barbers/browse`. Resolve the verified client's saved address on the server, filter by barber name or offered service, and return separate Top rated and Near you sections with signed profile photos. Apply the optional Now or Later choice in both rankings. Show results in lists.
 
 **Contract example** — `search-available-now-barbers`
 
@@ -3341,6 +3347,8 @@ knowledgeBase: [ADR-004, ADR-008, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-DISCOVERY-0
 blockedByTbc: [TBC-DISCOVERY-MAP-POLICY]
 labels: [quicktrimr, phase-2, mobile, maps, security]
 ```
+
+**Retired on 2026-12-04** — Andrew removed the map from client barber discovery. This ticket records the original implementation under `RULE-DISCOVERY-07`.
 
 **Context**
 
@@ -6925,7 +6933,7 @@ priority: High
 jiraKey: null
 dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P6-T01]
 affects: []
-knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06]
+knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, backend, notifications]
 ```
@@ -6982,6 +6990,8 @@ Copy compliant with `RULE-COPY-01` — nothing implying a charge that is only a 
 - [ ] The helper is reused by every triggering ticket rather than reimplemented.
 
 **Tests** — payload content asserted per type for absence of personal data; a forced send failure leaving the state change committed; duplicate trigger producing one logical notification; every `RULE-NOTIF-01` event covered; crash after state commit before dispatch, missing dispatch work and interrupted claims; repeated concurrent dispatch; stopped-cron heartbeat/oldest-unsent alerts and worker API denial; no business-state rollback on push failure.
+
+The Discover bell opens the client booking updates defined in `RULE-NOTIF-05`. Its read model uses committed booking and request state independently of this ticket's push delivery.
 
 **Out of scope** — token registration (`P6-T01`); notification preferences; SMS and email.
 

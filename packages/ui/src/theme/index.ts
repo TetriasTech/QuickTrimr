@@ -1,3 +1,9 @@
+import {
+  createContext,
+  createElement,
+  useContext,
+  type PropsWithChildren,
+} from 'react';
 import { useColorScheme } from 'react-native';
 
 import brand from './brand.json';
@@ -32,6 +38,21 @@ const themes = {
   },
 };
 export const theme = themes.light;
+const AppearanceContext = createContext<keyof typeof themes | null>(null);
+
+export function ThemeProvider({
+  appearance,
+  children,
+}: PropsWithChildren<{ appearance: keyof typeof themes | null }>) {
+  return createElement(
+    AppearanceContext.Provider,
+    { value: appearance },
+    children,
+  );
+}
+
 export function useTheme() {
-  return themes[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const appearance = useContext(AppearanceContext);
+  const system = useColorScheme();
+  return themes[appearance ?? (system === 'dark' ? 'dark' : 'light')];
 }

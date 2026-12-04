@@ -1,5 +1,8 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
+
 import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
 import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
+import { queryKeys } from '@/lib/query/query-keys';
 
 import type {
   ClientAddressCandidate,
@@ -40,4 +43,27 @@ export async function clientAddressOperation<Action extends AddressOperation>(
   if (result.operation !== request.operation)
     throw new Error('Unexpected address response.');
   return result as AddressResult<Action>;
+}
+
+export function useClientAddresses(
+  supabase: SupabaseClient,
+  userId: string,
+  enabled = true,
+) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.addresses.list(userId),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      clientAddressOperation<'list'>(
+        supabase,
+        userId,
+        pageParam
+          ? { operation: 'list', after: pageParam }
+          : { operation: 'list' },
+        signal,
+      ),
+    getNextPageParam: (page) => page.nextCursor,
+    enabled,
+    retry: false,
+  });
 }

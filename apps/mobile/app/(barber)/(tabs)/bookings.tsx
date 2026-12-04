@@ -1,5 +1,5 @@
 import { Card, Button, StatusBadge, useTheme } from '@quicktrimr/ui';
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { Text } from 'react-native';
 
@@ -52,38 +52,27 @@ export default function BarberBookingsRoute() {
   const focused = useIsFocused();
   const router = useRouter();
   const api = userId ? barberBookingsApi(supabase, userId) : null;
-  return (
-    <>
-      <Stack.Screen
-        options={{
-          title: 'Bookings',
-          headerShown: true,
-          headerBackButtonDisplayMode: 'minimal',
-        }}
-      />
-      {userId && api ? (
-        <BookingList
-          key={userId}
-          focused={focused}
-          keyForSegment={(segment) =>
-            queryKeys.bookings.barberList(userId, segment)
+  return userId && api ? (
+    <BookingList
+      key={userId}
+      focused={focused}
+      keyForSegment={(segment) =>
+        queryKeys.bookings.barberList(userId, segment)
+      }
+      load={api.list}
+      rowKey={(booking) => booking.id}
+      renderRow={(booking) => (
+        <BookingCard
+          booking={booking}
+          onOpen={() =>
+            router.push({
+              pathname: '/(barber)/bookings/[bookingId]',
+              params: { bookingId: booking.id },
+            })
           }
-          load={api.list}
-          rowKey={(booking) => booking.id}
-          renderRow={(booking) => (
-            <BookingCard
-              booking={booking}
-              onOpen={() =>
-                router.push({
-                  pathname: '/(barber)/bookings/[bookingId]',
-                  params: { bookingId: booking.id },
-                })
-              }
-            />
-          )}
-          emptyMessages={emptyMessages}
         />
-      ) : null}
-    </>
-  );
+      )}
+      emptyMessages={emptyMessages}
+    />
+  ) : null;
 }

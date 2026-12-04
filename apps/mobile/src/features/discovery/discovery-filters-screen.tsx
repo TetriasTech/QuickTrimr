@@ -1,11 +1,4 @@
-import { Host, Picker } from '@expo/ui';
-import DateTimePicker from '@expo/ui/community/datetime-picker';
-import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  scheduledTimeIssue,
-  schedulingWindow,
-  discoveryRadiusIssue,
-} from '@quicktrimr/domain';
+import { scheduledTimeIssue, discoveryRadiusIssue } from '@quicktrimr/domain';
 import { BOOKING_TYPE_VALUE } from '@quicktrimr/shared';
 import {
   Button,
@@ -14,22 +7,19 @@ import {
   ErrorState,
   LoadingState,
   Screen,
-  TextInput,
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
-import { discoveryRadiusFormSchema } from '@quicktrimr/validation';
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, ScrollView, Text, View } from 'react-native';
 
 import { ClientAddressesScreen } from '@/features/addresses/client-addresses-screen';
-import { SignOutButton } from '@/features/auth/screens/sign-out-button';
+import { RadiusSlider } from '@/features/locations/radius-slider';
 import { SERVICE_CATALOGUE_PAGE_SIZE } from '@/features/services/service-catalogue';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
@@ -37,8 +27,8 @@ import { queryKeys } from '@/lib/query/query-keys';
 import { useBookingDraftStore } from '@/stores/booking-draft-store';
 
 import { discoveryApi } from './discovery-api';
-import { DiscoveryMapScreen } from './discovery-map-screen';
 import { DiscoveryResultsList } from './discovery-results-list';
+import { RequestedTimeField } from './requested-time-field';
 
 import type { BookingDraftValues } from '@/stores/booking-draft-store';
 import type {
@@ -54,7 +44,6 @@ function radiusIssue(radius: number, inputs: DiscoveryFilters) {
 export function DiscoveryFiltersScreen({
   userId,
   onManageAddresses,
-  onViewBookings,
   onViewLatestRequest,
   onSelectBarber,
   photoBaseUrl,
@@ -62,7 +51,6 @@ export function DiscoveryFiltersScreen({
   userId: string;
   photoBaseUrl: string;
   onManageAddresses: () => void;
-  onViewBookings?: () => void;
   onViewLatestRequest?: () => void;
   onSelectBarber: (barberId: string, serviceCategoryId: string) => void;
 }) {
@@ -90,17 +78,6 @@ export function DiscoveryFiltersScreen({
     null,
   );
   const [filtersOpen, setFiltersOpen] = useState(true);
-  const [view, setView] = useState<'list' | 'map'>('list');
-  const [areaId, setAreaId] = useState<string | null>(null);
-  const [picker, setPicker] = useState<'date' | 'time' | null>(null);
-  const form = useForm<{ radius: string }>({
-    resolver: zodResolver(discoveryRadiusFormSchema),
-    mode: 'onBlur',
-    defaultValues: {
-      radius: draft.radiusKm === null ? '' : String(draft.radiusKm),
-    },
-  });
-  const radiusText = useWatch({ control: form.control, name: 'radius' });
   const key = queryKeys.discovery.inputs(userId, draft.selectedAddressId);
   const inputs = useQuery({
     queryKey: key,
@@ -137,23 +114,23 @@ export function DiscoveryFiltersScreen({
           data.scheduling,
         )
       : null;
-  const radiusError = data ? radiusIssue(Number(radiusText), data) : undefined;
+  const radiusError =
+    data && draft.radiusKm !== null
+      ? radiusIssue(draft.radiusKm, data)
+      : undefined;
   const categoryValid = categories.some(
     (c) => c.id === draft.selectedServiceCategoryId,
   );
-  const complete = !!(
+  const readyToSearch = !!(
     !inputs.isError &&
     !catalogue.isError &&
     data?.address &&
     draft.selectedBookingType &&
     categoryValid &&
-    draft.radiusKm !== null &&
-    Number(radiusText) === draft.radiusKm &&
-    !radiusError &&
     !scheduleIssue
   );
+  const complete = readyToSearch && draft.radiusKm !== null && !radiusError;
   function change(values: Partial<BookingDraftValues>) {
-    setAreaId(null);
     cache
       .invalidateQueries({
         queryKey: queryKeys.discovery.all,
@@ -299,8 +276,6 @@ export function DiscoveryFiltersScreen({
         <Button label="Service addresses" onPress={onManageAddresses} />
       </Screen>
     );
-  const window = schedulingWindow(serverNow, data.scheduling);
-  const selectedDate = new Date(draft.scheduledFor ?? window.minimum);
   const fieldError =
     search.error instanceof EdgeFunctionError
       ? search.error.response.fields
@@ -320,54 +295,23 @@ export function DiscoveryFiltersScreen({
     if (!restarting.current && search.hasNextPage && !search.isFetching)
       search.fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
   };
-  if (view === 'map' && !filtersOpen && complete && data.address)
-    return (
-      <DiscoveryMapScreen
-        key={JSON.stringify(filterKey)}
-        point={data.address.point}
-        results={results}
-        refreshIntervalMs={data.map.refreshIntervalMs}
-        serviceName={serviceName}
-        loading={search.isPending && search.fetchStatus !== 'paused'}
-        refreshing={
-          isRestarting || (search.isRefetching && !search.isFetchingNextPage)
-        }
-        error={searchError}
-        hasNextPage={!!search.hasNextPage}
-        fetchingNextPage={search.isFetchingNextPage}
-        onRefresh={restart}
-        onMore={loadMore}
-        onSelectArea={(id) => {
-          setAreaId(id);
-          setView('list');
-        }}
-        onList={() => {
-          setAreaId(null);
-          setView('list');
-        }}
-        onFilters={() => setFiltersOpen(true)}
-      />
-    );
   const header =
     filtersOpen || !complete ? (
       <View style={{ gap: spacing.lg }}>
         <View style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
-          <Text style={typography.eyebrow}>GOOD GROOMING. YOUR PLACE.</Text>
-          <Text accessibilityRole="header" style={typography.display}>
-            Your next great cut.
+          <Text style={typography.caption}>Service address</Text>
+          <Button
+            label={data.address?.label ?? 'Choose service address'}
+            accessibilityLabel="Choose service address"
+            style={{ alignSelf: 'flex-start' }}
+            variant="secondary"
+            size="small"
+            onPress={() => setAddressPicker('list')}
+          />
+          <Text accessibilityRole="header" style={typography.hero}>
+            Find your{'\n'}
+            <Text style={{ color: colors.accent }}>fresh cut.</Text>
           </Text>
-          <Text style={typography.subhead}>
-            Find a barber who fits your day.
-          </Text>
-          {onViewBookings ? (
-            <Button
-              label="Bookings"
-              size="small"
-              variant="secondary"
-              style={{ alignSelf: 'flex-start' }}
-              onPress={onViewBookings}
-            />
-          ) : null}
         </View>
         <View
           style={{
@@ -387,7 +331,7 @@ export function DiscoveryFiltersScreen({
               }}
             />
           ) : null}
-          <FilterSection label="01 / WHEN">
+          <FilterSection label="When">
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               {[
                 {
@@ -416,13 +360,12 @@ export function DiscoveryFiltersScreen({
                         ? { scheduledFor: null }
                         : {}),
                     });
-                    setPicker(null);
                   }}
                 />
               ))}
             </View>
           </FilterSection>
-          <FilterSection label="02 / YOUR SERVICE">
+          <FilterSection label="Service">
             {!catalogue.data ? (
               <>
                 {catalogue.error ? (
@@ -448,24 +391,29 @@ export function DiscoveryFiltersScreen({
               />
             ) : (
               <>
-                <Host seedColor={colors.accent} matchContents>
-                  <Picker
-                    testID="service-category"
-                    selectedValue={draft.selectedServiceCategoryId ?? ''}
-                    onValueChange={(id) =>
-                      change({ selectedServiceCategoryId: String(id) || null })
-                    }
-                  >
-                    <Picker.Item value="" label="Choose a service" />
-                    {categories.map((c) => (
-                      <Picker.Item
-                        key={c.id}
-                        value={c.id}
-                        label={c.displayName}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: spacing.sm }}
+                >
+                  {categories.map((category) => {
+                    const selected =
+                      draft.selectedServiceCategoryId === category.id;
+                    return (
+                      <Button
+                        key={category.id}
+                        label={category.displayName}
+                        size="small"
+                        variant={selected ? 'primary' : 'secondary'}
+                        accessibilityState={{ selected }}
+                        onPress={() => {
+                          if (!selected)
+                            change({ selectedServiceCategoryId: category.id });
+                        }}
                       />
-                    ))}
-                  </Picker>
-                </Host>
+                    );
+                  })}
+                </ScrollView>
                 {!categoryValid && draft.selectedServiceCategoryId ? (
                   <Text accessibilityRole="alert">
                     Choose a currently listed service, or load more services.
@@ -491,106 +439,36 @@ export function DiscoveryFiltersScreen({
               </>
             )}
           </FilterSection>
-          <FilterSection label="03 / YOUR PLACE">
-            <Text selectable style={typography.body}>
-              {data.address?.label ??
-                'Choose where the service should take place.'}
-            </Text>
-            <Button
-              label="Choose service address"
-              variant="secondary"
-              onPress={() => setAddressPicker('list')}
-            />
+          <FilterSection>
             <Button
               label="Use current location"
               variant="ghost"
               onPress={() => setAddressPicker('current')}
             />
-            <Text style={typography.caption}>
-              Confirm and save an address before searching. You can also enter
-              it manually.
-            </Text>
           </FilterSection>
           <FilterSection>
-            <Controller
-              control={form.control}
-              name="radius"
-              render={({ field, fieldState }) => (
-                <TextInput
-                  label="Search radius (km)"
-                  keyboardType="decimal-pad"
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  onBlur={() => {
-                    field.onBlur();
-                    const value = Number(form.getValues('radius'));
-                    change({
-                      radiusKm:
-                        Number.isFinite(value) &&
-                        form.getValues('radius').trim()
-                          ? value
-                          : null,
-                    });
-                  }}
-                  error={
-                    fieldState.error?.message ??
-                    (fieldState.isTouched || field.value.trim()
-                      ? radiusError
-                      : undefined) ??
-                    fieldError?.radiusKm
-                  }
-                />
-              )}
+            <RadiusSlider
+              label="Search radius"
+              min={data.radiusKm.min}
+              max={data.radiusKm.max}
+              value={
+                radiusError
+                  ? data.radiusKm.min
+                  : (draft.radiusKm ?? data.radiusKm.min)
+              }
+              onCommit={(radiusKm) => change({ radiusKm })}
+              error={fieldError?.radiusKm}
             />
-            <Text style={typography.caption}>
-              Choose {data.radiusKm.min}–{data.radiusKm.max} km. Fractions are
-              allowed.
-            </Text>
           </FilterSection>
           {draft.selectedBookingType === BOOKING_TYPE_VALUE.SCHEDULED ? (
             <FilterSection label="REQUESTED DATE & TIME">
-              <Text selectable style={typography.body}>
-                {draft.scheduledFor
-                  ? new Date(draft.scheduledFor).toLocaleString()
-                  : 'Choose a requested date and time.'}
-              </Text>
-              <Text style={typography.caption}>
-                This is a requested time. The barber confirms availability by
-                accepting your request.
-              </Text>
-              <Button
-                label="Choose requested date"
-                variant="secondary"
-                onPress={() => setPicker('date')}
+              <RequestedTimeField
+                serverNow={serverNow}
+                scheduling={data.scheduling}
+                value={draft.scheduledFor}
+                error={scheduleIssue ?? fieldError?.scheduledFor}
+                onChange={(scheduledFor) => change({ scheduledFor })}
               />
-              <Button
-                label="Choose requested time"
-                variant="secondary"
-                onPress={() => setPicker('time')}
-              />
-              {picker ? (
-                <DateTimePicker
-                  testID="requested-picker"
-                  mode={picker}
-                  value={selectedDate}
-                  minimumDate={new Date(window.minimum)}
-                  maximumDate={new Date(window.maximum)}
-                  onDismiss={() => setPicker(null)}
-                  onValueChange={(_event, date) => {
-                    change({ scheduledFor: date.toISOString() });
-                    setPicker(null);
-                  }}
-                />
-              ) : null}
-              {(scheduleIssue ?? fieldError?.scheduledFor) ? (
-                <Text
-                  selectable
-                  accessibilityRole="alert"
-                  style={{ color: colors.danger }}
-                >
-                  {scheduleIssue ?? fieldError?.scheduledFor}
-                </Text>
-              ) : null}
               {scheduleIssue ? (
                 <Button
                   label="Try Available Now"
@@ -600,7 +478,6 @@ export function DiscoveryFiltersScreen({
                       selectedBookingType: BOOKING_TYPE_VALUE.AVAILABLE_NOW,
                       scheduledFor: null,
                     });
-                    setPicker(null);
                   }}
                 />
               ) : null}
@@ -620,8 +497,9 @@ export function DiscoveryFiltersScreen({
         <Button
           size="large"
           label="Show barbers"
-          disabled={!complete || inputs.isError || catalogue.isError}
+          disabled={!readyToSearch}
           onPress={() => {
+            if (!complete) change({ radiusKm: data.radiusKm.min });
             setFiltersOpen(false);
             listRef.current?.scrollToOffset({ offset: 0, animated: true });
           }}
@@ -629,9 +507,8 @@ export function DiscoveryFiltersScreen({
       </View>
     ) : (
       <View style={{ gap: spacing.md, paddingVertical: spacing.md }}>
-        <Text style={typography.eyebrow}>A CUT ABOVE, CLOSE BY</Text>
         <Text accessibilityRole="header" style={typography.display}>
-          Barbers for you.
+          Barbers near you
         </Text>
         <Text style={typography.body}>
           {
@@ -645,30 +522,6 @@ export function DiscoveryFiltersScreen({
             ? 'Available Now'
             : `Requested ${new Date(draft.scheduledFor!).toLocaleString()}`}
         </Text>
-        {areaId ? (
-          <Text style={typography.subhead}>
-            Showing loaded matches in{' '}
-            {results.find((r) => r.approximateArea.id === areaId)
-              ?.approximateArea.label ?? 'the selected area'}
-            .
-          </Text>
-        ) : null}
-        <Button
-          label={areaId ? 'Back to map' : 'View map'}
-          variant="secondary"
-          onPress={() => {
-            setAreaId(null);
-            setView('map');
-          }}
-        />
-        {areaId ? (
-          <Button
-            label="Show all loaded results"
-            variant="ghost"
-            size="small"
-            onPress={() => setAreaId(null)}
-          />
-        ) : null}
         <Button
           label="Change filters"
           size="small"
@@ -713,25 +566,11 @@ export function DiscoveryFiltersScreen({
                 onPress={onViewLatestRequest}
               />
             ) : null}
-            <SignOutButton />
           </View>
         </>
       }
-      results={
-        areaId
-          ? results.filter((r) => r.approximateArea.id === areaId)
-          : results
-      }
-      autoLoadMore={areaId === null}
-      emptyMessage={
-        areaId
-          ? 'No loaded matches remain in this area. Return to the map, refresh or load more results.'
-          : undefined
-      }
-      serviceName={
-        categories.find((c) => c.id === draft.selectedServiceCategoryId)
-          ?.displayName ?? ''
-      }
+      results={results}
+      serviceName={serviceName}
       bookingType={draft.selectedBookingType}
       photoBaseUrl={photoBaseUrl}
       complete={complete}
@@ -746,10 +585,7 @@ export function DiscoveryFiltersScreen({
       onRefresh={refresh}
       onMore={loadMore}
       onSelect={selectBarber}
-      onWidenRadius={() => {
-        form.setValue('radius', '');
-        edit({ radiusKm: null });
-      }}
+      onWidenRadius={() => edit({})}
       onChangeService={() => edit({ selectedServiceCategoryId: null })}
       onTryScheduled={() =>
         edit({

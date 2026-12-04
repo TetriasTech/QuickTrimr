@@ -1,11 +1,21 @@
-import { serviceCategoryListSchema } from '@quicktrimr/validation';
+import {
+  browseDiscoveryRequestSchema,
+  browseDiscoveryResponseSchema,
+  DISCOVERY_BROWSE_ROUTE,
+  errorResponseSchema,
+  serviceCategoryListSchema,
+} from '@quicktrimr/validation';
 
 import { SERVICE_CATALOGUE_PAGE_SIZE } from '@/features/services/service-catalogue';
-import { invokeEdgeFunction } from '@/lib/api/invoke-edge-function';
+import {
+  EdgeFunctionError,
+  invokeEdgeFunction,
+} from '@/lib/api/invoke-edge-function';
 import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 
 import type {
   ContractRequest,
+  DiscoveryBrowseFilters,
   SearchAvailableNowBarbersRequest,
 } from '@quicktrimr/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -33,6 +43,23 @@ export function discoveryApi(supabase: SupabaseClient, userId: string) {
       invoke('get-discovery-filters', addressId ? { addressId } : {}, signal),
     search: (input: SearchAvailableNowBarbersRequest, signal: AbortSignal) =>
       invoke('search-available-now-barbers', input, signal),
+    async browse(input: DiscoveryBrowseFilters, signal: AbortSignal) {
+      const current = await session(signal);
+      const result = await supabaseEdgeTransport(
+        supabase,
+        current.access_token,
+        signal,
+      ).invoke(DISCOVERY_BROWSE_ROUTE, {
+        body: browseDiscoveryRequestSchema.parse(input),
+      });
+      await session(signal);
+      if (result.status !== 200)
+        throw new EdgeFunctionError(
+          result.status,
+          errorResponseSchema.parse(result.body),
+        );
+      return browseDiscoveryResponseSchema.parse(result.body);
+    },
     async categories(offset: number, signal: AbortSignal) {
       await session(signal);
       const r = await supabase

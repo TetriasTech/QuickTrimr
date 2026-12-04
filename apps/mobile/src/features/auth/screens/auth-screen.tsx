@@ -2,6 +2,7 @@ import { USER_ROLE_VALUE } from '@quicktrimr/shared';
 import {
   BrandLockup,
   Button,
+  Card,
   Screen,
   TextInput,
   spacing,
@@ -20,18 +21,22 @@ import { WelcomeScreen } from '@/brand/welcome-screen';
 import { authFailure, authMessages } from '@/features/auth/auth-errors';
 import { useMobileSession } from '@/features/session/session-provider';
 import { createRecoverySupabase } from '@/lib/api/supabase';
+import { mobileEnv } from '@/lib/env';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 type Mode =
   | 'sign-in'
+  | 'choose-role'
   | 'sign-up'
   | 'confirm-email'
   | 'forgot-password'
   | 'verify-reset'
   | 'new-password';
 
-const titles: Record<Mode, string> = {
+type FormMode = Exclude<Mode, 'choose-role'>;
+
+const titles: Record<FormMode, string> = {
   'sign-in': 'Sign in',
   'sign-up': 'Create an account',
   'confirm-email': 'Confirm your email',
@@ -40,7 +45,7 @@ const titles: Record<Mode, string> = {
   'new-password': 'Choose a new password',
 };
 
-const actions: Record<Mode, string> = {
+const actions: Record<FormMode, string> = {
   'sign-in': 'Sign in',
   'sign-up': 'Create account',
   'confirm-email': 'Confirm email',
@@ -54,6 +59,9 @@ export function AuthScreen() {
   const { supabase } = useMobileSession();
   const [entered, setEntered] = useState(false);
   const [mode, setMode] = useState<Mode>('sign-in');
+  const [roleSelectionFrom, setRoleSelectionFrom] = useState<
+    'welcome' | 'sign-in'
+  >('welcome');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -78,8 +86,15 @@ export function AuthScreen() {
     if (next !== 'new-password') recovery.current = null;
   }
 
+  function chooseRoleFrom(source: 'welcome' | 'sign-in') {
+    setRoleSelectionFrom(source);
+    setRole(undefined);
+    transition('choose-role');
+    setEntered(true);
+  }
+
   async function submit() {
-    if (submitting.current) return;
+    if (submitting.current || mode === 'choose-role') return;
     setError('');
     setStatus('');
     const validatedEmail = authEmailSchema.safeParse(email);
@@ -114,6 +129,7 @@ export function AuthScreen() {
           });
           if (failure) {
             const reason = authFailure(failure);
+            setEmail(address);
             setNeedsConfirmation(reason === 'email_not_confirmed');
             setError(authMessages[reason]);
           }
@@ -126,11 +142,10 @@ export function AuthScreen() {
             options: { data: { signup_role: role } },
           });
           if (result.error) setError(authMessages[authFailure(result.error)]);
-          else if (!result.data.session)
-            transition(
-              'confirm-email',
-              'Enter the confirmation code sent to your email.',
-            );
+          else if (!result.data.session) {
+            setEmail(address);
+            transition('confirm-email');
+          }
           break;
         }
         case 'confirm-email': {
@@ -215,9 +230,9 @@ export function AuthScreen() {
         type: 'signup',
         email: address.data,
       });
-      if (result.error && authFailure(result.error) === 'too_many_attempts')
-        setError(authMessages.too_many_attempts);
-      else setStatus('If confirmation is required, you’ll receive a new code.');
+      if (result.error && result.error.code !== 'user_not_found')
+        setError(authMessages[authFailure(result.error)]);
+      else setStatus('If confirmation is required, a new code will be sent.');
     } catch {
       setError(authMessages.unavailable);
     } finally {
@@ -233,13 +248,63 @@ export function AuthScreen() {
           transition('sign-in');
           setEntered(true);
         }}
-        onCreateAccount={() => {
-          transition('sign-up');
-          setEntered(true);
-        }}
+        onCreateAccount={() => chooseRoleFrom('welcome')}
       />
     );
 
+  if (mode === 'choose-role')
+    return (
+      <Screen
+        scroll
+        contentContainerStyle={{ gap: spacing.lg, padding: spacing.lg }}
+      >
+        <Button
+          label="← Back"
+          accessibilityLabel={
+            roleSelectionFrom === 'welcome'
+              ? 'Back to welcome'
+              : 'Back to sign in'
+          }
+          variant="ghost"
+          style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
+          onPress={() => {
+            if (roleSelectionFrom === 'welcome') setEntered(false);
+            else transition('sign-in');
+          }}
+        />
+        <BrandLockup />
+        <Text accessibilityRole="header" style={typography.display}>
+          How will you use QuickTrimr?
+        </Text>
+        <Card style={{ gap: spacing.sm }}>
+          <Text style={typography.body}>
+            Find and book a barber who comes to you.
+          </Text>
+          <Button
+            label="Continue as a client"
+            onPress={() => {
+              setRole(USER_ROLE_VALUE.CLIENT);
+              transition('sign-up');
+            }}
+          />
+        </Card>
+        <Card style={{ gap: spacing.sm }}>
+          <Text style={typography.body}>
+            Offer mobile barber services and manage bookings.
+          </Text>
+          <Button
+            label="Continue as a barber"
+            variant="secondary"
+            onPress={() => {
+              setRole(USER_ROLE_VALUE.BARBER);
+              transition('sign-up');
+            }}
+          />
+        </Card>
+      </Screen>
+    );
+
+  const confirming = mode === 'confirm-email';
   return (
     <Screen
       scroll
@@ -247,20 +312,35 @@ export function AuthScreen() {
     >
       <Button
         label="← Back"
-        accessibilityLabel="Back to welcome"
+        accessibilityLabel={
+          mode === 'sign-up' ? 'Back to account type' : 'Back to welcome'
+        }
         variant="ghost"
         style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
         disabled={busy}
-        onPress={() => setEntered(false)}
+        onPress={() => {
+          if (mode === 'sign-up') chooseRoleFrom(roleSelectionFrom);
+          else setEntered(false);
+        }}
       />
       <View style={{ gap: spacing.xs }}>
         <BrandLockup />
         <Text style={typography.eyebrow}>YOUR NEXT GREAT CUT STARTS HERE</Text>
         <Text accessibilityRole="header" style={typography.display}>
-          {titles[mode]}
+          {mode === 'sign-up'
+            ? `Create your ${role === USER_ROLE_VALUE.BARBER ? 'barber' : 'client'} account`
+            : titles[mode]}
         </Text>
       </View>
-      {mode !== 'new-password' && (
+      {confirming && (
+        <Text style={typography.body}>
+          Enter the confirmation code for {email}.
+          {__DEV__ && isLocalAuth()
+            ? ' Check the local development inbox for the code.'
+            : ' Check your inbox and spam folder.'}
+        </Text>
+      )}
+      {mode !== 'new-password' && !confirming && (
         <TextInput
           label="Email"
           value={email}
@@ -295,27 +375,6 @@ export function AuthScreen() {
           keyboardType="number-pad"
           editable={!busy}
         />
-      )}
-      {mode === 'sign-up' && (
-        <View style={{ gap: spacing.sm }}>
-          <Text style={typography.subhead}>Account type</Text>
-          <Button
-            label={
-              role === USER_ROLE_VALUE.CLIENT ? 'Client selected' : 'Client'
-            }
-            variant={role === USER_ROLE_VALUE.CLIENT ? 'primary' : 'secondary'}
-            disabled={busy}
-            onPress={() => setRole(USER_ROLE_VALUE.CLIENT)}
-          />
-          <Button
-            label={
-              role === USER_ROLE_VALUE.BARBER ? 'Barber selected' : 'Barber'
-            }
-            variant={role === USER_ROLE_VALUE.BARBER ? 'primary' : 'secondary'}
-            disabled={busy}
-            onPress={() => setRole(USER_ROLE_VALUE.BARBER)}
-          />
-        </View>
       )}
       {error ? (
         <Text
@@ -365,7 +424,7 @@ export function AuthScreen() {
             label="Create an account"
             variant="secondary"
             disabled={busy}
-            onPress={() => transition('sign-up')}
+            onPress={() => chooseRoleFrom('sign-in')}
           />
         </>
       ) : (
@@ -386,4 +445,9 @@ export function AuthScreen() {
       )}
     </Screen>
   );
+}
+
+function isLocalAuth() {
+  const host = new URL(mobileEnv.supabaseUrl).hostname;
+  return ['localhost', '127.0.0.1', '[::1]', '10.0.2.2'].includes(host);
 }

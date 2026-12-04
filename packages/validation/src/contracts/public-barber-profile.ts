@@ -36,6 +36,12 @@ export const publicBarberServiceSchema = z.strictObject({
   displayName: nonEmptyStringSchema,
   description: z.string(),
   priceCents: postgresIntegerCentsSchema,
+  photoUrl: z
+    .string()
+    .regex(
+      /^\/storage\/v1\/object\/sign\/barber-service-photos\/[a-f\d-]+\/[a-f\d-]+\.jpg\?token=[^\s]+$/,
+    )
+    .optional(),
 });
 export const publicServicesCursorSchema = z.strictObject({
   // Physical Postgres integer bound, not a product setting.

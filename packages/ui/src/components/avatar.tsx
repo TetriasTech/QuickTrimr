@@ -64,7 +64,12 @@ export function Avatar({
       testID={testID}
     >
       {source ? (
-        <Image contentFit="cover" source={source} style={styles.image} />
+        <Image
+          cachePolicy="none"
+          contentFit="cover"
+          source={source}
+          style={styles.image}
+        />
       ) : (
         <Text
           style={[

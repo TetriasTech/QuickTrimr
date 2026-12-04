@@ -8,6 +8,8 @@ export function authFailure(error: Pick<AuthError, 'code' | 'status'>) {
       return 'invalid_credentials';
     case 'email_not_confirmed':
       return 'email_not_confirmed';
+    case 'email_address_not_authorized':
+      return 'email_delivery_unavailable';
     case 'over_request_rate_limit':
     case 'over_email_send_rate_limit':
       return 'too_many_attempts';
@@ -25,6 +27,8 @@ export function authFailure(error: Pick<AuthError, 'code' | 'status'>) {
 export const authMessages = {
   invalid_credentials: 'The email or password is incorrect.',
   email_not_confirmed: 'Confirm your email before signing in.',
+  email_delivery_unavailable:
+    'Confirmation email delivery is unavailable for this address. Contact QuickTrimr support.',
   too_many_attempts: 'Too many attempts. Wait a moment and try again.',
   invalid_code:
     'The code is incorrect or expired. Check your email or request a new code.',

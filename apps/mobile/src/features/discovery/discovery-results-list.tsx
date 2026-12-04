@@ -1,10 +1,6 @@
 import { BOOKING_TYPE_VALUE } from '@quicktrimr/shared';
 import {
-  Avatar,
-  brandAssets,
-  sizes,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -16,7 +12,13 @@ import {
 import { formatAudCents } from '@quicktrimr/ui/presentation';
 import { Image } from 'expo-image';
 import { memo, useCallback } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
 import {
   publicProfileInitials,
@@ -34,12 +36,14 @@ const ResultCard = memo(function ResultCard({
   serviceName,
   bookingType,
   photoBaseUrl,
+  itemWidth,
   onSelect,
 }: {
   result: Result;
   serviceName: string;
   bookingType: string | null;
   photoBaseUrl: string;
+  itemWidth: number;
   onSelect: (barberId: string) => void;
 }) {
   const { colors, typography } = useTheme();
@@ -53,87 +57,55 @@ const ResultCard = memo(function ResultCard({
       accessibilityRole="button"
       accessibilityLabel={`View ${result.displayName}, ${serviceName}, ${formatAudCents(result.priceCents)}. ${result.approximateArea.label}, approximate service area. ${distanceBandLabels[result.distanceBand]}. ${rating}. ${availability}.`}
       onPress={() => onSelect(result.barberId)}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => ({
+        opacity: pressed ? 0.75 : 1,
+        width: itemWidth,
+        overflow: 'hidden',
+        backgroundColor: colors.surface,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: colors.border,
+      })}
     >
-      <Card style={{ gap: spacing.md }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.compact,
-          }}
-        >
-          <Avatar
-            initials={publicProfileInitials(result.displayName)}
-            style={{ borderRadius: radius.md }}
-            {...(result.photoUrl
-              ? { source: { uri: new URL(result.photoUrl, photoBaseUrl).href } }
-              : {})}
-            accessibilityLabel={
-              result.photoUrl
-                ? `${result.displayName} profile photo`
-                : `${result.displayName} initials`
-            }
-          />
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            <Text style={typography.headline}>{result.displayName}</Text>
-            <Text style={typography.caption}>
-              {result.approximateArea.label}
-            </Text>
-          </View>
-          <View
-            style={{ alignItems: 'flex-end', gap: spacing.xs, flexShrink: 1 }}
-          >
-            <Text style={typography.headline}>
-              {formatAudCents(result.priceCents)}
-            </Text>
-            <Text style={typography.caption}>{serviceName}</Text>
-          </View>
-        </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            gap: spacing.sm,
-            paddingTop: spacing.compact,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-          }}
-        >
-          <Text style={[typography.caption, { color: colors.text }]}>
-            {distanceBandLabels[result.distanceBand]}
-          </Text>
-          <Text style={typography.caption}>· {rating}</Text>
-        </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.sm,
-          }}
-        >
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: colors.surfaceMuted,
-              paddingHorizontal: spacing.compact,
-              paddingVertical: spacing.sm,
-              borderRadius: radius.sm,
-            }}
-          >
-            <Text style={[typography.caption, { color: colors.accent }]}>
-              {availability}
-            </Text>
-          </View>
+      <View
+        style={{
+          aspectRatio: 1.3,
+          backgroundColor: colors.surfaceMuted,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {result.photoUrl ? (
           <Image
             accessible={false}
-            source={brandAssets.arrowIcon}
-            tintColor={colors.accent}
-            style={{ width: sizes.iconMedium, height: sizes.iconMedium }}
+            source={{ uri: new URL(result.photoUrl, photoBaseUrl).href }}
+            contentFit="cover"
+            cachePolicy="none"
+            style={{ width: '100%', height: '100%' }}
           />
+        ) : (
+          <Text style={[typography.display, { color: colors.accent }]}>
+            {publicProfileInitials(result.displayName)}
+          </Text>
+        )}
+      </View>
+      <View style={{ padding: spacing.md, gap: spacing.xs, flex: 1 }}>
+        <Text style={typography.headline}>{result.displayName}</Text>
+        <Text style={[typography.caption, { color: colors.accent }]}>
+          {rating}
+        </Text>
+        <Text style={typography.caption}>{result.approximateArea.label}</Text>
+        <Text style={typography.caption}>
+          {distanceBandLabels[result.distanceBand]}
+        </Text>
+        <View style={{ marginTop: 'auto', paddingTop: spacing.xs }}>
+          <Text style={typography.headline}>
+            {formatAudCents(result.priceCents)}
+          </Text>
+          <Text style={typography.caption}>{serviceName}</Text>
         </View>
-        <Text style={typography.caption}>Approximate service area</Text>
-      </Card>
+        <Text style={typography.caption}>{availability}</Text>
+      </View>
     </Pressable>
   );
 });
@@ -160,8 +132,6 @@ export function DiscoveryResultsList({
   onWidenRadius,
   onChangeService,
   onTryScheduled,
-  autoLoadMore = true,
-  emptyMessage,
 }: {
   listRef: RefObject<FlatList<Result> | null>;
   header: ReactElement;
@@ -183,10 +153,12 @@ export function DiscoveryResultsList({
   onWidenRadius: () => void;
   onChangeService: () => void;
   onTryScheduled: () => void;
-  autoLoadMore?: boolean;
-  emptyMessage?: string | undefined;
 }) {
   const { typography } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const columns = width >= 370 && fontScale <= 1.25 ? 2 : 1;
+  const itemWidth =
+    (width - spacing.lg * 2 - spacing.md * (columns - 1)) / columns;
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<Result>) => (
       <ResultCard
@@ -194,19 +166,20 @@ export function DiscoveryResultsList({
         serviceName={serviceName}
         bookingType={bookingType}
         photoBaseUrl={photoBaseUrl}
+        itemWidth={itemWidth}
         onSelect={onSelect}
       />
     ),
-    [serviceName, bookingType, photoBaseUrl, onSelect],
+    [serviceName, bookingType, photoBaseUrl, itemWidth, onSelect],
   );
   return (
-    <Screen
-      edges={['right', 'bottom', 'left']}
-      contentContainerStyle={{ flex: 1, padding: 0 }}
-    >
+    <Screen contentContainerStyle={{ flex: 1, padding: 0 }}>
       <FlatList
         ref={listRef}
         testID="barber-results"
+        key={columns}
+        numColumns={columns}
+        {...(columns > 1 ? { columnWrapperStyle: { gap: spacing.md } } : {})}
         data={results}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
@@ -228,12 +201,7 @@ export function DiscoveryResultsList({
         refreshing={refreshing}
         onRefresh={complete ? onRefresh : undefined}
         onEndReached={
-          autoLoadMore &&
-          hasNextPage &&
-          !error &&
-          !refreshing &&
-          !loading &&
-          !fetchingNextPage
+          hasNextPage && !error && !refreshing && !loading && !fetchingNextPage
             ? onMore
             : undefined
         }
@@ -241,10 +209,7 @@ export function DiscoveryResultsList({
           complete && !error && !loading && !refreshing ? (
             <EmptyState
               title="Nothing nearby just yet."
-              message={
-                emptyMessage ??
-                'No barbers matched these filters. Try another service, a wider radius or Scheduled.'
-              }
+              message="No barbers matched these filters. Try another service, a wider radius or Scheduled."
               action={{
                 label: 'Widen search radius',
                 onPress: onWidenRadius,

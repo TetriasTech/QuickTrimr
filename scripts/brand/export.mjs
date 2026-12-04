@@ -38,13 +38,13 @@ console.log(
 // Outline the wordmark with the bundled font so exported SVGs need no installed fonts.
 const fontFile = resolve(
   root,
-  'apps/mobile/node_modules/@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf',
+  'apps/mobile/node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf',
 );
 for (const [name, background, foreground, text] of [
   ['wordmark', p.forest, p.citrus, p.forest],
   ['wordmark-inverse', p.citrus, p.forest, p.ivory],
 ]) {
-  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="200" viewBox="0 0 520 100"><rect width="100" height="100" rx="20" fill="${background}"/><g fill="none" stroke="${foreground}" stroke-width="${m.strokeWidth}" stroke-linecap="round">${shapes}</g><text x="120" y="73" fill="${text}" font-family="Manrope" font-size="66" font-weight="700" letter-spacing="-2">${brand.name}</text></svg>`;
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="200" viewBox="0 0 520 100"><rect width="100" height="100" rx="20" fill="${background}"/><g fill="none" stroke="${foreground}" stroke-width="${m.strokeWidth}" stroke-linecap="round">${shapes}</g><text x="120" y="73" fill="${text}" font-family="Inter" font-size="66" font-weight="700" letter-spacing="-2">${brand.name}</text></svg>`;
   const vector = new Resvg(source, {
     font: { loadSystemFonts: false, fontFiles: [fontFile] },
   });

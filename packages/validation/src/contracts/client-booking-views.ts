@@ -119,3 +119,24 @@ export const readClientBookingsResponseSchema = z.union([
 export type ReadClientBookingsResponse = z.infer<
   typeof readClientBookingsResponseSchema
 >;
+
+const bookingUpdateCursorSchema = z.strictObject({
+  id: postgresUuidSchema,
+  kind: kindSchema,
+  occurredAt: timestampSchema,
+});
+
+export const clientBookingUpdatesPageSchema = z.strictObject({
+  items: z.array(
+    bookingUpdateCursorSchema.extend({
+      targetId: postgresUuidSchema,
+      status: bookingStatusSchema,
+      barberName: nonEmptyStringSchema.nullable(),
+    }),
+  ),
+  nextCursor: bookingUpdateCursorSchema.nullable(),
+});
+
+export type ClientBookingUpdatesPage = z.infer<
+  typeof clientBookingUpdatesPageSchema
+>;

@@ -2,14 +2,17 @@ import { Button, TextInput, spacing, useTheme } from '@quicktrimr/ui';
 import { minimumAddressSearchLength } from '@quicktrimr/validation';
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { formatClientAddress } from '@/features/addresses/client-addresses';
 import { searchBarberServiceAreas } from '@/features/onboarding/barber-profile';
 import { useMobileSession } from '@/features/session/session-provider';
 import { queryKeys } from '@/lib/query/query-keys';
 
-import { currentWorkingPoint } from './current-working-point';
+import {
+  CurrentLocationError,
+  currentWorkingPoint,
+} from './current-working-point';
 
 export type WorkingLocationCentre =
   | { type: 'address'; id: string; label: string }
@@ -40,7 +43,6 @@ export function WorkingLocationPicker({
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [pendingGps, setPendingGps] = useState<GpsCentre | null>(null);
-  const [notice, setNotice] = useState('');
   const trimmed = text.trim();
 
   useEffect(() => {
@@ -61,18 +63,13 @@ export function WorkingLocationPicker({
   });
 
   const locate = useMutation({
-    mutationFn: currentWorkingPoint,
+    mutationFn: () => currentWorkingPoint(),
     onSuccess(current) {
       setPendingGps(current);
-      if (!current)
-        setNotice('Location access is off. Search for an address instead.');
-    },
-    onError() {
-      setNotice(
-        'Could not get your location. Try again or search for an address.',
-      );
     },
   });
+  const locationIssue =
+    locate.error instanceof CurrentLocationError ? locate.error : null;
   const selection =
     centre?.type === 'address' ? centre.label : 'Current location confirmed';
   const busy = disabled || locate.isPending;
@@ -142,7 +139,7 @@ export function WorkingLocationPicker({
                     disabled={busy}
                     onPress={() => {
                       setPendingGps(null);
-                      setNotice('');
+                      locate.reset();
                       setText('');
                       onChange({
                         type: 'address',
@@ -183,17 +180,26 @@ export function WorkingLocationPicker({
               disabled={disabled}
               loading={locate.isPending}
               onPress={() => {
-                setNotice('');
                 locate.mutate();
               }}
             />
           )}
         </>
       )}
-      {notice ? (
-        <Text accessibilityLiveRegion="polite" style={typography.body}>
-          {notice}
-        </Text>
+      {locate.isError ? (
+        <>
+          <Text accessibilityRole="alert" style={typography.body}>
+            {locationIssue?.message ??
+              'Could not get your location. Try again or search for an address.'}
+          </Text>
+          {locationIssue?.offerSettings && (
+            <Button
+              label="Open location settings"
+              variant="secondary"
+              onPress={() => Linking.openSettings().catch(() => undefined)}
+            />
+          )}
+        </>
       ) : null}
       {error ? (
         <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>

@@ -2,7 +2,6 @@ import { BOOKING_TYPE_VALUE } from '@quicktrimr/shared';
 import {
   Button,
   Card,
-  ConfirmDialog,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -27,6 +26,8 @@ import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { distanceBandLabels } from '@/lib/presentation/distance';
 import { queryKeys } from '@/lib/query/query-keys';
 
+import { SlideToAccept } from './slide-to-accept';
+
 import type { BarberInboxApi, InboxCursor } from './barber-inbox-api';
 import type { BarberRequestInboxWithJobSlot } from '@quicktrimr/validation';
 import type { InfiniteData } from '@tanstack/react-query';
@@ -35,7 +36,7 @@ type Request = BarberRequestInboxWithJobSlot['requests'][number];
 type Page = BarberRequestInboxWithJobSlot & { observedAt: number };
 type InboxItem = { request: Request; deadline: number };
 type Action = 'accept' | 'decline';
-type Interaction = { phase: 'confirm' | Action; item: InboxItem };
+type Interaction = { phase: Action; item: InboxItem };
 type Feedback = { message: string; bookingId?: string };
 
 const requestedTime = new Intl.DateTimeFormat('en-AU', {
@@ -143,7 +144,17 @@ function InboxCard({
           accepted while that job is active.
         </Text>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+      <View style={{ gap: spacing.sm }}>
+        <Text style={typography.caption}>
+          Accepting commits you to this appointment. Check the booking status
+          before travelling.
+        </Text>
+        <SlideToAccept
+          serviceName={request.serviceName}
+          disabled={disabled || standingBlocksAccept || (immediate && occupied)}
+          busy={submitting === 'accept'}
+          onAccept={onAccept}
+        />
         <Button
           label="Decline"
           accessibilityLabel={`Decline ${request.serviceName}`}
@@ -151,15 +162,6 @@ function InboxCard({
           disabled={disabled}
           loading={submitting === 'decline'}
           onPress={onDecline}
-          style={{ flexGrow: 1 }}
-        />
-        <Button
-          label="Accept"
-          accessibilityLabel={`Accept ${request.serviceName}`}
-          disabled={disabled || standingBlocksAccept || (immediate && occupied)}
-          loading={submitting === 'accept'}
-          onPress={onAccept}
-          style={{ flexGrow: 1 }}
         />
       </View>
     </Card>
@@ -303,38 +305,26 @@ export function BarberInboxScreen({
     );
   }
 
-  function confirmAcceptance(item: InboxItem) {
-    if (interactionRef.current || inboxError || blocksAcceptance(item.request))
-      return;
+  async function sendAction(action: Action, item: InboxItem) {
     if (
-      item.request.bookingType === BOOKING_TYPE_VALUE.AVAILABLE_NOW &&
-      latest?.hasActiveAvailableNowJob
+      interactionRef.current ||
+      inboxError ||
+      !focused ||
+      !focusManager.isFocused()
     )
       return;
     if (performance.now() >= item.deadline) {
       setTick(performance.now());
-      return;
-    }
-    changeInteraction({ phase: 'confirm', item });
-  }
-
-  async function sendAction(
-    action: Action,
-    item: InboxItem,
-    confirmation?: Interaction,
-  ) {
-    if (interactionRef.current !== (confirmation ?? null)) return;
-    if (!focused || !focusManager.isFocused()) {
-      changeInteraction(null);
-      return;
-    }
-    if (performance.now() >= item.deadline) {
-      setTick(performance.now());
       setFeedback({ message: 'This request is no longer available.' });
-      changeInteraction(null);
       return;
     }
-    if (action === 'decline' && inboxError) return;
+    if (
+      action === 'accept' &&
+      (blocksAcceptance(item.request) ||
+        (item.request.bookingType === BOOKING_TYPE_VALUE.AVAILABLE_NOW &&
+          latest?.hasActiveAvailableNowJob))
+    )
+      return;
     changeInteraction({ phase: action, item });
     setFeedback(null);
     let resolvedId: string | undefined;
@@ -394,11 +384,13 @@ export function BarberInboxScreen({
     }
   }
 
-  const confirmation = interaction?.phase === 'confirm' ? interaction : null;
   const acceptedBookingId = feedback?.bookingId;
 
   return (
-    <Screen edges={['right', 'bottom', 'left']}>
+    <Screen>
+      <Text accessibilityRole="header" style={typography.display}>
+        Requests
+      </Text>
       {feedback ? (
         <Card style={{ gap: spacing.sm }}>
           <Text accessibilityLiveRegion="polite" style={typography.body}>
@@ -427,13 +419,13 @@ export function BarberInboxScreen({
             disabled={interaction !== null || inboxError}
             standingBlocksAccept={blocksAcceptance(item.request)}
             submitting={
-              interaction &&
-              interaction.phase !== 'confirm' &&
-              interaction.item.request.id === item.request.id
+              interaction && interaction.item.request.id === item.request.id
                 ? interaction.phase
                 : null
             }
-            onAccept={() => confirmAcceptance(item)}
+            onAccept={() => {
+              sendAction('accept', item).catch(() => undefined);
+            }}
             onDecline={() => {
               sendAction('decline', item).catch(() => undefined);
             }}
@@ -515,22 +507,6 @@ export function BarberInboxScreen({
             />
           ) : null
         }
-      />
-      <ConfirmDialog
-        visible={confirmation !== null}
-        title="Accept this request?"
-        consequence="Accepting commits you to this appointment. Check the booking status before travelling."
-        confirmLabel="Accept request"
-        onCancel={() => {
-          if (confirmation && interactionRef.current === confirmation)
-            changeInteraction(null);
-        }}
-        onConfirm={() => {
-          if (confirmation)
-            sendAction('accept', confirmation.item, confirmation).catch(
-              () => undefined,
-            );
-        }}
       />
     </Screen>
   );

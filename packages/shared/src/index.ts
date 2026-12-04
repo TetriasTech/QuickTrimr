@@ -3,6 +3,8 @@ export const QUICKTRIMR_PRODUCT = 'QuickTrimr' as const;
 export {
   barberPhotoLimits,
   barberServiceRadiusKm,
+  barberServicePhotoBucket,
+  barberServicePhotoPath,
 } from './barber-profile-config.ts';
 
 export type WorkspaceIdentity = {

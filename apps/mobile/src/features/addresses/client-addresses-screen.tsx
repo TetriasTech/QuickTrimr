@@ -9,11 +9,7 @@ import {
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -24,6 +20,7 @@ import { ClientAddressForm } from './client-address-form';
 import {
   clientAddressOperation,
   formatClientAddress,
+  useClientAddresses,
 } from './client-addresses';
 
 import type { SavedClientAddress } from '@quicktrimr/validation';
@@ -68,21 +65,7 @@ export function ClientAddressesScreen({
   const [useLocation, setUseLocation] = useState(startWithCurrentLocation);
   const [archiveTarget, setArchiveTarget] = useState<SavedClientAddress>();
   const ownAddresses = queryKeys.addresses.list(userId);
-  const addresses = useInfiniteQuery({
-    queryKey: ownAddresses,
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) =>
-      clientAddressOperation<'list'>(
-        supabase,
-        userId,
-        pageParam
-          ? { operation: 'list', after: pageParam }
-          : { operation: 'list' },
-        signal,
-      ),
-    getNextPageParam: (page) => page.nextCursor,
-    retry: false,
-  });
+  const addresses = useClientAddresses(supabase, userId);
 
   function refresh(onboardingComplete: boolean) {
     cache.setQueryData<{ onboardingComplete: boolean }>(
@@ -90,6 +73,11 @@ export function ClientAddressesScreen({
       (profile) => profile && { ...profile, onboardingComplete },
     );
     cache.invalidateQueries({ queryKey: ownAddresses }).catch(() => undefined);
+    cache
+      .invalidateQueries({
+        queryKey: queryKeys.discovery.homeForClient(userId),
+      })
+      .catch(() => undefined);
   }
 
   const archive = useMutation({

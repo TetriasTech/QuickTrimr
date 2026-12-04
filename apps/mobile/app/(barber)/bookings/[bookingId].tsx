@@ -19,7 +19,7 @@ export default function BarberBookingStatusRoute() {
     [supabase, userId],
   );
   const validId = postgresUuidSchema.safeParse(bookingId);
-  const onInbox = () => router.dismissTo('/(barber)/request-inbox');
+  const onInbox = () => router.dismissTo('/(barber)/(tabs)/request-inbox');
   return (
     <>
       <Stack.Screen

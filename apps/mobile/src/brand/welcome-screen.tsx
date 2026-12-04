@@ -19,11 +19,12 @@ export function WelcomeScreen({
   onSignIn: () => void;
   onCreateAccount: () => void;
 }) {
-  const { typography } = useTheme();
+  const { colors, typography } = useTheme();
   const p = brand.palette;
+  const dark = colors.background === p.night;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: p.forest }}>
-      <StatusBar style="light" />
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <ScrollView
         contentContainerStyle={{
           padding: spacing.lg,
@@ -32,10 +33,19 @@ export function WelcomeScreen({
         }}
         keyboardShouldPersistTaps="handled"
       >
-        <BrandLockup inverse />
+        <BrandLockup inverse={dark} />
+        <View style={{ gap: spacing.compact }}>
+          <Text accessibilityRole="header" style={typography.hero}>
+            Find your{'\n'}
+            <Text style={{ color: colors.accent }}>fresh cut.</Text>
+          </Text>
+          <Text style={typography.subhead}>
+            Book a barber who comes to you.
+          </Text>
+        </View>
         <View
           style={{
-            aspectRatio: 1.18,
+            aspectRatio: 1.25,
             borderRadius: radius.lg,
             overflow: 'hidden',
           }}
@@ -47,48 +57,19 @@ export function WelcomeScreen({
             accessibilityLabel="Editorial image of a barber crafting a haircut at home"
             style={{ width: '100%', height: '100%' }}
           />
-          <View
-            style={{
-              position: 'absolute',
-              bottom: spacing.md,
-              left: spacing.md,
-              backgroundColor: p.ivory,
-              paddingHorizontal: spacing.compact,
-              paddingVertical: spacing.sm,
-              borderRadius: radius.full,
-            }}
-          >
-            <Text style={[typography.eyebrow, { color: p.forest }]}>
-              THE ART OF A GREAT CUT
-            </Text>
-          </View>
-        </View>
-        <View style={{ gap: spacing.compact }}>
-          <Text style={[typography.eyebrow, { color: p.citrus }]}>
-            GROOMING, ON YOUR TERMS.
-          </Text>
-          <Text
-            accessibilityRole="header"
-            style={[typography.hero, { color: p.ivory }]}
-          >
-            Look sharp.{'\n'}Feel ready.
-          </Text>
-          <Text style={[typography.body, { color: p.sage }]}>
-            Discover barbers who bring their craft to your place.
-          </Text>
         </View>
         <View style={{ gap: spacing.compact, marginTop: 'auto' }}>
           <Button
-            label="Get started →"
+            label="Create an account"
             accessibilityLabel="Create an account"
             variant="highlight"
             size="large"
             onPress={onCreateAccount}
           />
           <Button
-            label="Already here? Sign in"
+            label="Sign in"
             accessibilityLabel="Sign in"
-            variant="inverse"
+            variant={dark ? 'inverse' : 'secondary'}
             onPress={onSignIn}
           />
         </View>

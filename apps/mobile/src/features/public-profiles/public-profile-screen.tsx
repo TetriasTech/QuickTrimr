@@ -17,6 +17,7 @@ import {
   type PublicServicesCursor,
 } from '@quicktrimr/validation';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { FlatList, Text, View } from 'react-native';
 
 import { queryKeys } from '@/lib/query/query-keys';
@@ -37,6 +38,7 @@ export function PublicBarberProfileScreen({
   photoBaseUrl,
   onBack,
   onReviewRequest,
+  reviewRequestLabel = 'Review request',
   active = true,
 }: {
   userId: string;
@@ -46,6 +48,7 @@ export function PublicBarberProfileScreen({
   photoBaseUrl: string;
   onBack: () => void;
   onReviewRequest?: () => void;
+  reviewRequestLabel?: string;
   active?: boolean;
 }) {
   const { colors, typography } = useTheme();
@@ -242,7 +245,7 @@ export function PublicBarberProfileScreen({
                     </Text>
                     {onReviewRequest ? (
                       <Button
-                        label="Review request"
+                        label={reviewRequestLabel}
                         onPress={onReviewRequest}
                       />
                     ) : null}
@@ -272,6 +275,20 @@ export function PublicBarberProfileScreen({
               borderBottomColor: colors.border,
             }}
           >
+            {item.photoUrl && (
+              <Image
+                source={{ uri: new URL(item.photoUrl, photoBaseUrl).href }}
+                accessibilityLabel={`${item.displayName} example by ${profile.displayName}`}
+                contentFit="cover"
+                cachePolicy="none"
+                style={{
+                  width: '100%',
+                  aspectRatio: 1.6,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.surfaceMuted,
+                }}
+              />
+            )}
             <View
               style={{
                 flexDirection: 'row',

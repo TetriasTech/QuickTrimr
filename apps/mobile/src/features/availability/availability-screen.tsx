@@ -8,7 +8,6 @@ import {
   ErrorState,
   LoadingState,
   Screen,
-  TextInput,
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
@@ -17,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
+import { RadiusSlider } from '@/features/locations/radius-slider';
 import {
   WorkingLocationPicker,
   type WorkingLocationCentre,
@@ -60,9 +60,13 @@ export function AvailabilityScreen({ userId }: { userId: string }) {
   useEffect(() => {
     if (!query.data || hydrated.current) return;
     hydrated.current = true;
+    const { minRadiusKm, maxRadiusKm } = query.data.config;
+    const savedRadius = query.data.session?.radiusKm ?? minRadiusKm;
     form.reset({
       radius: String(
-        query.data.session?.radiusKm ?? query.data.config.minRadiusKm,
+        savedRadius >= minRadiusKm && savedRadius <= maxRadiusKm
+          ? savedRadius
+          : minRadiusKm,
       ),
       end:
         query.data.session?.isActive && query.data.session.availableUntil
@@ -255,25 +259,21 @@ export function AvailabilityScreen({ userId }: { userId: string }) {
           end time.
         </Text>
       ) : null}
-      <Text selectable style={typography.body}>
-        Radius: {data.config.minRadiusKm}–{data.config.maxRadiusKm} km,
-        including fractions.
-      </Text>
       <Controller
         control={form.control}
         name="radius"
         render={({ field, fieldState }) => (
-          <TextInput
-            label="Radius (km)"
-            keyboardType="decimal-pad"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            editable={!busy}
+          <RadiusSlider
+            label="Travel radius"
+            min={data.config.minRadiusKm}
+            max={data.config.maxRadiusKm}
+            value={Number(field.value)}
+            onCommit={(value) => field.onChange(String(value))}
+            disabled={busy}
             error={
               fieldState.error?.message ??
               (!fits.radiusKm
-                ? 'Enter a radius within the displayed limits.'
+                ? 'Choose a radius within the displayed limits.'
                 : undefined)
             }
           />

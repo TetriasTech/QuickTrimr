@@ -39,6 +39,7 @@ export const barberServiceCatalogueEntrySchema =
           serviceCategoryId: postgresUuidSchema,
           priceCents: integerCentsSchema,
           archivedAt: timestampSchema.nullable(),
+          photoUrl: z.url().optional(),
         }),
       )
       .max(1),

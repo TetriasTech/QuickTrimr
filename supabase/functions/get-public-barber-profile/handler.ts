@@ -1,12 +1,16 @@
 import {
   getPublicBarberProfileRequestSchema,
   getPublicBarberProfileResponseSchema,
+  publicBarberProfileSchema,
   userRoleSchema,
 } from '@quicktrimr/validation';
 import { z } from 'zod';
 
 import { createStoredRoleVerifier } from '../_shared/auth/stored-role.ts';
-import { signBarberPhoto } from '../_shared/profiles/signed-photo.ts';
+import {
+  signBarberPhoto,
+  signBarberServicePhotos,
+} from '../_shared/profiles/signed-photo.ts';
 import { json } from '../_shared/responses/json.mts';
 
 // Internal result may contain the photo identifier; never forward the RPC object.
@@ -83,29 +87,62 @@ export function createPublicBarberProfileHandler({
       if (result.profile === null) return json({ profile: null }, 200);
       if (!result.profile || typeof result.profile !== 'object')
         throw new Error('Invalid profile.');
-      const profile = getPublicBarberProfileResponseSchema.parse({
-        profile: {
-          ...result.profile,
-          photoUrl: await signBarberPhoto({
-            baseUrl,
-            serviceRoleKey,
-            userId: parsed.data.barberId,
-            photoId: result.photoId,
-            fetcher,
-          }),
-        },
+      const profile = publicBarberProfileSchema.parse({
+        ...result.profile,
+        photoUrl: null,
       });
       if (
         parsed.data.serviceCategoryId &&
-        (profile.profile?.selectedService === undefined ||
-          (profile.profile.selectedService &&
-            profile.profile.selectedService.serviceCategoryId !==
+        (profile.selectedService === undefined ||
+          (profile.selectedService &&
+            profile.selectedService.serviceCategoryId !==
               parsed.data.serviceCategoryId))
       )
         throw new Error('Unexpected selected service.');
-      if (profile.profile?.barberId !== parsed.data.barberId)
+      if (profile.barberId !== parsed.data.barberId)
         throw new Error('Unexpected profile.');
-      return json(profile, 200);
+      const serviceIds = [
+        ...new Set([
+          ...profile.services.map(({ id }) => id),
+          ...(profile.selectedService ? [profile.selectedService.id] : []),
+        ]),
+      ];
+      const [photoUrl, servicePhotos] = await Promise.all([
+        signBarberPhoto({
+          baseUrl,
+          serviceRoleKey,
+          userId: profile.barberId,
+          photoId: result.photoId,
+          fetcher,
+        }),
+        signBarberServicePhotos({
+          baseUrl,
+          serviceRoleKey,
+          barberId: profile.barberId,
+          serviceIds,
+          fetcher,
+        }).catch(() => []),
+      ]);
+      const photos = new Map(
+        serviceIds.map((id, index) => [id, servicePhotos[index]]),
+      );
+      const withPhoto = (service: (typeof profile.services)[number]) => {
+        const photo = photos.get(service.id);
+        return photo ? { ...service, photoUrl: photo } : service;
+      };
+      return json(
+        getPublicBarberProfileResponseSchema.parse({
+          profile: {
+            ...profile,
+            photoUrl,
+            services: profile.services.map(withPhoto),
+            ...(profile.selectedService
+              ? { selectedService: withPhoto(profile.selectedService) }
+              : {}),
+          },
+        }),
+        200,
+      );
     } catch {
       log.error('public_barber_profile.internal_error');
       return json({ error: 'internal_error' }, 500);

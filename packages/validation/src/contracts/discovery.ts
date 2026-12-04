@@ -53,6 +53,34 @@ export const searchAvailableNowBarbersResponseSchema = z.strictObject({
   results: z.array(discoveryResultSchema),
   nextCursor: nonEmptyStringSchema.nullable(),
 });
+
+export const DISCOVERY_BROWSE_ROUTE = 'search-available-now-barbers/browse';
+export const DISCOVERY_BROWSE_QUERY_LENGTH = 120;
+export const browseDiscoveryRequestSchema = requestObject({
+  addressId: postgresUuidSchema.optional(),
+  serviceCategoryId: postgresUuidSchema.optional(),
+  bookingType: bookingTypeSchema.optional(),
+  query: z.string().trim().max(DISCOVERY_BROWSE_QUERY_LENGTH).optional(),
+});
+export const discoveryBrowseCardSchema = discoveryResultSchema.extend({
+  serviceCategoryId: postgresUuidSchema,
+  serviceName: nonEmptyStringSchema,
+});
+export const browseDiscoveryResponseSchema = z.strictObject({
+  address: z
+    .strictObject({
+      id: postgresUuidSchema,
+      suburb: nonEmptyStringSchema,
+      state: nonEmptyStringSchema,
+    })
+    .nullable(),
+  topRated: z.array(discoveryBrowseCardSchema),
+  nearby: z.array(discoveryBrowseCardSchema),
+});
+export type DiscoveryBrowseFilters = z.infer<
+  typeof browseDiscoveryRequestSchema
+>;
+export type DiscoveryBrowseCard = z.infer<typeof discoveryBrowseCardSchema>;
 const rangeSchema = z.strictObject({
   min: z.number().positive().finite(),
   max: z.number().positive().finite(),
@@ -121,15 +149,6 @@ export const getDiscoveryFiltersResponseSchema = z.strictObject({
 export type GetDiscoveryFiltersResponse = z.infer<
   typeof getDiscoveryFiltersResponseSchema
 >;
-
-export const discoveryRadiusFormSchema = z.strictObject({
-  radius: z
-    .string()
-    .refine(
-      (v) => v.trim().length > 0 && Number.isFinite(Number(v)),
-      'Enter a search radius.',
-    ),
-});
 
 export type GetDiscoveryFiltersRequest = z.infer<
   typeof getDiscoveryFiltersRequestSchema
