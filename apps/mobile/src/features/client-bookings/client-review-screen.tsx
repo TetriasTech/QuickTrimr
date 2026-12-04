@@ -1,4 +1,9 @@
-import { reviewStars, reviewTextMaxChars } from '@quicktrimr/shared';
+import {
+  barberPhotoLimits,
+  reviewMaxPhotos,
+  reviewStars,
+  reviewTextMaxChars,
+} from '@quicktrimr/shared';
 import {
   Button,
   Card,
@@ -14,11 +19,15 @@ import { createReviewRequestSchema } from '@quicktrimr/validation';
 import {
   focusManager,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
-import { Keyboard, Text } from 'react-native';
+import { File } from 'expo-file-system';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, Text } from 'react-native';
 
+import { pickProfileJpeg } from '@/features/onboarding/pick-profile-jpeg';
+import { PhotoTiles } from '@/features/profile-media/photo-tiles';
 import { ReviewStars } from '@/features/reviews/review-stars';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -51,12 +60,47 @@ export function ClientReviewScreen({
   const [rating, setRating] = useState<number | null>(null);
   const [text, setText] = useState('');
   const [checked, setChecked] = useState(false);
+  const [publishAuthor, setPublishAuthor] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
+  const photosRef = useRef<string[]>([]);
+  const [photos, setPhotos] = useState<string[]>([]);
+  function removePhoto(uri: string) {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+    photosRef.current = photosRef.current.filter((photo) => photo !== uri);
+    setPhotos(photosRef.current);
+  }
+  useEffect(
+    () => () => {
+      for (const uri of photosRef.current) {
+        const file = new File(uri);
+        if (file.exists) file.delete();
+      }
+    },
+    [],
+  );
+  const pickPhoto = useMutation({
+    mutationFn: async () => {
+      const uri = await pickProfileJpeg(barberPhotoLimits.maxPixelsPerSide);
+      if (!uri) return;
+      const file = new File(uri);
+      if (file.size > barberPhotoLimits.maxBytes) {
+        file.delete();
+        throw new Error('Photo size limit exceeded.');
+      }
+      photosRef.current = [...photosRef.current, uri];
+      setPhotos(photosRef.current);
+    },
+    onMutate: () => setPhotoError(false),
+    onError: () => setPhotoError(true),
+  });
   const submitting = useRef(false);
   const trimmed = text.trim();
   const draft = createReviewRequestSchema.safeParse({
     bookingId,
     rating,
     ...(trimmed ? { text: trimmed } : {}),
+    ...(publishAuthor ? { publishAuthor: true } : {}),
   });
   const issueFor = (field: string) =>
     checked && !draft.success
@@ -73,7 +117,8 @@ export function ClientReviewScreen({
   }
 
   const submission = useMutation({
-    mutationFn: (input: CreateReviewRequest) => api.createReview(input),
+    mutationFn: (input: CreateReviewRequest) =>
+      photos.length ? api.createReview(input, photos) : api.createReview(input),
     retry: false,
     networkMode: 'always',
     async onSuccess() {
@@ -106,8 +151,31 @@ export function ClientReviewScreen({
         text: submission.variables?.text ?? null,
       }
     : booking?.savedReview;
+  const publicationKey = queryKeys.bookings.reviewPublication(
+    userId,
+    bookingId,
+  );
+  const publication = useQuery({
+    queryKey: publicationKey,
+    queryFn: ({ signal }) => api.reviewPublication(bookingId, signal),
+    enabled: Boolean(focused && saved),
+  });
+  const changePublication = useMutation({
+    mutationFn: (publish: boolean) =>
+      api.setReviewPublication(bookingId, publish),
+    async onSuccess(published) {
+      cache.setQueryData(publicationKey, published);
+      await cache.invalidateQueries({
+        queryKey: queryKeys.publicProfiles.forClient(userId),
+      });
+    },
+  });
   const canReview = action === 'Leave a review' && !conflict;
-  const ready = canReview && !query.isFetching && !submission.isPending;
+  const ready =
+    canReview &&
+    !query.isFetching &&
+    !submission.isPending &&
+    !pickPhoto.isPending;
 
   function submit() {
     if (submitting.current || !ready || !focusManager.isFocused()) return;
@@ -133,6 +201,37 @@ export function ClientReviewScreen({
           <Text selectable style={typography.body}>
             {saved.text}
           </Text>
+        ) : null}
+        {publication.data !== undefined ? (
+          <>
+            <Text style={typography.caption}>
+              {publication.data
+                ? 'This review shows your first name, last initial and profile photo if you had one.'
+                : 'This review is anonymous.'}
+            </Text>
+            <Button
+              label={
+                publication.data
+                  ? 'Make review anonymous'
+                  : 'Share my name and photo'
+              }
+              variant="secondary"
+              loading={changePublication.isPending}
+              onPress={() => changePublication.mutate(!publication.data)}
+            />
+            {changePublication.isError ? (
+              <Text accessibilityRole="alert" style={typography.caption}>
+                Could not update review privacy. Try again.
+              </Text>
+            ) : null}
+          </>
+        ) : publication.isError ? (
+          <ErrorState
+            message="Could not check review privacy."
+            onRetry={() => {
+              publication.refetch().catch(() => undefined);
+            }}
+          />
         ) : null}
         <Button label="Back to booking" onPress={onBack} variant="secondary" />
       </Card>
@@ -192,8 +291,45 @@ export function ClientReviewScreen({
           >
             {count} / {reviewTextMaxChars} characters
           </Text>
+          {photos.length ? (
+            <PhotoTiles
+              photos={photos.map((uri) => ({ id: uri, uri }))}
+              label="review attachment"
+              disabled={submission.isPending}
+              onRemove={removePhoto}
+            />
+          ) : null}
+          <Button
+            label={`Add photo (${photos.length}/${reviewMaxPhotos})`}
+            size="small"
+            variant="secondary"
+            disabled={photos.length >= reviewMaxPhotos || submission.isPending}
+            loading={pickPhoto.isPending}
+            onPress={() => pickPhoto.mutate()}
+          />
+          {photoError ? (
+            <Text accessibilityRole="alert" style={typography.caption}>
+              Could not prepare that photo. Choose a different image.
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{
+              checked: publishAuthor,
+              disabled: submission.isPending,
+            }}
+            disabled={submission.isPending}
+            onPress={() => setPublishAuthor((current) => !current)}
+            style={{ paddingVertical: spacing.sm }}
+          >
+            <Text style={typography.subhead}>
+              {publishAuthor ? '☑' : '☐'} Share my name and profile photo
+            </Text>
+          </Pressable>
           <Text style={typography.caption}>
-            Your rating and comment appear anonymously on the barber’s profile.
+            {publishAuthor
+              ? 'Your first name, last initial and current profile photo will appear with your review.'
+              : 'Your review is anonymous. Any photos you attach will appear with it.'}
           </Text>
         </Card>
         {submission.isError ? (

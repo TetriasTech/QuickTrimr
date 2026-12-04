@@ -12,9 +12,8 @@ import {
 import { clientBookingUpdatesPageSchema } from '@quicktrimr/validation';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { Pressable, SectionList, Text, View } from 'react-native';
 
-import { formatBookingTime } from '@/features/bookings/booking-time';
 import { useMobileSession } from '@/features/session/session-provider';
 import { readOwnedRpc } from '@/lib/api/read-owned-rpc';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -23,6 +22,38 @@ import type { BookingStatus } from '@quicktrimr/shared';
 import type { ClientBookingUpdatesPage } from '@quicktrimr/validation';
 
 type BookingUpdate = ClientBookingUpdatesPage['items'][number];
+type UpdateDay = { key: string; title: string; data: BookingUpdate[] };
+
+const dayLabel = new Intl.DateTimeFormat('en-AU', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+const updateTime = new Intl.DateTimeFormat('en-AU', { timeStyle: 'short' });
+
+function groupByDay(rows: BookingUpdate[]) {
+  const now = new Date();
+  const priorDay = new Date(now);
+  priorDay.setDate(now.getDate() - 1);
+  const today = dayLabel.format(now);
+  const yesterday = dayLabel.format(priorDay);
+  const days = new Map<string, UpdateDay>();
+  for (const row of rows) {
+    const day = dayLabel.format(new Date(row.occurredAt));
+    let section = days.get(day);
+    if (!section) {
+      section = {
+        key: day,
+        title: day === today ? 'Today' : day === yesterday ? 'Yesterday' : day,
+        data: [],
+      };
+      days.set(day, section);
+    }
+    section.data.push(row);
+  }
+  return [...days.values()];
+}
 
 const updateTitles = {
   [BOOKING_STATUS_VALUE.REQUESTED]: 'Request sent',
@@ -80,10 +111,19 @@ export function ClientBookingUpdatesScreen({
       edges={['right', 'bottom', 'left']}
       contentContainerStyle={{ flex: 1, padding: 0 }}
     >
-      <FlatList
-        data={rows}
+      <SectionList
+        sections={groupByDay(rows)}
         keyExtractor={(item) => `${item.kind}:${item.id}`}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => (
+          <Text
+            accessibilityRole="header"
+            style={[typography.headline, { marginTop: spacing.md }]}
+          >
+            {section.title}
+          </Text>
+        )}
         refreshing={updates.isRefetching}
         onRefresh={refresh}
         ListHeaderComponent={
@@ -150,7 +190,7 @@ export function ClientBookingUpdatesScreen({
                 <Text style={typography.subhead}>{item.barberName}</Text>
               ) : null}
               <Text style={typography.caption}>
-                {formatBookingTime(item.occurredAt)}
+                {updateTime.format(new Date(item.occurredAt))}
               </Text>
             </View>
             <Text style={typography.headline} importantForAccessibility="no">

@@ -82,17 +82,37 @@ test('When keeps the service filter and the Discover bell opens notifications', 
   expect(openNotifications).toHaveBeenCalledTimes(1);
 });
 
-test('A persisted booking update opens its booking', async () => {
+test('Booking updates group by local day and open their booking', async () => {
+  const today = new Date();
+  today.setHours(11, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
   const update = {
     id: '44444444-4444-4444-8444-444444444444',
     kind: 'booking',
     targetId: '55555555-5555-4555-8555-555555555555',
-    occurredAt: '2026-12-04T01:00:00.000Z',
+    occurredAt: today.toISOString(),
     status: 'on_the_way',
     barberName: 'Jamie',
   };
   mockReadOwnedRpc.mockResolvedValue({
-    data: { items: [update], nextCursor: null },
+    data: {
+      items: [
+        update,
+        {
+          ...update,
+          id: '66666666-6666-4666-8666-666666666666',
+          status: 'paid_confirmed',
+        },
+        {
+          ...update,
+          id: '77777777-7777-4777-8777-777777777777',
+          occurredAt: yesterday.toISOString(),
+          status: 'declined',
+        },
+      ],
+      nextCursor: null,
+    },
     error: null,
   });
   const onOpen = jest.fn();
@@ -103,4 +123,6 @@ test('A persisted booking update opens its booking', async () => {
   );
   await fireEvent.press(await screen.findByText('Barber on the way'));
   expect(onOpen).toHaveBeenCalledWith(update);
+  expect(screen.getAllByRole('header', { name: 'Today' })).toHaveLength(1);
+  expect(screen.getByRole('header', { name: 'Yesterday' })).toBeOnTheScreen();
 });

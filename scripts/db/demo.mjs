@@ -13,6 +13,10 @@ import { createRequire } from 'node:module';
 import { basename, resolve } from 'node:path';
 
 import { requestSnapshot } from '../../packages/domain/src/index.ts';
+import {
+  barberServicePhotoBucket,
+  barberServicePhotoPath,
+} from '../../packages/shared/src/index.ts';
 
 import { sqlValue } from './core-fixtures.mjs';
 import { localStatus } from './local-api.mjs';
@@ -278,9 +282,32 @@ function demoPassword() {
   return readFileSync(path, 'utf8').trim();
 }
 
-async function preparePortraits() {
+async function extractSheet(name, grid, count, writePhoto) {
   const fromAdmin = createRequire(resolve(root, 'apps/admin/package.json'));
   const sharp = createRequire(fromAdmin.resolve('next/package.json'))('sharp');
+  const source = resolve(workdir, 'sheets', `${name}.png`);
+  const { width, height } = await sharp(source).metadata();
+  assert.ok(width >= 900 && height >= 900, 'Photo sheet is too small.');
+  for (let i = 0; i < count; i++) {
+    const column = i % grid,
+      row = Math.floor(i / grid);
+    const left = Math.floor((column * width) / grid) + 2;
+    const top = Math.floor((row * height) / grid) + 2;
+    const jpeg = await sharp(source)
+      .extract({
+        left,
+        top,
+        width: Math.floor(((column + 1) * width) / grid) - left - 2,
+        height: Math.floor(((row + 1) * height) / grid) - top - 2,
+      })
+      .resize(256, 256, { fit: 'cover' })
+      .jpeg({ quality: 91 })
+      .toBuffer();
+    writePhoto(i, jpeg);
+  }
+}
+
+async function preparePortraits() {
   const groups = [
     ...['a', 'b', 'c', 'd'].map((part, index) => ({
       name: `barbers-${part}`,
@@ -293,25 +320,12 @@ async function preparePortraits() {
   ];
   mkdirSync(resolve(workdir, 'portraits'), { recursive: true });
   for (const { name, grid, count, offset, role } of groups) {
-    const source = resolve(workdir, 'sheets', `${name}.png`);
-    const { width, height } = await sharp(source).metadata();
-    assert.ok(width >= 900 && height >= 900, 'Portrait sheet is too small.');
-    for (let i = 0; i < count; i++) {
-      const column = i % grid,
-        row = Math.floor(i / grid);
-      const left = Math.floor((column * width) / grid) + 2;
-      const top = Math.floor((row * height) / grid) + 2;
-      await sharp(source)
-        .extract({
-          left,
-          top,
-          width: Math.floor(((column + 1) * width) / grid) - left - 2,
-          height: Math.floor(((row + 1) * height) / grid) - top - 2,
-        })
-        .resize(256, 256, { fit: 'cover' })
-        .jpeg({ quality: 91 })
-        .toFile(resolve(workdir, 'portraits', `${role}-${offset + i + 1}.jpg`));
-    }
+    await extractSheet(name, grid, count, (i, jpeg) =>
+      writeFileSync(
+        resolve(workdir, 'portraits', `${role}-${offset + i + 1}.jpg`),
+        jpeg,
+      ),
+    );
   }
   console.log('Prepared 100 barber portraits and 5 client portraits.');
 }
@@ -352,6 +366,132 @@ async function batched(items, action) {
   for (let i = 0; i < items.length; i += 8)
     result.push(...(await Promise.all(items.slice(i, i + 8).map(action))));
   return result;
+}
+
+const demoServices = `
+  from public.barber_services s
+  join public.service_categories c on c.id = s.service_category_id
+  join auth.users u on u.id = s.barber_id
+  where split_part(u.email, '@', 2) = ${sqlValue(domain)}
+    and split_part(u.email, '@', 1) ~ '^barber[0-9]+$'
+    and s.archived_at is null and c.archived_at is null
+`;
+const hasServicePhoto = `exists (
+  select 1 from storage.objects o
+  where o.bucket_id = ${sqlValue(barberServicePhotoBucket)}
+    and o.name = s.barber_id::text || '/' || s.id::text || '.jpg'
+)`;
+
+async function readServiceLooks() {
+  const byCategory = new Map(launchCategories.map(({ slug }) => [slug, []]));
+  for (const name of ['service-looks-a', 'service-looks-b']) {
+    await extractSheet(name, 5, 25, (i, jpeg) =>
+      byCategory.get(launchCategories[Math.floor(i / 5)].slug).push(jpeg),
+    );
+  }
+  return byCategory;
+}
+
+async function seedServicePhotos() {
+  const api = createApi(localStatus({ workdir, port }));
+  const rows = JSON.parse(
+    sql(`select coalesce(jsonb_agg(jsonb_build_object(
+    'id', s.id, 'barberId', s.barber_id, 'slug', c.slug,
+    'number', substring(u.email from '^barber([0-9]+)@')::integer
+  )), '[]') ${demoServices}
+    and not ${hasServicePhoto};`),
+  );
+  if (!rows.length) {
+    console.log('Every active demo service already has a photo.');
+    return;
+  }
+  const byCategory = await readServiceLooks();
+  await batched(rows, async ({ id, barberId, slug, number }) => {
+    // The sheets show the launch services. Use a haircut photo for a demo-only custom category.
+    const variants = byCategory.get(slug) ?? byCategory.get('haircut');
+    const image = variants[(number - 1) % variants.length];
+    const path = barberServicePhotoPath(barberId, id);
+    await api(`/storage/v1/object/${barberServicePhotoBucket}/${path}`, {
+      body: image,
+      headers: { 'content-type': 'image/jpeg', 'x-upsert': 'false' },
+    });
+  });
+  console.log(`Uploaded photos for ${rows.length} demo services.`);
+}
+
+async function seedProfileMedia() {
+  const api = createApi(localStatus({ workdir, port }));
+  const looks = await readServiceLooks();
+  const barbers = JSON.parse(
+    sql(`select coalesce(jsonb_agg(jsonb_build_object(
+    'id', u.id, 'number', substring(u.email from '^barber([0-9]+)@')::integer
+  )), '[]') from auth.users u
+  where split_part(u.email, '@', 2) = ${sqlValue(domain)}
+    and split_part(u.email, '@', 1) ~ '^barber[0-9]+$'
+    and not exists (
+      select from storage.objects where bucket_id = 'barber-gallery'
+        and split_part(name, '/', 1) = u.id::text
+    );`),
+  );
+  await batched(barbers, async ({ id, number }) => {
+    for (const [index, variants] of [...looks.values()].entries()) {
+      const photo = variants[(number + index) % variants.length];
+      const hash = createHash('sha256').update(photo).digest('hex');
+      await api(`/storage/v1/object/barber-gallery/${id}/${hash}.jpg`, {
+        body: photo,
+        headers: { 'content-type': 'image/jpeg', 'x-upsert': 'true' },
+      });
+    }
+  });
+  const reviews = JSON.parse(
+    sql(`select coalesce(jsonb_agg(jsonb_build_object(
+    'id', ranked.id, 'author', ranked.author, 'clientNumber', ranked.client_number,
+    'slug', ranked.slug, 'rank', ranked.position
+  )), '[]') from (
+    select r.id, private.review_display_name(b.client_id) as author,
+      substring(u.email from '^client([0-9]+)@')::integer as client_number, c.slug,
+      row_number() over (partition by r.barber_id order by r.created_at desc, r.id desc) as position
+    from public.reviews r join public.bookings b on b.id = r.booking_id
+    join public.booking_requests br on br.id = b.request_id
+    join public.service_categories c on c.id = br.service_category_id
+    join auth.users u on u.id = b.client_id
+    join auth.users barber on barber.id = r.barber_id
+    where split_part(u.email, '@', 2) = ${sqlValue(domain)}
+      and split_part(u.email, '@', 1) ~ '^client[0-9]+$'
+      and split_part(barber.email, '@', 2) = ${sqlValue(domain)}
+      and split_part(barber.email, '@', 1) ~ '^barber[0-9]+$'
+  ) ranked where not exists (select from private.review_media m where m.review_id = ranked.id);`),
+  );
+  const rows = await batched(
+    reviews,
+    async ({ id, author, clientNumber, slug, rank }) => {
+      // Fictional reviewers illustrate both anonymous and opted-in reviews.
+      const avatarId = rank % 3 ? idFor(`review-avatar/${id}`) : null;
+      const photoId = rank === 1 ? idFor(`review-photo/${id}`) : null;
+      if (avatarId)
+        await api(`/storage/v1/object/review-media/${avatarId}.jpg`, {
+          body: readFileSync(
+            resolve(workdir, 'portraits', `client-${clientNumber}.jpg`),
+          ),
+          headers: { 'content-type': 'image/jpeg', 'x-upsert': 'true' },
+        });
+      if (photoId) {
+        const variants = looks.get(slug) ?? looks.get('haircut');
+        await api(`/storage/v1/object/review-media/${photoId}.jpg`, {
+          body: variants[Number.parseInt(id.slice(0, 4), 16) % variants.length],
+          headers: { 'content-type': 'image/jpeg', 'x-upsert': 'true' },
+        });
+      }
+      return `(${sqlValue(id)}::uuid, ${sqlValue(avatarId ? author : null)},
+      ${sqlValue(avatarId)}::uuid, ${photoId ? `array[${sqlValue(photoId)}::uuid]` : "'{}'::uuid[]"})`;
+    },
+  );
+  if (rows.length)
+    sql(`insert into private.review_media (review_id, display_name, avatar_id, photo_ids)
+    values ${rows.join(',')} on conflict (review_id) do nothing;`);
+  console.log(
+    `Seeded galleries for ${barbers.length} demo barbers and media for ${reviews.length} demo reviews.`,
+  );
 }
 
 function demoAddresses(clients) {
@@ -453,6 +593,7 @@ function fixtures(barbers, clients) {
     status,
     scheduledAt,
     requestedAt,
+    completionReason = 'Local demo fixture',
   }) {
     const address = addresses[client.index];
     const requestId = idFor(`request/${key}`);
@@ -539,7 +680,7 @@ function fixtures(barbers, clients) {
         booking_id: bookingId,
         from_status: from,
         to_status: to,
-        reason: 'Local demo fixture',
+        reason: to === 'completed' ? completionReason : 'Local demo fixture',
         created_at: iso(timestamp),
         updated_at: iso(timestamp),
       });
@@ -650,6 +791,19 @@ function fixtures(barbers, clients) {
       requestedAt: now - (5 - i) * hourMs,
     });
   }
+  for (const client of [clients[0], clients.at(-1)]) {
+    booking({
+      barber: barbers[0],
+      client,
+      category: launchCategories[0],
+      price: 3400,
+      key: `demo-review-ready-${client.index + 1}`,
+      status: 'completed',
+      scheduledAt: now - dayMs,
+      requestedAt: now - 2 * dayMs,
+      completionReason: 'RULE-COMPLETE-06',
+    });
+  }
   statements.push(
     `select private.refresh_barber_review_rating(p.id)
     from public.barber_profiles p join auth.users u using(id)
@@ -716,6 +870,8 @@ async function seed() {
     });
   });
   console.log('Uploaded 105 private profile photos.');
+  await seedServicePhotos();
+  await seedProfileMedia();
 }
 
 async function verify() {
@@ -750,6 +906,14 @@ async function verify() {
   assert.ok(counts.reviewedBarbers >= barberCount);
   assert.ok(counts.reviews >= 300);
   assert.ok(counts.liveBarbers >= 20);
+  const missingServicePhotos = Number(
+    sql(`select count(*) ${demoServices} and not ${hasServicePhoto};`),
+  );
+  assert.equal(
+    missingServicePhotos,
+    0,
+    'Every active demo service needs a photo.',
+  );
   for (const [role, sessionToken] of [
     ['client', token],
     ['barber', barberToken],
@@ -795,13 +959,43 @@ async function verify() {
     })
   ).json();
   assert.ok(profile.services.length >= 3 && profile.ratingCount >= 2);
-  const reviews = await (
-    await api('/rest/v1/rpc/list_public_barber_reviews', {
+  assert.ok(profile.services.every((service) => service.photoUrl));
+  const servicePhoto = await api(profile.services[0].photoUrl, {
+    token,
+    method: 'GET',
+  });
+  assert.match(servicePhoto.headers.get('content-type'), /^image\/jpeg/);
+  const barberId = profile.barberId;
+  const gallery = await (
+    await api('/functions/v1/get-public-barber-profile/gallery', {
       token,
-      body: { p_barber_id: profile.barberId },
+      body: { barberId },
     })
   ).json();
-  assert.ok(reviews.items.some((review) => review.text && review.rating > 0));
+  assert.ok(gallery.photos.length > 0);
+  const reviews = await (
+    await api('/functions/v1/get-public-barber-profile/reviews', {
+      token,
+      body: { barberId },
+    })
+  ).json();
+  const pictured = reviews.items.find(
+    (review) => review.author?.photoUrl && review.photos?.length,
+  );
+  assert.ok(
+    pictured?.text && pictured.rating > 0,
+    'Seed a named review with a portrait and a work photo.',
+  );
+  for (const url of [
+    gallery.photos[0].url,
+    pictured.author.photoUrl,
+    pictured.photos[0],
+  ]) {
+    assert.match(
+      (await api(url, { token, method: 'GET' })).headers.get('content-type'),
+      /^image\/jpeg/,
+    );
+  }
   const client = await (
     await api('/auth/v1/user', { token, method: 'GET' })
   ).json();
@@ -951,10 +1145,12 @@ assert.ok(
       'stop',
       'portraits',
       'seed',
+      'service-photos',
+      'profile-media',
       'verify',
       'refresh',
     ].includes(action),
-  'Use node scripts/db/demo.mjs prepare|start|serve|mobile|mobile-dev|stop|portraits|seed|verify|refresh. Preview commands accept --ios.',
+  'Use node scripts/db/demo.mjs prepare|start|serve|mobile|mobile-dev|stop|portraits|seed|service-photos|profile-media|verify|refresh. Preview commands accept --ios.',
 );
 if (action === 'prepare') prepareProject();
 if (action === 'mobile-dev') assertLocalProject();
@@ -984,5 +1180,7 @@ if (mobile) await startMobile(action === 'mobile', flag === '--ios');
 if (action === 'stop') runLocalSupabase(['stop', '--project-id', project]);
 if (action === 'portraits') await preparePortraits();
 if (action === 'seed') await seed();
+if (action === 'service-photos') await seedServicePhotos();
+if (action === 'profile-media') await seedProfileMedia();
 if (action === 'verify') await verify();
 if (action === 'refresh') refresh();

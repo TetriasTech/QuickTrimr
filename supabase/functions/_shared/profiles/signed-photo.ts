@@ -96,7 +96,7 @@ export function signBarberServicePhotos({
   );
 }
 
-async function signPhotoPaths(
+export async function signPhotoPaths(
   bucket: string,
   paths: (string | null)[],
   {

@@ -1,15 +1,20 @@
 import {
   clientDisputeFormSchema,
   clientDisputeReceiptSchema,
+  createReviewRequestSchema,
+  createReviewResponseSchema,
   etaUnavailableSignalSchema,
   freshEtaSchema,
+  reviewPublicationSchema,
+  reviewPublicationResponseSchema,
 } from '@quicktrimr/validation';
 
+import { invokeProfileMedia } from '@/features/profile-media/media-api';
 import {
   EdgeFunctionError,
   invokeEdgeFunction,
 } from '@/lib/api/invoke-edge-function';
-import { requireOwnedSession } from '@/lib/api/read-owned-rpc';
+import { readOwnedRpc, requireOwnedSession } from '@/lib/api/read-owned-rpc';
 import { supabaseEdgeTransport } from '@/lib/api/supabase-edge-transport';
 import { watchPrivateBroadcast } from '@/lib/api/watch-private-broadcast';
 
@@ -158,8 +163,48 @@ export function clientBookingsApi(supabase: SupabaseClient, userId: string) {
         throw error;
       }
     },
-    createReview(input: CreateReviewRequest) {
-      return invokeOwned('create-review', input);
+    async createReview(input: CreateReviewRequest, photos: string[] = []) {
+      if (!photos.length) return invokeOwned('create-review', input);
+      const form = new FormData();
+      form.append(
+        'review',
+        JSON.stringify(createReviewRequestSchema.parse(input)),
+      );
+      for (const uri of photos)
+        form.append('photo', {
+          uri,
+          type: 'image/jpeg',
+          name: 'review.jpg',
+        } as unknown as Blob);
+      return createReviewResponseSchema.parse(
+        await invokeProfileMedia(supabase, userId, 'create-review', {
+          body: form,
+        }),
+      );
+    },
+    async reviewPublication(bookingId: string, signal: AbortSignal) {
+      const { data, error } = await readOwnedRpc(
+        supabase,
+        userId,
+        'get_own_review_publication',
+        {
+          p_booking_id: bookingId,
+        },
+        signal,
+      );
+      if (error) throw error;
+      return reviewPublicationSchema.parse(data);
+    },
+    async setReviewPublication(bookingId: string, publish: boolean) {
+      const result = await invokeProfileMedia(
+        supabase,
+        userId,
+        'create-review/author',
+        {
+          body: { bookingId, publish },
+        },
+      );
+      return reviewPublicationResponseSchema.parse(result).published;
     },
     async openDispute({ bookingId, ...form }: OpenDisputeRequest) {
       const input = clientDisputeFormSchema.parse(form);

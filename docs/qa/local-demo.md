@@ -3,17 +3,16 @@
 The demo runs in its own Docker project, `quicktrimr_demo`. Its API is on port 60321 and its
 iPhone preview is on port 8097. It uses fictional Sydney-area addresses, generated portraits
 and sample booking history. The 100 barber profiles, five client profiles, and 400 written
-reviews are stored in the demo database and private photo buckets.
+reviews are stored in the demo database and private photo buckets. The seed adds a photo to every active service, five Gallery photos per barber, and a mix of named and anonymous reviews with sample attachments.
 
 ## Walkthrough
 
 1. Sign in as `client1@demo.quicktrimr.invalid`. Open Discover to see Sydney, the top-rated
    barbers and nearby results. Try **Skin Fade**, or search for **Alex Bennett**.
 2. Use **When → Now** to browse active barbers and **Later** to browse scheduled services.
-   Open a barber to see their photo, menu, prices and written reviews.
-3. Open Notifications from the bell. Sample acceptance, decline and on-the-way updates link
-   to their request or booking. Profile shows the client’s portrait.
-4. Use `barber1@demo.quicktrimr.invalid` to demonstrate the barber side. Both logins use the
+   Open a barber to see their Gallery, service photos, prices and reviews. Tap **Book service** on the service you want.
+3. Open Notifications from the bell. Acceptance, decline and on-the-way updates are grouped by date and link to their request or booking. In the completed bookings list, open the completed demo appointment with Alex Bennett to try submitting a review.
+4. Use `barber1@demo.quicktrimr.invalid` to demonstrate the barber side. Open **Profile → Gallery** to add or remove work photos. Both logins use the
    password stored in `.quicktrimr-demo/.env.demo-login`.
 
 The walkthrough includes request review and seeded bookings. Checkout requires a Stripe test
@@ -62,3 +61,9 @@ in the ignored demo workspace.
 Run `node scripts/db/demo.mjs prepare` to copy the current backend into the demo workspace.
 Run `portraits` to extract the avatars. Start the demo database and functions, then run `seed`
 and `verify`. Rerunning the seed reuses demo logins and fixture identifiers.
+
+Keep `service-looks-a.png` and `service-looks-b.png` alongside the portrait sheets. Each
+contains a 5-by-5 grid of haircuts and beard styles in the launch service order. The seed
+rotates these original demo photos across service menus, galleries and review attachments.
+On an existing demo, run `node scripts/db/demo.mjs service-photos` and
+`node scripts/db/demo.mjs profile-media` to fill missing media.

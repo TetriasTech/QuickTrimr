@@ -43,6 +43,19 @@ const conflicts = new Set(['review_window_closed', 'review_already_exists']);
 type ReviewOperation =
   'create-review' | 'update-review-admin-visibility' | 'read-client-bookings';
 
+export type ReviewAttachmentSupport = {
+  read: (request: Request) => Promise<{ body: unknown; files: File[] } | null>;
+  prepare: (
+    clientId: string,
+    files: File[],
+    publishAuthor: boolean,
+  ) => Promise<{
+    photoIds: string[];
+    avatarId: string | null;
+    discard: () => Promise<void>;
+  } | null>;
+};
+
 class ReviewRpcRejection extends Error {
   constructor(
     readonly status: number,
@@ -66,6 +79,7 @@ export function reviewHandler(
     anonKey,
     serviceRoleKey,
   }: ReturnType<typeof supabaseRuntimeConfig>,
+  media?: ReviewAttachmentSupport,
 ) {
   async function rpc(name: string, authorization: string, parameters: object) {
     const response = await fetch(new URL('/rest/v1/rpc/' + name, supabaseUrl), {
@@ -92,7 +106,24 @@ export function reviewHandler(
     if (!authorization || !/^Bearer [^\s,]+$/i.test(authorization))
       return json({ error: 'unauthenticated' }, 401);
 
-    const body: unknown = await request.json().catch(() => null);
+    const form = media
+      ? await media.read(request)
+      : {
+          body: (await request.json().catch(() => null)) as unknown,
+          files: [],
+        };
+    if (!form)
+      return json(
+        {
+          error: 'validation_failed',
+          fields: { photos: 'Check the photo format, count and size.' },
+        },
+        422,
+      );
+    const { body, files } = form;
+    let attachments: Awaited<ReturnType<ReviewAttachmentSupport['prepare']>> =
+      null;
+    let awaitingCommit = false;
     try {
       if (operation === 'create-review') {
         const { requestSchema, responseSchema } = CONTRACTS[operation];
@@ -105,17 +136,39 @@ export function reviewHandler(
               p_booking_id: input.bookingId,
             }),
           );
-          if (state.reviewId)
+          if (state.reviewId) {
+            await attachments?.discard();
             return json({ error: 'review_already_exists' }, 409);
+          }
           const eligibility = bookingReviewEligibility(
             state.facts,
             state.windowDays,
             state.serverNow,
           );
-          if (eligibility.conflict)
+          if (eligibility.conflict) {
+            await attachments?.discard();
             return json({ error: eligibility.conflict }, 409);
+          }
+          if (media && !attachments && (files.length || input.publishAuthor)) {
+            attachments = await media.prepare(
+              state.clientId,
+              files,
+              input.publishAuthor === true,
+            );
+            if (!attachments)
+              return json(
+                {
+                  error: 'validation_failed',
+                  fields: { photos: 'Choose valid JPEG photos.' },
+                },
+                422,
+              );
+          }
+          awaitingCommit = Boolean(attachments);
           const result = await rpc(
-            'commit_booking_review',
+            attachments
+              ? 'commit_booking_review_media'
+              : 'commit_booking_review',
             'Bearer ' + serviceRoleKey,
             {
               p_client_id: state.clientId,
@@ -125,10 +178,18 @@ export function reviewHandler(
               p_facts: state.facts,
               p_window_days: state.windowDays,
               p_deadline: eligibility.deadline,
+              ...(attachments
+                ? {
+                    p_photo_ids: attachments.photoIds,
+                    p_avatar_id: attachments.avatarId,
+                    p_publish: input.publishAuthor === true,
+                  }
+                : {}),
             },
           );
           if (!stale.safeParse(result).success)
             return json(responseSchema.parse(result), 200);
+          awaitingCommit = false;
         }
         throw new Error('Review eligibility changed on both attempts.');
       }
@@ -212,6 +273,12 @@ export function reviewHandler(
         200,
       );
     } catch (error) {
+      // Keep objects when an ambiguous response could have committed the review.
+      if (
+        !awaitingCommit ||
+        (error instanceof ReviewRpcRejection && error.status < 500)
+      )
+        await attachments?.discard();
       // Input errors are handled below with the original request schema. A
       // malformed downstream response is an internal failure.
       if (error instanceof z.ZodError) {

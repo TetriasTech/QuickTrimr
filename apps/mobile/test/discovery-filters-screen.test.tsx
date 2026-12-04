@@ -408,7 +408,7 @@ test('public cards show cents, SAL, approved distance and honest availability; t
   await fireEvent.press(
     screen.getByRole('button', { name: /View Synthetic Barber/ }),
   );
-  expect(navigate).toHaveBeenCalledWith(barberId, categoryId);
+  expect(navigate).toHaveBeenCalledWith(barberId);
   expect(useBookingDraftStore.getState().selectedBarberId).toBe(barberId);
 });
 test('opaque continuation appends in server order once, and refresh restarts without the old chain', async () => {

@@ -30,6 +30,7 @@ import {
 import { useClientAddresses } from '@/features/addresses/client-addresses';
 import { ClientAddressesScreen } from '@/features/addresses/client-addresses-screen';
 import { SERVICE_CATALOGUE_PAGE_SIZE } from '@/features/services/service-catalogue';
+import { ServiceIcon } from '@/features/services/service-icon';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -423,23 +424,43 @@ export function DiscoveryHomeScreen({
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Button
-            label="All"
-            size="small"
-            variant={categoryId === null ? 'highlight' : 'secondary'}
-            accessibilityState={{ selected: categoryId === null }}
-            onPress={() => setCategoryId(null)}
-          />
-          {categories.data?.pages.flat().map((category) => (
-            <Button
-              key={category.id}
-              label={category.displayName}
-              size="small"
-              variant={categoryId === category.id ? 'highlight' : 'secondary'}
-              accessibilityState={{ selected: categoryId === category.id }}
-              onPress={() => setCategoryId(category.id)}
-            />
-          ))}
+          {[
+            { id: null, displayName: 'All', slug: 'all' },
+            ...(categories.data?.pages.flat() ?? []),
+          ].map((category) => {
+            const selected = categoryId === category.id;
+            const color = selected ? colors.onAccent : colors.text;
+            return (
+              <Pressable
+                key={category.id ?? 'all'}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => setCategoryId(category.id)}
+                style={({ pressed }) => ({
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  minHeight: sizes.controlSmall,
+                  paddingHorizontal: spacing.md,
+                  gap: spacing.sm,
+                  borderRadius: radius.full,
+                  backgroundColor: selected
+                    ? colors.accent
+                    : colors.surfaceMuted,
+                  opacity: pressed ? 0.8 : 1,
+                })}
+              >
+                <ServiceIcon
+                  service={category.slug ?? category.displayName}
+                  color={color}
+                />
+                <Text
+                  style={[typography.caption, { color, fontWeight: '700' }]}
+                >
+                  {category.displayName}
+                </Text>
+              </Pressable>
+            );
+          })}
           {categories.hasNextPage ? (
             <Button
               label="More services"
