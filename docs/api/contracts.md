@@ -243,6 +243,97 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
 
+### admin-list-clients
+
+Owner ticket: P5-T02. Caller: **user**. Roles: admin.
+
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-04`, `RULE-ADMIN-CLIENT-DIRECTORY`, `CFG-ADMIN-CLIENT-READS`.
+
+The authenticated admin_list_clients RPC rechecks dashboard access and audits every successful read. Search by literal case-insensitive name prefix or exact UUID. The list contains only customer reference, display name, join date and setup status. Submit search as POST data.
+
+Shared request schema: `adminListClientsRequestSchema`.
+Shared response schema: `adminListClientsResponseSchema`.
+Exports: [packages/validation contracts](../../packages/validation/src/contracts/index.ts). Payload types are z.infer, not parallel interfaces.
+
+Request (decoded envelope only for Stripe):
+
+```json
+{
+  "search": "Example",
+  "setup": "complete"
+}
+```
+
+200 response:
+
+```json
+{
+  "rows": [
+    {
+      "reference": "11111111-1111-4111-8111-111111111111",
+      "displayName": "Example Customer",
+      "joinedAt": "2026-11-02T00:00:00Z",
+      "onboardingComplete": true
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+| Status | Error response | When |
+| --- | --- | --- |
+| 401 | `{"error":"unauthenticated"}` | Missing or invalid verified user JWT. |
+| 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
+| 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
+| 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+
+### admin-read-client-detail
+
+Owner ticket: P5-T02. Caller: **user**. Roles: admin.
+
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-04`, `RULE-ADMIN-CLIENT-DETAIL`, `CFG-ADMIN-CLIENT-READS`, `ADR-013`.
+
+The authenticated admin_read_client_detail RPC rechecks dashboard access and audits every successful read before returning the customer profile and one bounded related-record page. The default section is addresses. Use a matching section and both cursor fields to continue.
+
+Shared request schema: `adminReadClientDetailRequestSchema`.
+Shared response schema: `adminReadClientDetailResponseSchema`.
+Exports: [packages/validation contracts](../../packages/validation/src/contracts/index.ts). Payload types are z.infer, not parallel interfaces.
+
+Request (decoded envelope only for Stripe):
+
+```json
+{
+  "clientId": "11111111-1111-4111-8111-111111111111",
+  "section": "addresses"
+}
+```
+
+200 response:
+
+```json
+{
+  "profile": {
+    "reference": "11111111-1111-4111-8111-111111111111",
+    "displayName": "Example Customer",
+    "joinedAt": "2026-11-02T00:00:00Z",
+    "onboardingComplete": true,
+    "email": "customer@example.invalid",
+    "mobile": null
+  },
+  "section": "addresses",
+  "rows": [],
+  "nextCursor": null
+}
+```
+
+| Status | Error response | When |
+| --- | --- | --- |
+| 401 | `{"error":"unauthenticated"}` | Missing or invalid verified user JWT. |
+| 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
+| 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
+| 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+| 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
+
 ### admin-resolve-dispute
 
 Owner ticket: P5-T07. Caller: **user**. Roles: admin.

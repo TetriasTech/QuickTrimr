@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { errorResponseSchema } from '../error-response.ts';
 
+import * as adminClients from './admin-clients.ts';
 import * as admin from './admin.ts';
 import {
   startAvailableNowSessionRequestSchema,
@@ -305,6 +306,14 @@ export const CONTRACTS = {
     admin.adminUpdateBarberStatusRequestSchema,
     admin.adminUpdateBarberStatusResponseSchema,
   ),
+  'admin-list-clients': contract(
+    adminClients.adminListClientsRequestSchema,
+    adminClients.adminListClientsResponseSchema,
+  ),
+  'admin-read-client-detail': contract(
+    adminClients.adminReadClientDetailRequestSchema,
+    adminClients.adminReadClientDetailResponseSchema,
+  ),
   'admin-view-platform-analytics': contract(
     admin.adminViewPlatformAnalyticsRequestSchema,
     admin.adminViewPlatformAnalyticsResponseSchema,
@@ -322,3 +331,4 @@ export {
   readClientBookingsRequestSchema,
   readClientBookingsResponseSchema,
 } from './client-booking-views.ts';
+export * from './admin-clients.ts';
