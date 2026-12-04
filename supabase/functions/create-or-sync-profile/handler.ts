@@ -46,7 +46,8 @@ function createProfileSync(
         denial &&
         typeof denial === 'object' &&
         'message' in denial &&
-        denial.message === 'profile_role_forbidden'
+        (denial.message === 'profile_role_forbidden' ||
+          denial.message === 'signup_terms_acceptance_required')
       ) {
         return null;
       }

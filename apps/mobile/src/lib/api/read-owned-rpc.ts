@@ -16,17 +16,17 @@ export async function readOwnedRpc(
   userId: string,
   functionName: string,
   params: Record<string, unknown>,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ) {
   const { access_token: token } = await requireOwnedSession(
     supabase,
     userId,
     signal,
   );
-  const result = await supabase
+  const request = supabase
     .rpc(functionName, params)
-    .setHeader('Authorization', `Bearer ${token}`)
-    .abortSignal(signal);
+    .setHeader('Authorization', `Bearer ${token}`);
+  const result = await (signal ? request.abortSignal(signal) : request);
   await requireOwnedSession(supabase, userId, signal);
   return result;
 }

@@ -1,8 +1,11 @@
 # QuickTrimr mobile
 
 The Expo Router shell separates the unauthenticated, client and barber journeys into route groups.
-On iOS and Android, Supabase Auth sessions are persisted with Expo SecureStore. After sign-in, the
-app uses `create-or-sync-profile` to decide which journey or onboarding screen to open.
+On iOS and Android, Supabase Auth sessions are persisted with Expo SecureStore. After sign-in,
+new accounts see Terms & Conditions before `create-or-sync-profile` can create their app profile.
+The server records the signed-in account’s acceptance and version before onboarding starts.
+Returning customers with completed onboarding open Discover. The signup preview uses local test
+data while the Terms & Conditions and privacy documents await publication.
 
 Barber Stripe setup uses a hosted browser session and server status refresh. See the
 [P1-T08 verification and callback guide](../../docs/qa/P1-T08.md) for the local loopback

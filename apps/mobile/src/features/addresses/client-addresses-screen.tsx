@@ -1,6 +1,5 @@
 import {
   Button,
-  Card,
   ConfirmDialog,
   EmptyState,
   ErrorState,
@@ -11,11 +10,12 @@ import {
 } from '@quicktrimr/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 
 import { useMobileSession } from '@/features/session/session-provider';
 import { queryKeys } from '@/lib/query/query-keys';
 
+import { AddressRow } from './address-row';
 import { ClientAddressForm } from './client-address-form';
 import {
   clientAddressOperation,
@@ -24,48 +24,35 @@ import {
 } from './client-addresses';
 
 import type { SavedClientAddress } from '@quicktrimr/validation';
-import type { ReactNode } from 'react';
 
-type Form = { address: SavedClientAddress | null };
-
-export function SavedAddressList({
-  addresses,
-  renderActions,
-}: {
-  addresses: readonly SavedClientAddress[];
-  renderActions: (address: SavedClientAddress) => ReactNode;
-}) {
-  const { typography } = useTheme();
-  return addresses.map((address) => (
-    <Card key={address.id}>
-      <Text style={typography.subhead}>{address.label}</Text>
-      <Text style={typography.body}>{formatClientAddress(address)}</Text>
-      {renderActions(address)}
-    </Card>
-  ));
-}
+type Form = { address: SavedClientAddress | null; useLocation?: boolean };
 
 export function ClientAddressesScreen({
   userId,
   onBack,
   onSelect,
   startWithCurrentLocation = false,
+  topInset = true,
 }: {
   userId: string;
   onBack: () => void;
   onSelect?: (addressId: string) => void;
   startWithCurrentLocation?: boolean;
+  topInset?: boolean;
 }) {
-  const { typography } = useTheme();
+  const { colors, typography } = useTheme();
   const { supabase } = useMobileSession();
   const cache = useQueryClient();
   const [form, setForm] = useState<Form | undefined>(
-    startWithCurrentLocation ? { address: null } : undefined,
+    startWithCurrentLocation ? { address: null, useLocation: true } : undefined,
   );
-  const [useLocation, setUseLocation] = useState(startWithCurrentLocation);
+  const [selecting, setSelecting] = useState(Boolean(onSelect));
   const [archiveTarget, setArchiveTarget] = useState<SavedClientAddress>();
   const ownAddresses = queryKeys.addresses.list(userId);
   const addresses = useClientAddresses(supabase, userId);
+  const edges = topInset
+    ? (['top', 'left', 'right', 'bottom'] as const)
+    : (['left', 'right', 'bottom'] as const);
 
   function refresh(onboardingComplete: boolean) {
     cache.setQueryData<{ onboardingComplete: boolean }>(
@@ -88,122 +75,167 @@ export function ClientAddressesScreen({
       }),
     onSuccess(result) {
       refresh(result.onboardingComplete);
+      setForm(undefined);
     },
   });
-
-  if (form)
-    return (
-      <ClientAddressForm
-        userId={userId}
-        address={form.address}
-        onBack={() => {
-          setUseLocation(false);
-          setForm(undefined);
-        }}
-        initialUseLocation={useLocation}
-        onSaved={(complete, saved) => {
-          setUseLocation(false);
-          setForm(undefined);
-          refresh(complete);
-          onSelect?.(saved.id);
-        }}
-      />
-    );
-
   const rows = addresses.data?.pages.flatMap((page) => page.addresses) ?? [];
-  const add = () => {
-    setUseLocation(false);
-    setForm({ address: null });
+  const loadFailed = addresses.isError || addresses.fetchStatus === 'paused';
+  const retryAddresses = () => {
+    addresses.refetch().catch(() => undefined);
+  };
+  const open = (address: SavedClientAddress | null, useLocation = false) => {
+    archive.reset();
+    setForm({ address, useLocation });
   };
   return (
-    <Screen
-      scroll
-      contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
-    >
-      <Text accessibilityRole="header" style={typography.title}>
-        Service addresses
-      </Text>
-      {addresses.isPending && (
-        <LoadingState message="Loading your addresses…" />
-      )}
-      {addresses.isError && (
-        <ErrorState
-          message="Could not load your addresses."
-          onRetry={() => {
-            addresses.refetch().catch(() => undefined);
+    <>
+      {form ? (
+        <ClientAddressForm
+          userId={userId}
+          address={form.address}
+          edges={edges}
+          onBack={() => setForm(undefined)}
+          initialUseLocation={form.useLocation ?? false}
+          onSaved={(complete, saved) => {
+            setForm(undefined);
+            refresh(complete);
+            if (selecting) onSelect?.(saved.id);
           }}
+          {...(form.address
+            ? {
+                onRemove: () => setArchiveTarget(form.address ?? undefined),
+                removing: archive.isPending,
+                removeError: archive.isError,
+              }
+            : {})}
         />
-      )}
-      {addresses.isSuccess && !rows.length && (
-        <EmptyState
-          message="Add your first service address."
-          action={{ label: 'Add an address', onPress: add, variant: 'primary' }}
-        />
-      )}
-      {!!rows.length && (
-        <>
-          <Button
-            label="Add an address"
-            onPress={add}
-            disabled={archive.isPending}
-          />
-          <SavedAddressList
-            addresses={rows}
-            renderActions={(address) => (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: spacing.sm,
-                }}
-              >
-                {onSelect ? (
+      ) : (
+        <Screen edges={edges} contentContainerStyle={{ flex: 1, padding: 0 }}>
+          <FlatList
+            data={rows}
+            keyExtractor={(address) => address.id}
+            contentInsetAdjustmentBehavior="automatic"
+            contentContainerStyle={{
+              paddingHorizontal: spacing.inset,
+              paddingBottom: spacing.lg,
+            }}
+            ListHeaderComponent={
+              <View style={{ gap: spacing.sm }}>
+                {topInset ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: spacing.sm,
+                    }}
+                  >
+                    <Text
+                      accessibilityRole="header"
+                      style={[typography.title, { flex: 1 }]}
+                    >
+                      {selecting ? 'Choose a location' : 'Locations'}
+                    </Text>
+                    <Button
+                      label="Back"
+                      size="small"
+                      variant="ghost"
+                      onPress={onBack}
+                    />
+                  </View>
+                ) : null}
+                {selecting ? (
+                  <Text style={typography.subhead}>
+                    Where should your barber come to you?
+                  </Text>
+                ) : null}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: spacing.xs,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.border,
+                  }}
+                >
+                  <Text
+                    accessibilityRole="header"
+                    style={[typography.headline, { flex: 1 }]}
+                  >
+                    Saved locations
+                  </Text>
+                  {onSelect && rows.length > 0 ? (
+                    <Button
+                      label={selecting ? 'Manage' : 'Choose location'}
+                      size="small"
+                      variant="ghost"
+                      onPress={() => setSelecting((value) => !value)}
+                    />
+                  ) : null}
                   <Button
-                    label="Use this address"
-                    accessibilityLabel={`Use ${address.label}`}
-                    onPress={() => onSelect(address.id)}
+                    label="+ Add address"
+                    accessibilityLabel="Add address"
+                    size="small"
+                    variant="ghost"
+                    onPress={() => open(null)}
+                  />
+                </View>
+                {loadFailed && rows.length > 0 ? (
+                  <ErrorState
+                    message="Could not refresh your addresses."
+                    onRetry={retryAddresses}
                   />
                 ) : null}
-                <Button
-                  variant="secondary"
-                  label="Edit"
-                  accessibilityLabel={`Edit ${address.label}`}
-                  disabled={archive.isPending}
-                  onPress={() => setForm({ address })}
+              </View>
+            }
+            renderItem={({ item }) => (
+              <AddressRow
+                title={item.label}
+                detail={formatClientAddress(item)}
+                action={selecting ? 'Use' : 'Edit'}
+                onPress={() => (selecting ? onSelect?.(item.id) : open(item))}
+              />
+            )}
+            ListEmptyComponent={
+              loadFailed ? (
+                <ErrorState
+                  message="Could not load your addresses."
+                  onRetry={retryAddresses}
                 />
-                <Button
-                  variant="ghost"
-                  label="Archive"
-                  accessibilityLabel={`Archive ${address.label}`}
-                  disabled={archive.isPending}
-                  onPress={() => setArchiveTarget(address)}
+              ) : addresses.isPending ? (
+                <LoadingState message="Loading your addresses…" />
+              ) : (
+                <EmptyState message="No saved locations yet." />
+              )
+            }
+            ListFooterComponent={
+              <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
+                {addresses.hasNextPage ? (
+                  <Button
+                    label="Load more addresses"
+                    variant="ghost"
+                    size="small"
+                    loading={addresses.isFetchingNextPage}
+                    onPress={() => {
+                      addresses.fetchNextPage().catch(() => undefined);
+                    }}
+                  />
+                ) : null}
+                <AddressRow
+                  title="Use current location"
+                  detail="Find addresses near you"
+                  onPress={() => open(null, true)}
                 />
               </View>
-            )}
+            }
           />
-        </>
+        </Screen>
       )}
-      {archive.isError && (
-        <Text style={typography.body} accessibilityRole="alert">
-          Could not archive the address. Try again.
-        </Text>
-      )}
-      {addresses.hasNextPage && (
-        <Button
-          label="Load more addresses"
-          variant="secondary"
-          loading={addresses.isFetchingNextPage}
-          onPress={() => {
-            addresses.fetchNextPage().catch(() => undefined);
-          }}
-        />
-      )}
-      <Button label="Back" variant="ghost" onPress={onBack} />
       <ConfirmDialog
         visible={Boolean(archiveTarget)}
-        title="Archive this address?"
-        consequence="It will be removed from your saved addresses. Existing bookings keep their address."
-        confirmLabel="Archive address"
+        title="Remove this address?"
+        consequence="Existing bookings keep their address."
+        confirmLabel="Remove address"
         destructive
         onCancel={() => setArchiveTarget(undefined)}
         onConfirm={() => {
@@ -211,6 +243,6 @@ export function ClientAddressesScreen({
           setArchiveTarget(undefined);
         }}
       />
-    </Screen>
+    </>
   );
 }

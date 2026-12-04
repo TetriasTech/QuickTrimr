@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import { developmentSignupTermsVersion } from '@quicktrimr/shared';
 import { createClient } from '@supabase/supabase-js';
 
 import {
@@ -88,11 +89,48 @@ for (const role of ['client', 'barber']) {
     'Email confirmation',
   );
   assert.ok(confirmed.session, 'Confirmation should create a session.');
-  const profile = await loadProfile(
-    first,
-    confirmed.session.user.id,
-    AbortSignal.timeout(5000),
+  const userId = confirmed.session.user.id;
+  const pending = await loadProfile(first, userId, AbortSignal.timeout(5000));
+  assertRawBody(
+    pending,
+    { termsVersion: developmentSignupTermsVersion },
+    'Terms before profile creation',
   );
+  const bypass = await apiJson(
+    status,
+    '/functions/v1/create-or-sync-profile',
+    confirmed.session.access_token,
+    { method: 'POST', body: JSON.stringify({ role }) },
+  );
+  assert.equal(bypass.status, 403, 'Profile creation requires Terms.');
+  const input = { p_version: developmentSignupTermsVersion, p_accepted: true };
+  for (const invalid of [
+    { ...input, p_accepted: false },
+    { ...input, p_version: 'outdated' },
+    { ...input, p_user_id: userId },
+  ]) {
+    const rejected = await first.rpc('accept_signup_terms', invalid);
+    assert.ok(
+      rejected.error,
+      'Only explicit acceptance of the current version is allowed.',
+    );
+  }
+  const publicAttempt = await client().rpc('accept_signup_terms', input);
+  assert.ok(publicAttempt.error, 'A signed-out caller cannot accept Terms.');
+  const [receipt, duplicate] = await Promise.all([
+    first.rpc('accept_signup_terms', input),
+    first.rpc('accept_signup_terms', input),
+  ]);
+  expectSuccess(receipt, 'Save authenticated Terms acceptance');
+  expectSuccess(duplicate, 'Retry authenticated Terms acceptance');
+  assert.ok(!Number.isNaN(Date.parse(receipt.data.acceptedAt)));
+  assertRawBody(
+    duplicate.data,
+    receipt.data,
+    'Repeated acceptance retains its server time',
+  );
+  assert.equal(receipt.data.version, developmentSignupTermsVersion);
+  const profile = await loadProfile(first, userId, AbortSignal.timeout(5000));
   assertRawBody(
     profile,
     { role, onboardingComplete: false },
@@ -112,7 +150,6 @@ for (const role of ['client', 'barber']) {
     persisted.session?.user.id === confirmed.session.user.id,
     'Session restored using a new client.',
   );
-  const userId = confirmed.session.user.id;
   const updated = await apiJson(
     status,
     `/rest/v1/profiles?id=eq.${userId}&select=id`,
@@ -159,6 +196,11 @@ for (const role of ['client', 'barber']) {
   expectSuccess(
     await resumed.auth.signInWithPassword({ email, password }),
     'Sign back in',
+  );
+  assertRawBody(
+    await loadProfile(resumed, userId, AbortSignal.timeout(5000)),
+    { role, onboardingComplete: true },
+    'Returning account skips the Terms gate',
   );
   expectSuccess(
     await resumed.auth.signOut({ scope: 'local' }),
@@ -236,5 +278,5 @@ expectSuccess(
 );
 
 console.log(
-  'Mobile Auth passed against local Supabase: client and barber sign-up, Mailpit confirmation and recovery, profile routing, storage adapter rehydration, sign-out, and identical credential failures.',
+  'Mobile Auth passed against local Supabase: both sign-up roles, Mailpit confirmation, authenticated and idempotent Terms acceptance, profile routing, sign-in, sign-out, and recovery.',
 );

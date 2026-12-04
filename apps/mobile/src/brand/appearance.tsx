@@ -10,6 +10,11 @@ import {
 import { Appearance } from 'react-native';
 
 export type AppearancePreference = 'dark' | 'light' | 'system';
+export const appearanceLabels = {
+  dark: 'Dark',
+  light: 'Light',
+  system: 'System',
+} as const;
 const key = 'quicktrimr-appearance';
 const Context = createContext<{
   preference: AppearancePreference;

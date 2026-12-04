@@ -5,7 +5,6 @@ import {
   ErrorState,
   LoadingState,
   Screen,
-  radius,
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
@@ -16,45 +15,16 @@ import { Pressable, SectionList, Text, View } from 'react-native';
 
 import { useMobileSession } from '@/features/session/session-provider';
 import { readOwnedRpc } from '@/lib/api/read-owned-rpc';
+import {
+  calendarSections,
+  localTime,
+} from '@/lib/presentation/calendar-sections';
 import { queryKeys } from '@/lib/query/query-keys';
 
 import type { BookingStatus } from '@quicktrimr/shared';
 import type { ClientBookingUpdatesPage } from '@quicktrimr/validation';
 
 type BookingUpdate = ClientBookingUpdatesPage['items'][number];
-type UpdateDay = { key: string; title: string; data: BookingUpdate[] };
-
-const dayLabel = new Intl.DateTimeFormat('en-AU', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
-const updateTime = new Intl.DateTimeFormat('en-AU', { timeStyle: 'short' });
-
-function groupByDay(rows: BookingUpdate[]) {
-  const now = new Date();
-  const priorDay = new Date(now);
-  priorDay.setDate(now.getDate() - 1);
-  const today = dayLabel.format(now);
-  const yesterday = dayLabel.format(priorDay);
-  const days = new Map<string, UpdateDay>();
-  for (const row of rows) {
-    const day = dayLabel.format(new Date(row.occurredAt));
-    let section = days.get(day);
-    if (!section) {
-      section = {
-        key: day,
-        title: day === today ? 'Today' : day === yesterday ? 'Yesterday' : day,
-        data: [],
-      };
-      days.set(day, section);
-    }
-    section.data.push(row);
-  }
-  return [...days.values()];
-}
-
 const updateTitles = {
   [BOOKING_STATUS_VALUE.REQUESTED]: 'Request sent',
   [BOOKING_STATUS_VALUE.EXPIRED]: 'Request expired',
@@ -112,14 +82,20 @@ export function ClientBookingUpdatesScreen({
       contentContainerStyle={{ flex: 1, padding: 0 }}
     >
       <SectionList
-        sections={groupByDay(rows)}
+        sections={calendarSections(rows, (row) => row.occurredAt)}
         keyExtractor={(item) => `${item.kind}:${item.id}`}
-        contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.inset,
+          paddingBottom: spacing.lg,
+        }}
         stickySectionHeadersEnabled={false}
         renderSectionHeader={({ section }) => (
           <Text
             accessibilityRole="header"
-            style={[typography.headline, { marginTop: spacing.md }]}
+            style={[
+              typography.headline,
+              { marginTop: spacing.md, marginBottom: spacing.xs },
+            ]}
           >
             {section.title}
           </Text>
@@ -172,11 +148,10 @@ export function ClientBookingUpdatesScreen({
             }
             onPress={() => onOpen(item)}
             style={({ pressed }) => ({
-              backgroundColor: pressed ? colors.surfaceMuted : colors.surface,
-              borderColor: colors.border,
-              borderWidth: 1,
-              borderRadius: radius.md,
-              padding: spacing.md,
+              backgroundColor: pressed ? colors.surface : colors.transparent,
+              borderBottomColor: colors.border,
+              borderBottomWidth: 1,
+              paddingVertical: spacing.compact,
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.sm,
@@ -189,10 +164,10 @@ export function ClientBookingUpdatesScreen({
               {item.barberName ? (
                 <Text style={typography.subhead}>{item.barberName}</Text>
               ) : null}
-              <Text style={typography.caption}>
-                {updateTime.format(new Date(item.occurredAt))}
-              </Text>
             </View>
+            <Text style={typography.caption}>
+              {localTime.format(new Date(item.occurredAt))}
+            </Text>
             <Text style={typography.headline} importantForAccessibility="no">
               ›
             </Text>

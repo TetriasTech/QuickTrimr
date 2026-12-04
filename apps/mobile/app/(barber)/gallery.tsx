@@ -69,7 +69,7 @@ function ManageGallery({ userId }: { userId: string }) {
           Show your work
         </Text>
         <Text style={typography.body}>
-          Clients can see these photos on your barber profile.
+          Customers can see these photos on your barber profile.
         </Text>
         {gallery.isError ? (
           <ErrorState

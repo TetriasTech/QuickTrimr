@@ -140,6 +140,9 @@ test('a failed initial load can be retried; content explains pricing and preserv
   expect(
     screen.getByText('Price changes do not affect existing bookings.'),
   ).toBeOnTheScreen();
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Edit Haircut' }),
+  );
   expect(screen.getByLabelText('Offer Haircut')).toHaveProp('value', false);
 });
 
@@ -152,8 +155,8 @@ test('exact cent conversion, save failure/retry without losing the draft, repric
       archivedAt: null,
     }));
   await mount();
-  await waitFor(() =>
-    expect(screen.getByLabelText('Offer Haircut')).toBeOnTheScreen(),
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Edit Haircut' }),
   );
   await fireEvent(screen.getByLabelText('Offer Haircut'), 'valueChange', true);
   await fireEvent.changeText(
@@ -224,8 +227,8 @@ test('exact cent conversion, save failure/retry without losing the draft, repric
 
 test('form rejects fractional cents and either out-of-bounds amount before invoking the API', async () => {
   await mount();
-  await waitFor(() =>
-    expect(screen.getByLabelText('Offer Haircut')).toBeOnTheScreen(),
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Edit Haircut' }),
   );
   await fireEvent(screen.getByLabelText('Offer Haircut'), 'valueChange', true);
   for (const price of ['19.99', '150.01', '45.501', '1e2']) {
@@ -252,8 +255,8 @@ test('server field validation is shown and a failed refresh keeps edits and cach
     }),
   );
   await mount();
-  await waitFor(() =>
-    expect(screen.getByLabelText('Offer Haircut')).toBeOnTheScreen(),
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Edit Haircut' }),
   );
   await fireEvent(screen.getByLabelText('Offer Haircut'), 'valueChange', true);
   await fireEvent.changeText(

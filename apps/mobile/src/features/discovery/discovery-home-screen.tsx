@@ -1,5 +1,7 @@
+import { RNHostView } from '@expo/ui';
 import { BOOKING_TYPE_VALUE } from '@quicktrimr/shared';
 import {
+  BottomSheet,
   brandAssets,
   Button,
   EmptyState,
@@ -27,7 +29,11 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import { useClientAddresses } from '@/features/addresses/client-addresses';
+import { AddressRow } from '@/features/addresses/address-row';
+import {
+  formatClientAddress,
+  useClientAddresses,
+} from '@/features/addresses/client-addresses';
 import { ClientAddressesScreen } from '@/features/addresses/client-addresses-screen';
 import { SERVICE_CATALOGUE_PAGE_SIZE } from '@/features/services/service-catalogue';
 import { ServiceIcon } from '@/features/services/service-icon';
@@ -61,7 +67,7 @@ export function DiscoveryHomeScreen({
   onSelectBarber: (barber: DiscoveryBrowseCard, addressId: string) => void;
   onNotifications: () => void;
 }) {
-  const { brand, colors, typography } = useTheme();
+  const { colors, typography } = useTheme();
   const { width } = useWindowDimensions();
   const { supabase } = useMobileSession();
   const active = useIsFocused();
@@ -140,8 +146,8 @@ export function DiscoveryHomeScreen({
     ? `${shownAddress.suburb}, ${shownAddress.state}`
     : 'Choose a location';
   const portraitWidth = Math.min(
-    190,
-    Math.max(138, (width - 2 * spacing.lg) / 2.1),
+    174,
+    Math.max(132, (width - 2 * spacing.inset) / 2.28),
   );
   const offline = browse.fetchStatus === 'paused';
   const whenLabel =
@@ -175,7 +181,7 @@ export function DiscoveryHomeScreen({
   }
 
   const header = (
-    <View style={{ gap: spacing.lg }}>
+    <View style={{ gap: spacing.md }}>
       <View style={{ gap: spacing.sm }}>
         <View
           style={{
@@ -201,7 +207,6 @@ export function DiscoveryHomeScreen({
               justifyContent: 'center',
             }}
           >
-            <Text style={typography.eyebrow}>YOUR LOCATION</Text>
             <Text style={typography.headline}>
               {locationLabel} {locationOpen ? '⌃' : '⌄'}
             </Text>
@@ -219,9 +224,9 @@ export function DiscoveryHomeScreen({
               width: sizes.controlSmall,
               height: sizes.controlSmall,
               borderRadius: radius.full,
-              backgroundColor: pressed ? colors.surfaceMuted : colors.surface,
-              borderWidth: 1,
-              borderColor: colors.border,
+              backgroundColor: pressed
+                ? colors.surfaceMuted
+                : colors.transparent,
             })}
           >
             <Image
@@ -232,77 +237,10 @@ export function DiscoveryHomeScreen({
             />
           </Pressable>
         </View>
-        {locationOpen ? (
-          <View
-            style={{
-              gap: spacing.xs,
-              padding: spacing.sm,
-              backgroundColor: colors.surface,
-              borderRadius: radius.md,
-            }}
-          >
-            {addresses.isPending ? (
-              <LoadingState message="Loading saved addresses…" />
-            ) : null}
-            {addresses.isError ? (
-              <ErrorState
-                message="Could not load saved addresses."
-                onRetry={() => addresses.refetch().catch(() => undefined)}
-              />
-            ) : null}
-            {addresses.data?.pages
-              .flatMap((page) => page.addresses)
-              .map((saved) => (
-                <Button
-                  key={saved.id}
-                  label={`${saved.label} · ${saved.suburb}`}
-                  variant={
-                    shownAddress?.id === saved.id ? 'highlight' : 'secondary'
-                  }
-                  size="small"
-                  accessibilityState={{
-                    selected: shownAddress?.id === saved.id,
-                  }}
-                  onPress={() => chooseLocation(saved.id)}
-                />
-              ))}
-            {addresses.hasNextPage ? (
-              <Button
-                label="More addresses"
-                variant="ghost"
-                size="small"
-                loading={addresses.isFetchingNextPage}
-                onPress={() => addresses.fetchNextPage().catch(() => undefined)}
-              />
-            ) : null}
-            <Button
-              label="Use current location"
-              variant="ghost"
-              size="small"
-              onPress={() => openAddressScreen('current')}
-            />
-            <Button
-              label="Add or manage addresses"
-              variant="ghost"
-              size="small"
-              onPress={() => openAddressScreen('manage')}
-            />
-          </View>
-        ) : null}
       </View>
 
-      <Text accessibilityRole="header" style={typography.hero}>
-        Find your next{'\n'}
-        <Text
-          style={{
-            color: colors.accent,
-            ...(colors.background === brand.palette.ivory
-              ? { backgroundColor: brand.palette.citrus }
-              : {}),
-          }}
-        >
-          fresh cut.
-        </Text>
+      <Text accessibilityRole="header" style={typography.display}>
+        Find your <Text style={{ color: colors.accent }}>fresh cut.</Text>
       </Text>
 
       <View
@@ -314,10 +252,10 @@ export function DiscoveryHomeScreen({
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: colors.surface,
-            borderRadius: radius.md,
+            borderRadius: radius.sm,
             paddingLeft: spacing.md,
             gap: spacing.sm,
-            minHeight: sizes.controlMedium,
+            minHeight: sizes.controlSmall,
             borderWidth: 1,
             borderColor: colors.border,
           }}
@@ -354,7 +292,7 @@ export function DiscoveryHomeScreen({
             maxLength={DISCOVERY_BROWSE_QUERY_LENGTH}
             style={[
               typography.body,
-              { flex: 1, minHeight: sizes.controlMedium },
+              { flex: 1, minHeight: sizes.controlSmall },
             ]}
             value={input}
             onChangeText={setInput}
@@ -379,19 +317,61 @@ export function DiscoveryHomeScreen({
             </Pressable>
           ) : null}
         </View>
-        <Button
-          label={`${bookingType ? whenLabel : 'When'} ${whenOpen ? '⌃' : '⌄'}`}
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={`When, ${whenLabel}`}
           accessibilityState={{ expanded: whenOpen }}
-          variant="highlight"
-          size="small"
-          style={{ minHeight: sizes.controlMedium }}
           onPress={() => {
             Keyboard.dismiss();
             setLocationOpen(false);
             setWhenOpen(!whenOpen);
           }}
-        />
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: sizes.controlSmall,
+            minWidth: sizes.controlSmall,
+            paddingHorizontal: spacing.compact,
+            gap: spacing.xs,
+            borderRadius: radius.sm,
+            borderWidth: 1,
+            borderColor:
+              bookingType || whenOpen ? colors.accent : colors.border,
+            backgroundColor: pressed ? colors.surfaceMuted : colors.surface,
+          })}
+        >
+          <View
+            importantForAccessibility="no"
+            style={{
+              width: 19,
+              height: 19,
+              borderRadius: radius.full,
+              borderWidth: 1.5,
+              borderColor:
+                bookingType || whenOpen ? colors.accent : colors.text,
+            }}
+          >
+            <View
+              style={{
+                position: 'absolute',
+                left: 7,
+                top: 3,
+                width: 5,
+                height: 6,
+                borderLeftWidth: 1.5,
+                borderBottomWidth: 1.5,
+                borderColor:
+                  bookingType || whenOpen ? colors.accent : colors.text,
+              }}
+            />
+          </View>
+          {bookingType ? (
+            <Text style={[typography.caption, { color: colors.accent }]}>
+              {whenLabel}
+            </Text>
+          ) : null}
+        </Pressable>
       </View>
       {whenOpen ? (
         <View
@@ -429,7 +409,7 @@ export function DiscoveryHomeScreen({
             ...(categories.data?.pages.flat() ?? []),
           ].map((category) => {
             const selected = categoryId === category.id;
-            const color = selected ? colors.onAccent : colors.text;
+            const color = selected ? colors.accent : colors.text;
             return (
               <Pressable
                 key={category.id ?? 'all'}
@@ -440,22 +420,23 @@ export function DiscoveryHomeScreen({
                   alignItems: 'center',
                   flexDirection: 'row',
                   minHeight: sizes.controlSmall,
-                  paddingHorizontal: spacing.md,
-                  gap: spacing.sm,
+                  paddingHorizontal: spacing.compact,
+                  gap: spacing.xs,
                   borderRadius: radius.full,
                   backgroundColor: selected
-                    ? colors.accent
-                    : colors.surfaceMuted,
+                    ? colors.surface
+                    : colors.transparent,
+                  borderWidth: 1,
+                  borderColor: selected ? colors.accent : colors.border,
                   opacity: pressed ? 0.8 : 1,
                 })}
               >
                 <ServiceIcon
                   service={category.slug ?? category.displayName}
                   color={color}
+                  size={16}
                 />
-                <Text
-                  style={[typography.caption, { color, fontWeight: '700' }]}
-                >
+                <Text style={[typography.subhead, { color }]}>
                   {category.displayName}
                 </Text>
               </Pressable>
@@ -499,7 +480,7 @@ export function DiscoveryHomeScreen({
         matchingAddress ? (
           <>
             <View style={{ gap: spacing.sm }}>
-              <Text accessibilityRole="header" style={typography.title}>
+              <Text accessibilityRole="header" style={typography.headline}>
                 Top rated barbers
               </Text>
               {results.topRated.length ? (
@@ -525,7 +506,7 @@ export function DiscoveryHomeScreen({
                 </Text>
               )}
             </View>
-            <Text accessibilityRole="header" style={typography.title}>
+            <Text accessibilityRole="header" style={typography.headline}>
               Near you
             </Text>
           </>
@@ -575,12 +556,87 @@ export function DiscoveryHomeScreen({
             )
           ) : null
         }
-        contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.inset,
+          paddingBottom: spacing.lg,
+          gap: spacing.xs,
+        }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         refreshing={browse.isRefetching}
         onRefresh={() => browse.refetch().catch(() => undefined)}
       />
+      {locationOpen ? (
+        <BottomSheet
+          isPresented
+          snapPoints={['half', 'full']}
+          onDismiss={() => setLocationOpen(false)}
+        >
+          <RNHostView>
+            <View
+              style={{ flex: 1, alignSelf: 'stretch', gap: spacing.compact }}
+            >
+              <Text accessibilityRole="header" style={typography.title}>
+                Choose a location
+              </Text>
+              {addresses.isPending ? (
+                <LoadingState message="Loading saved locations…" />
+              ) : null}
+              {addresses.isError ? (
+                <ErrorState
+                  message="Could not load saved locations."
+                  onRetry={() => {
+                    addresses.refetch().catch(() => undefined);
+                  }}
+                />
+              ) : null}
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                style={{ flex: 1 }}
+                contentContainerStyle={{ alignItems: 'stretch' }}
+              >
+                {addresses.data?.pages
+                  .flatMap((page) => page.addresses)
+                  .map((saved) => (
+                    <AddressRow
+                      key={saved.id}
+                      title={saved.label}
+                      detail={formatClientAddress(saved)}
+                      selected={shownAddress?.id === saved.id}
+                      action="Use"
+                      onPress={() => chooseLocation(saved.id)}
+                    />
+                  ))}
+                {addresses.hasNextPage ? (
+                  <Button
+                    label="More addresses"
+                    size="small"
+                    variant="ghost"
+                    loading={addresses.isFetchingNextPage}
+                    onPress={() => {
+                      addresses.fetchNextPage().catch(() => undefined);
+                    }}
+                  />
+                ) : null}
+              </ScrollView>
+              <Button
+                label="Use current location"
+                variant="secondary"
+                size="small"
+                style={{ alignSelf: 'stretch' }}
+                onPress={() => openAddressScreen('current')}
+              />
+              <Button
+                label="Add or manage addresses"
+                variant="ghost"
+                size="small"
+                style={{ alignSelf: 'stretch' }}
+                onPress={() => openAddressScreen('manage')}
+              />
+            </View>
+          </RNHostView>
+        </BottomSheet>
+      ) : null}
     </Screen>
   );
 }

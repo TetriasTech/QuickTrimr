@@ -1,6 +1,7 @@
 import {
   BOOKING_STATUS,
   clientDisputeDescriptionLength,
+  toIntegerCents,
 } from '@quicktrimr/shared';
 import { getBookingStatusPresentation } from '@quicktrimr/ui/presentation';
 import {
@@ -86,9 +87,9 @@ const summary = {
   statusChangedAt: instant,
   barberName: 'Jamie',
   serviceName: 'Haircut',
-  servicePriceCents: 4503,
+  servicePriceCents: toIntegerCents(4503),
   currency: 'AUD',
-};
+} as const;
 const booking = clientBookingDetailSchema.parse({
   ...summary,
   requestId,
@@ -609,14 +610,14 @@ test('Combined list opens request rows, loads the next page, changes segment and
     wrapper: wrapper(),
   });
   await fireEvent.press(
-    await screen.findByRole('button', { name: 'View request' }),
+    await screen.findByRole('button', { name: /^View request,/ }),
   );
   expect(onOpen).toHaveBeenCalledWith(
     expect.objectContaining({ id: requestId, kind: 'request' }),
   );
   await fireEvent.press(screen.getByRole('button', { name: 'Load more' }));
   await fireEvent.press(
-    await screen.findByRole('button', { name: 'View booking' }),
+    await screen.findByRole('button', { name: /^View booking,/ }),
   );
   expect(onOpen).toHaveBeenLastCalledWith(
     expect.objectContaining({ id: bookingId, kind: 'booking' }),
@@ -644,6 +645,54 @@ test('Combined list opens request rows, loads the next page, changes segment and
       'Your past bookings and requests will appear here.',
     ),
   ).toBeTruthy();
+});
+
+test('groups booking pages by the timestamp used to order each segment', async () => {
+  const api = makeApi();
+  const at = (dayOffset: number) => {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + dayOffset);
+    return d.toISOString();
+  };
+  api.list.mockImplementation(async (segment, after) => {
+    if (segment === 'active')
+      return after
+        ? { items: [{ ...summary, statusChangedAt: at(0) }], nextCursor: null }
+        : {
+            items: [{ ...active.items[0]!, statusChangedAt: at(0) }],
+            nextCursor: cursor,
+          };
+    return {
+      items: [{ ...summary, scheduledFor: at(1), statusChangedAt: at(-1) }],
+      nextCursor: null,
+    };
+  });
+  await render(
+    <ClientBookingsScreen
+      api={api}
+      userId={userId}
+      focused
+      onOpen={jest.fn()}
+    />,
+    { wrapper: wrapper() },
+  );
+  expect(
+    await screen.findByRole('header', { name: 'Today' }),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Load more' }));
+  expect(
+    await screen.findByRole('button', { name: /^View booking,/ }),
+  ).toBeOnTheScreen();
+  expect(screen.getAllByRole('header', { name: 'Today' })).toHaveLength(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Upcoming' }));
+  expect(
+    await screen.findByRole('header', { name: 'Tomorrow' }),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Past' }));
+  expect(
+    await screen.findByRole('header', { name: 'Yesterday' }),
+  ).toBeOnTheScreen();
 });
 
 test('List shows initial loading, an error and an empty result after retry', async () => {

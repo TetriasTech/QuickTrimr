@@ -5,6 +5,8 @@ import {
   LoadingState,
   Screen,
   TextInput,
+  radius,
+  sizes,
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
@@ -18,7 +20,7 @@ import {
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Linking, Text, View } from 'react-native';
+import { Keyboard, Linking, Text, View } from 'react-native';
 
 import {
   CurrentLocationError,
@@ -28,6 +30,7 @@ import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { queryKeys } from '@/lib/query/query-keys';
 
+import { AddressRow } from './address-row';
 import {
   clientAddressOperation,
   formatClientAddress,
@@ -64,17 +67,26 @@ export function ClientAddressForm({
   onBack,
   onSaved,
   initialUseLocation = false,
+  edges,
+  onRemove,
+  removing = false,
+  removeError = false,
 }: {
   userId: string;
   address: SavedClientAddress | null;
   onBack: () => void;
   onSaved: (onboardingComplete: boolean, saved: SavedClientAddress) => void;
   initialUseLocation?: boolean;
+  edges?: readonly ('top' | 'right' | 'bottom' | 'left')[];
+  onRemove?: () => void;
+  removing?: boolean;
+  removeError?: boolean;
 }) {
   const { colors, typography } = useTheme();
   const { supabase } = useMobileSession();
   const [showFields, setShowFields] = useState(address !== null);
   const [selected, setSelected] = useState<ClientAddressCandidate>();
+  const [addressLocked, setAddressLocked] = useState(address !== null);
   const [text, setText] = useState('');
   const [searchText, setSearchText] = useState('');
 
@@ -148,6 +160,14 @@ export function ClientAddressForm({
     },
     onError(error) {
       if (error instanceof EdgeFunctionError && error.status === 422) {
+        const invalidAddress = [
+          'line1',
+          'unit',
+          'suburb',
+          'state',
+          'postcode',
+        ].some((key) => error.response.fields?.[key]);
+        if (invalidAddress) setAddressLocked(false);
         for (const { name } of addressFields) {
           const message = error.response.fields?.[name];
           if (message) setError(name, { type: 'server', message });
@@ -160,7 +180,9 @@ export function ClientAddressForm({
     const { line1, unit, suburb, state, postcode } = candidate;
     reset({ ...getValues(), line1, unit, suburb, state, postcode });
     setSelected(candidate);
+    setAddressLocked(true);
     setShowFields(true);
+    Keyboard.dismiss();
   }
 
   const hasCurrentSearch =
@@ -176,25 +198,85 @@ export function ClientAddressForm({
         ? nearbyResult.candidates
         : [];
   const submit = handleSubmit((fields) => save.mutate(fields));
+  const busy = save.isPending || removing;
+  const addressDetails = selected ?? address;
+  const fields = addressLocked
+    ? addressFields.filter(
+        ({ name }) =>
+          name === 'label' ||
+          name === 'accessNotes' ||
+          (name === 'unit' && !addressDetails?.unit),
+      )
+    : addressFields;
 
   return (
     <Screen
       scroll
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
+      {...(edges ? { edges } : {})}
+      contentContainerStyle={{
+        paddingHorizontal: spacing.inset,
+        gap: spacing.md,
+      }}
     >
-      <Text accessibilityRole="header" style={typography.title}>
-        {address ? 'Edit address' : 'Add an address'}
-      </Text>
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={[typography.title, { flex: 1 }]}
+        >
+          {address ? 'Edit address' : 'Add address'}
+        </Text>
+        <Button
+          variant="ghost"
+          size="small"
+          label="Cancel"
+          disabled={busy}
+          onPress={onBack}
+        />
+      </View>
       {showFields ? (
         <>
-          <Button
-            variant="secondary"
-            label="Search for an address"
-            disabled={save.isPending}
-            onPress={() => setShowFields(false)}
-          />
-          {addressFields.map((item) => {
+          {addressLocked && addressDetails ? (
+            <View
+              style={{
+                padding: spacing.compact,
+                backgroundColor: colors.surface,
+                borderRadius: radius.sm,
+                gap: spacing.xs,
+              }}
+            >
+              <Text style={typography.headline}>
+                {formatClientAddress(addressDetails)}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                <Button
+                  variant="ghost"
+                  size="small"
+                  label="Edit street details"
+                  disabled={busy}
+                  onPress={() => setAddressLocked(false)}
+                />
+                <Button
+                  variant="ghost"
+                  size="small"
+                  label="Find another address"
+                  disabled={busy}
+                  onPress={() => setShowFields(false)}
+                />
+              </View>
+            </View>
+          ) : (
+            <Button
+              variant="ghost"
+              size="small"
+              label="Search addresses"
+              disabled={busy}
+              onPress={() => setShowFields(false)}
+            />
+          )}
+          {fields.map((item) => {
             const { name, ...props } = item;
             return (
               <Controller
@@ -222,7 +304,11 @@ export function ClientAddressForm({
                       );
                     }}
                     error={fieldState.error?.message}
-                    editable={!save.isPending}
+                    editable={!busy}
+                    style={{
+                      minHeight: sizes.controlSmall,
+                      borderRadius: radius.sm,
+                    }}
                   />
                 )}
               />
@@ -247,15 +333,41 @@ export function ClientAddressForm({
           <Button
             label="Save address"
             loading={save.isPending}
+            disabled={removing}
+            size="medium"
             onPress={() => {
               submit().catch(() => undefined);
             }}
           />
+          {onRemove ? (
+            <>
+              <Button
+                label="Remove address"
+                size="small"
+                variant="ghost"
+                disabled={save.isPending}
+                loading={removing}
+                onPress={onRemove}
+              />
+              {removeError ? (
+                <Text
+                  accessibilityRole="alert"
+                  style={[typography.caption, { color: colors.danger }]}
+                >
+                  Could not remove this address. Please try again.
+                </Text>
+              ) : null}
+            </>
+          ) : null}
         </>
       ) : (
         <>
           <TextInput
             label="Search Australian addresses"
+            placeholder="Street and suburb"
+            autoCorrect={false}
+            returnKeyType="search"
+            style={{ minHeight: sizes.controlMedium, borderRadius: radius.sm }}
             value={text}
             editable={!locate.isPending}
             onChangeText={(value) => {
@@ -263,21 +375,31 @@ export function ClientAddressForm({
               setText(value);
             }}
           />
-          <Button
-            variant="secondary"
-            label="Use current location"
-            loading={locate.isPending}
-            onPress={() => {
-              setText('');
-              setSearchText('');
-              locate.mutate();
-            }}
-          />
-          <Button
-            variant="ghost"
-            label="Enter address manually"
-            onPress={() => setShowFields(true)}
-          />
+          <View
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}
+          >
+            <Button
+              variant="ghost"
+              size="small"
+              label="Use current location"
+              loading={locate.isPending}
+              onPress={() => {
+                Keyboard.dismiss();
+                setText('');
+                setSearchText('');
+                locate.mutate();
+              }}
+            />
+            <Button
+              variant="ghost"
+              size="small"
+              label="Enter manually"
+              onPress={() => {
+                setAddressLocked(false);
+                setShowFields(true);
+              }}
+            />
+          </View>
           {hasCurrentSearch && search.isFetching && (
             <LoadingState message="Searching addresses…" />
           )}
@@ -313,12 +435,16 @@ export function ClientAddressForm({
                   : 'No Australian addresses were found for this location. Search for your address or enter it manually.'}
               </Text>
             )}
-          <View style={{ gap: spacing.sm }}>
+          <View>
             {candidates.map((candidate) => (
-              <Button
+              <AddressRow
                 key={candidate.directoryId}
-                variant="secondary"
-                label={formatClientAddress(candidate)}
+                title={
+                  candidate.unit
+                    ? `${candidate.unit}/${candidate.line1}`
+                    : candidate.line1
+                }
+                detail={`${candidate.suburb} ${candidate.state} ${candidate.postcode}`}
                 onPress={() => chooseCandidate(candidate)}
               />
             ))}
@@ -330,12 +456,6 @@ export function ClientAddressForm({
         the Commonwealth of Australia under the Open Geo-coded National Address
         File End User Licence Agreement.
       </Text>
-      <Button
-        variant="ghost"
-        label="Back to addresses"
-        disabled={save.isPending}
-        onPress={onBack}
-      />
     </Screen>
   );
 }

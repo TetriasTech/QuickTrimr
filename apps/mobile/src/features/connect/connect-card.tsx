@@ -1,7 +1,6 @@
 import {
   Badge,
   Button,
-  Card,
   ErrorState,
   LoadingState,
   spacing,
@@ -16,7 +15,7 @@ import {
 } from './connect-presentation';
 import { useConnect } from './connect-provider';
 
-export function ConnectCard() {
+export function ConnectCard({ onboarding = false }: { onboarding?: boolean }) {
   const { colors, typography } = useTheme();
   const flow = useConnect();
   const { status } = flow;
@@ -24,10 +23,16 @@ export function ConnectCard() {
   const copy = accountStatus ? connectStatusCopy[accountStatus] : null;
   const busy = flow.busy || status.isFetching;
   return (
-    <Card variant="outlined" style={{ gap: spacing.md }}>
-      <Text accessibilityRole="header" style={typography.headline}>
-        Payments with Stripe
+    <View style={{ gap: spacing.compact }}>
+      <Text accessibilityRole="header" style={typography.title}>
+        Identity & payouts
       </Text>
+      {onboarding && accountStatus !== 'verified' ? (
+        <Text style={typography.subhead}>
+          Stripe verifies your identity and collects your payout details on its
+          secure site.
+        </Text>
+      ) : null}
       {copy ? (
         <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
           <Badge
@@ -40,7 +45,10 @@ export function ConnectCard() {
         </View>
       ) : null}
       {connectNeedsWarning(accountStatus, status.isError) ? (
-        <Text accessibilityRole="alert" style={{ color: colors.warning }}>
+        <Text
+          accessibilityRole="alert"
+          style={[typography.caption, { color: colors.warning }]}
+        >
           {status.isError && accountStatus === 'verified'
             ? 'Stripe readiness could not be confirmed. QuickTrimr must confirm verification before you receive paid bookings.'
             : connectIncompleteWarning}
@@ -78,11 +86,12 @@ export function ConnectCard() {
       {!status.isError ? (
         <Button
           label="Check Stripe status"
-          variant="secondary"
+          variant="ghost"
+          size="small"
           disabled={busy}
           onPress={flow.checkStatus}
         />
       ) : null}
-    </Card>
+    </View>
   );
 }

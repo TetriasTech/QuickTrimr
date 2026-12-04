@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 import {
+  acceptFixtureTerms,
   apiJson,
   assertRawBody,
 } from '../../../scripts/db/api-test-helpers.mjs';
@@ -51,6 +52,7 @@ async function makeUser(role) {
     !login.error && login.data.session,
     'Local fixture login; payload suppressed.',
   );
+  await acceptFixtureTerms(local, login.data.session.access_token);
   const synced = await apiJson(
     local,
     '/functions/v1/create-or-sync-profile',

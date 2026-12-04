@@ -973,10 +973,10 @@ test('completion requires confirmation and explains the persisted deadline and b
     clientRespondBy,
   });
   await act(async () => finish());
-  await screen.findByText('Waiting for client response');
+  await screen.findByText('Waiting for customer response');
   expect(
     screen.getByText(
-      `Your client can confirm or dispute by ${formatBookingTime(clientRespondBy)}.`,
+      `Your customer can confirm or dispute by ${formatBookingTime(clientRespondBy)}.`,
     ),
   ).toBeTruthy();
   expect(
@@ -986,7 +986,7 @@ test('completion requires confirmation and explains the persisted deadline and b
   ).toBeTruthy();
   expect(
     screen.getByText(
-      'If your client disputes, the earning stays pending during review.',
+      'If your customer disputes, the earning stays pending during review.',
     ),
   ).toBeTruthy();
   expect(screen.queryByRole('button', action)).toBeNull();
@@ -1014,7 +1014,7 @@ test('a client completing while the dialog is open is reconciled from the owned 
   await act(async () => confirm?.());
   await screen.findByText('This booking has already been completed.');
   expect(complete).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText('Waiting for client response')).toBeNull();
+  expect(screen.queryByText('Waiting for customer response')).toBeNull();
   expect(
     screen.queryByRole('button', { name: 'Mark job complete' }),
   ).toBeNull();
@@ -1158,7 +1158,7 @@ test('travel actions wait for server results, reconcile a failure, and report ar
   expect(travel).toHaveBeenLastCalledWith('mark_on_the_way', bookingId);
   expect(
     await screen.findByText(
-      /ETA unavailable\. Your client can see that you’re on the way/,
+      /ETA unavailable\. Your customer can see that you’re on the way/,
     ),
   ).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: departureLabel })).toBeNull();
@@ -1176,7 +1176,7 @@ test('travel actions wait for server results, reconcile a failure, and report ar
   );
   expect(travel).toHaveBeenLastCalledWith('mark_arrived', bookingId);
   expect(
-    await screen.findByText(/Your client can see that you’ve arrived/),
+    await screen.findByText(/Your customer can see that you’ve arrived/),
   ).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: arrivalLabel })).toBeNull();
 });
@@ -1314,7 +1314,7 @@ test('uses a redacted read on connection loss and removes the private view when 
   await act(async () => event('unavailable'));
   expect(screen.queryByText('+61400000000')).toBeNull();
   expect(
-    await screen.findByText('Client details need a live connection.'),
+    await screen.findByText('Customer details need a live connection.'),
   ).toBeOnTheScreen();
   expect(api.readBookingDetail).toHaveBeenNthCalledWith(
     2,

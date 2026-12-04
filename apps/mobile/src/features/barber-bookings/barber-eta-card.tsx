@@ -120,9 +120,9 @@ export function BarberEtaCard({
     <ArrivalEstimate estimate={estimate}>
       {sharing ? null : (
         <Text style={typography.body}>
-          Share an arrival estimate while this booking is open. Your client sees
-          the estimate only. QuickTrimr uses your current location to calculate
-          it.
+          Share an arrival estimate while this booking is open. Your customer
+          sees the estimate only. QuickTrimr uses your current location to
+          calculate it.
         </Text>
       )}
       {message || permission === 'denied' ? (

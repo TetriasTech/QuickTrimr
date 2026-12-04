@@ -44,7 +44,7 @@ export function getRouteAccess(session: AppSession): RouteAccess {
     barber: ready && session.role === 'barber',
     modals: ready,
     connect: session.role === 'barber',
-    services: session.role === 'barber',
-    availability: session.role === 'barber',
+    services: ready && session.role === 'barber',
+    availability: ready && session.role === 'barber',
   };
 }

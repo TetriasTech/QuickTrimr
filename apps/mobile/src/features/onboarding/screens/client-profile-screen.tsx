@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Avatar,
   Button,
   ErrorState,
   LoadingState,
@@ -16,11 +15,13 @@ import {
 } from '@quicktrimr/validation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { PixelRatio, Text, View } from 'react-native';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { PixelRatio, Text } from 'react-native';
 
 import { ClientAddressesScreen } from '@/features/addresses/client-addresses-screen';
 import { SignOutButton } from '@/features/auth/screens/sign-out-button';
+import { ProfilePhotoControl } from '@/features/profile-media/profile-photo-control';
+import { publicProfileInitials } from '@/features/public-profiles/public-profile-presentation';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -96,6 +97,7 @@ function ClientProfileForm({
         mobile: initial.draft.mobile,
       },
     });
+  const name = useWatch({ control, name: 'displayName' });
   const [avatarUri, setAvatarUri] = useState(initial.draft.avatarUri);
   const [saved, setSaved] = useState(!editing && initial.saved);
   const [showAddresses, setShowAddresses] = useState(false);
@@ -164,10 +166,9 @@ function ClientProfileForm({
       queryClient.setQueryData<Awaited<ReturnType<typeof loadProfile>>>(
         queryKeys.session.profile(userId),
         (previous) =>
-          previous && {
-            ...previous,
-            onboardingComplete: profile.onboardingComplete,
-          },
+          previous?.role === 'client'
+            ? { ...previous, onboardingComplete: profile.onboardingComplete }
+            : previous,
       );
     },
     onError(error) {
@@ -220,11 +221,35 @@ function ClientProfileForm({
   return (
     <Screen
       scroll
-      contentContainerStyle={{ gap: spacing.lg, padding: spacing.lg }}
+      edges={
+        editing
+          ? ['left', 'right', 'bottom']
+          : ['top', 'left', 'right', 'bottom']
+      }
+      contentContainerStyle={{ gap: spacing.md, padding: spacing.lg }}
     >
-      <Text accessibilityRole="header" style={typography.title}>
-        {editing ? 'Your details' : 'Set up your profile'}
-      </Text>
+      <ProfilePhotoControl
+        uri={displayedPhoto}
+        initials={publicProfileInitials(name) || 'QT'}
+        busy={busy}
+        choosing={photoBusy}
+        onChoose={() => {
+          choosePhoto().catch(() => setPhotoError('Could not open photos.'));
+        }}
+        {...(avatarUri
+          ? {
+              onDiscard: () => {
+                setAvatarUri(null);
+                persist(getValues(), null);
+              },
+            }
+          : {})}
+      />
+      {!editing ? (
+        <Text accessibilityRole="header" style={typography.title}>
+          Set up your profile
+        </Text>
+      ) : null}
       <Controller
         control={control}
         name="displayName"
@@ -262,44 +287,6 @@ function ClientProfileForm({
           />
         )}
       />
-      <View style={{ gap: spacing.sm }}>
-        <Text style={typography.subhead}>Profile photo (optional)</Text>
-        {displayedPhoto && (
-          <Avatar
-            accessibilityLabel={
-              avatarUri ? 'Selected profile photo' : 'Profile photo'
-            }
-            initials=""
-            source={{ uri: displayedPhoto }}
-            size="large"
-          />
-        )}
-        {hasAvatar && !avatarUri && !initial.photoUrl && (
-          <Text style={typography.body}>Profile photo saved</Text>
-        )}
-        <Button
-          label={
-            avatarUri || hasAvatar ? 'Choose another photo' : 'Choose a photo'
-          }
-          variant="secondary"
-          loading={photoBusy}
-          disabled={save.isPending}
-          onPress={() => {
-            choosePhoto().catch(() => setPhotoError('Could not open photos.'));
-          }}
-        />
-        {avatarUri && (
-          <Button
-            label="Clear selected photo"
-            variant="ghost"
-            disabled={busy}
-            onPress={() => {
-              setAvatarUri(null);
-              persist(getValues(), null);
-            }}
-          />
-        )}
-      </View>
       {photoError && (
         <Text
           accessibilityRole="alert"

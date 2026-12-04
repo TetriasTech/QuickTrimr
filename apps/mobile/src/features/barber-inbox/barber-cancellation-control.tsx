@@ -73,9 +73,9 @@ export function BarberCancellationResult({
   const { typography } = useTheme();
   const amount = formatAudCents(receipt.refundCents);
   const refund = {
-    [CANCELLATION_REFUND_STATUS_VALUE.PENDING]: `The client's full ${amount} refund is being processed.`,
-    [CANCELLATION_REFUND_STATUS_VALUE.SUCCEEDED]: `The client was refunded ${amount} in full.`,
-    [CANCELLATION_REFUND_STATUS_VALUE.FAILED]: `QuickTrimr is reviewing the client's ${amount} refund.`,
+    [CANCELLATION_REFUND_STATUS_VALUE.PENDING]: `The customer’s full ${amount} refund is being processed.`,
+    [CANCELLATION_REFUND_STATUS_VALUE.SUCCEEDED]: `The customer was refunded ${amount} in full.`,
+    [CANCELLATION_REFUND_STATUS_VALUE.FAILED]: `QuickTrimr is reviewing the customer’s ${amount} refund.`,
   }[receipt.refundStatus];
   return (
     <Card style={{ gap: spacing.sm }}>
@@ -185,7 +185,7 @@ export function BarberCancellationControl({
         title="Cancel this booking?"
         consequence={
           confirmation
-            ? `The client will receive a full ${formatAudCents(confirmation.refundCents)} refund. You receive ${formatAudCents(toIntegerCents(0))}.\n\n${standingText(confirmation, true)}`
+            ? `The customer will receive a full ${formatAudCents(confirmation.refundCents)} refund. You receive ${formatAudCents(toIntegerCents(0))}.\n\n${standingText(confirmation, true)}`
             : ''
         }
         confirmLabel="Cancel booking"

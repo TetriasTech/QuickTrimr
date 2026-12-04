@@ -265,7 +265,7 @@ test('countdown reaches zero, checks once and displays pending until the reopene
     requestId: id,
     activeAvailableNow: false,
     focused: true,
-    onDiscovery: jest.fn(),
+
     onResolvedId: jest.fn(),
   };
   const first = await render(<BookingRequestStatusScreen {...p} />, {
@@ -296,37 +296,34 @@ test('countdown reaches zero, checks once and displays pending until the reopene
   expect(await screen.findByText('Request expired')).toBeOnTheScreen();
 });
 
-test.each([
-  ['accepted', 'Back to discovery'],
-  ['declined', 'Find another barber'],
-  ['expired', 'Start a new search'],
-  ['cancelled', 'Find a barber'],
-] as const)('server status %s provides an action', async (status, action) => {
-  const api = apiMock(),
-    onDiscovery = jest.fn();
-  api.status.mockResolvedValue({
-    id,
-    bookingType: 'scheduled',
-    status,
-    expiresAt: end,
-    serverNow: now,
-  });
-  await render(
-    <BookingRequestStatusScreen
-      api={api}
-      userId={id}
-      requestId={id}
-      activeAvailableNow={false}
-      focused
-      onDiscovery={onDiscovery}
-      onResolvedId={jest.fn()}
-    />,
-    { wrapper: wrap() },
-  );
-  expect(await screen.findByText('Request ' + status)).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole('button', { name: action }));
-  expect(onDiscovery).toHaveBeenCalledTimes(1);
-});
+test.each(['accepted', 'declined', 'expired', 'cancelled'] as const)(
+  'shows terminal server status %s',
+  async (status) => {
+    const api = apiMock();
+    api.status.mockResolvedValue({
+      id,
+      bookingType: 'scheduled',
+      status,
+      expiresAt: end,
+      serverNow: now,
+    });
+    await render(
+      <BookingRequestStatusScreen
+        api={api}
+        userId={id}
+        requestId={id}
+        activeAvailableNow={false}
+        focused
+        onResolvedId={jest.fn()}
+      />,
+      { wrapper: wrap() },
+    );
+    expect(await screen.findByText('Request ' + status)).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: 'Back to discovery' }),
+    ).toBeNull();
+  },
+);
 
 test('review distinguishes loading, retryable errors and an unavailable service', async () => {
   const api = apiMock();
@@ -386,14 +383,18 @@ test.each([
         requestId={id}
         activeAvailableNow={false}
         focused
-        onDiscovery={jest.fn()}
+
         onResolvedId={jest.fn()}
       />,
       { wrapper: wrap() },
     );
     expect(await screen.findByText('Request accepted')).toBeOnTheScreen();
     expect(screen.queryByText(message)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
+    const [refresh] = screen.container.queryAll(
+      (node) => node.type === 'RCTRefreshControl',
+    );
+    expect(refresh).toBeDefined();
+    await fireEvent(refresh!, 'refresh');
     expect(await screen.findByText(message)).toBeOnTheScreen();
     expect(api.submit).not.toHaveBeenCalled();
   },
@@ -423,7 +424,7 @@ function statusProps(
     requestId: id,
     activeAvailableNow: false,
     focused: true,
-    onDiscovery: jest.fn(),
+
     onResolvedId: jest.fn(),
   };
 }
@@ -437,47 +438,40 @@ const acceptedBooking = {
   booking: { id: bookingId, status: 'paid_confirmed' },
 } as const;
 
-test('pending request requires destructive confirmation and describes only a hold release', async () => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  try {
-    const api = apiMock();
-    const cancellationApi = cancellationMock();
-    await render(
-      <BookingRequestStatusScreen {...statusProps(api, cancellationApi)} />,
-      { wrapper: wrap() },
-    );
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Cancel request' }),
-    );
-    expect(cancellationApi.cancelRequest).not.toHaveBeenCalled();
-    expect(alert.mock.lastCall?.[1]).toContain(
-      'Any card hold will be released',
-    );
-    expect(alert.mock.lastCall?.[1]).toContain(
-      'Refund: A$0.00. Barber payment: A$0.00',
-    );
-    const buttons = alert.mock.lastCall?.[2];
-    expect(buttons?.[1]?.style).toBe('destructive');
-    api.status.mockResolvedValue({
-      id,
-      bookingType: 'available_now',
-      status: 'cancelled',
-      expiresAt: later,
-      serverNow: now,
-      holdReleased: true,
-    });
-    await act(async () => {
-      buttons?.[1]?.onPress?.();
-    });
-    expect(cancellationApi.cancelRequest).toHaveBeenCalledWith(id);
-    expect(
-      await screen.findByText(
-        'The card hold was released. No payment was collected.',
-      ),
-    ).toBeOnTheScreen();
-  } finally {
-    alert.mockRestore();
-  }
+test('pending request uses the app confirmation and describes only a hold release', async () => {
+  const api = apiMock();
+  const cancellationApi = cancellationMock();
+  await render(
+    <BookingRequestStatusScreen {...statusProps(api, cancellationApi)} />,
+    { wrapper: wrap() },
+  );
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Cancel request' }),
+  );
+  expect(
+    await screen.findByRole('header', { name: 'Cancel this request?' }),
+  ).toBeOnTheScreen();
+  expect(cancellationApi.cancelRequest).not.toHaveBeenCalled();
+  expect(screen.getByText(/Any card hold will be released/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Keep request' }));
+  expect(cancellationApi.cancelRequest).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel request' }));
+  api.status.mockResolvedValue({
+    id,
+    bookingType: 'available_now',
+    status: 'cancelled',
+    expiresAt: later,
+    serverNow: now,
+    holdReleased: true,
+  });
+  const buttons = screen.getAllByRole('button', { name: 'Cancel request' });
+  await fireEvent.press(buttons.at(-1)!);
+  expect(cancellationApi.cancelRequest).toHaveBeenCalledWith(id);
+  expect(
+    await screen.findByText(
+      'The card hold was released. No payment was collected.',
+    ),
+  ).toBeOnTheScreen();
 });
 
 test.each([

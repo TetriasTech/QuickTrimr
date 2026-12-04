@@ -4,7 +4,7 @@ export const connectStatusCopy = {
   not_started: {
     label: 'Not started',
     message:
-      'Set up your Stripe account to receive payments for your bookings.',
+      'Start setup with Stripe. Have your identity document and payout details ready.',
     action: 'Start Stripe setup',
     tone: 'neutral',
   },
@@ -17,8 +17,7 @@ export const connectStatusCopy = {
   },
   verified: {
     label: 'Verified',
-    message:
-      'Stripe setup is complete. QuickTrimr also checks your profile and service settings before enabling bookings.',
+    message: 'Stripe confirmed your identity and payout setup.',
     action: null,
     tone: 'success',
   },

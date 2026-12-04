@@ -15,7 +15,7 @@ export default function EditBarberProfileRoute() {
           fullScreenGestureEnabled: false,
         }}
       />
-      {userId && <BarberProfileScreen key={userId} userId={userId} editing />}
+      {userId && <BarberProfileScreen key={userId} userId={userId} />}
     </>
   );
 }
