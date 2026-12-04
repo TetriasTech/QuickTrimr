@@ -52,7 +52,7 @@ export function DiscoveryFiltersScreen({
   photoBaseUrl: string;
   onManageAddresses: () => void;
   onViewLatestRequest?: () => void;
-  onSelectBarber: (barberId: string, serviceCategoryId: string) => void;
+  onSelectBarber: (barberId: string) => void;
 }) {
   const { colors, typography } = useTheme();
   const { supabase } = useMobileSession(),
@@ -70,7 +70,7 @@ export function DiscoveryFiltersScreen({
     (barberId: string) => {
       if (!selectedServiceCategoryId) return;
       patchDraft({ selectedBarberId: barberId });
-      onSelectBarber(barberId, selectedServiceCategoryId);
+      onSelectBarber(barberId);
     },
     [selectedServiceCategoryId, patchDraft, onSelectBarber],
   );

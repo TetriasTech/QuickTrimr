@@ -10,30 +10,46 @@ import { mobileEnv } from '@/lib/env';
 import { useBookingDraftStore } from '@/stores/booking-draft-store';
 
 export default function BarberProfileRoute() {
-  const { barberId, serviceCategoryId, fromDiscover } = useLocalSearchParams<{
+  const { barberId, fromDiscover } = useLocalSearchParams<{
     barberId: string;
-    serviceCategoryId?: string;
     fromDiscover?: string;
   }>();
   const { supabase, userId } = useMobileSession();
   const router = useRouter();
   const active = useIsFocused();
-  const canReview = useBookingDraftStore(
+  const canBook = useBookingDraftStore(
     (draft) =>
       draft.selectedBarberId === barberId &&
-      !!serviceCategoryId &&
-      draft.selectedServiceCategoryId === serviceCategoryId &&
       !!draft.selectedBookingType &&
       !!draft.selectedAddressId,
   );
-  const scheduled = useBookingDraftStore(
-    (draft) => draft.selectedBookingType === BOOKING_TYPE_VALUE.SCHEDULED,
-  );
-  const needsTime = fromDiscover === 'true' && scheduled;
   const api = useMemo(
-    () => publicProfileApi(supabase, userId ?? '', barberId, serviceCategoryId),
-    [supabase, userId, barberId, serviceCategoryId],
+    () => publicProfileApi(supabase, userId ?? '', barberId),
+    [supabase, userId, barberId],
   );
+
+  function bookService(serviceCategoryId: string) {
+    const draft = useBookingDraftStore.getState();
+    if (
+      draft.selectedBarberId !== barberId ||
+      !draft.selectedBookingType ||
+      !draft.selectedAddressId
+    )
+      return;
+    draft.patchDraft({ selectedServiceCategoryId: serviceCategoryId });
+    if (
+      draft.selectedBookingType === BOOKING_TYPE_VALUE.SCHEDULED &&
+      (fromDiscover === 'true' || !draft.scheduledFor)
+    ) {
+      router.push('/requests/choose-time');
+      return;
+    }
+    router.push({
+      pathname: '/requests/review',
+      params: fromDiscover === 'true' ? { source: 'discover' } : {},
+    });
+  }
+
   return (
     <>
       <Stack.Screen
@@ -48,25 +64,10 @@ export default function BarberProfileRoute() {
           key={`${userId}:${barberId}`}
           userId={userId}
           barberId={barberId}
-          selectedServiceId={serviceCategoryId}
           api={api}
           active={active}
           photoBaseUrl={mobileEnv.supabaseUrl}
-          {...(canReview
-            ? {
-                onReviewRequest: () =>
-                  needsTime
-                    ? router.push('/requests/choose-time')
-                    : router.push({
-                        pathname: '/requests/review',
-                        params:
-                          fromDiscover === 'true' ? { source: 'discover' } : {},
-                      }),
-                ...(needsTime
-                  ? { reviewRequestLabel: 'Choose date and time' }
-                  : {}),
-              }
-            : {})}
+          {...(canBook ? { onBookService: bookService } : {})}
           onBack={() =>
             router.canGoBack()
               ? router.back()

@@ -20,7 +20,7 @@ export default function ClientRoute() {
         Keyboard.dismiss();
         patchDraft({
           selectedBarberId: barber.barberId,
-          selectedServiceCategoryId: barber.serviceCategoryId,
+          selectedServiceCategoryId: null,
           selectedAddressId: addressId,
           selectedBookingType: barber.availableUntil
             ? BOOKING_TYPE_VALUE.AVAILABLE_NOW
@@ -31,7 +31,6 @@ export default function ClientRoute() {
           pathname: '/barbers/[barberId]',
           params: {
             barberId: barber.barberId,
-            serviceCategoryId: barber.serviceCategoryId,
             fromDiscover: 'true',
           },
         });

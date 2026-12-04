@@ -13,6 +13,7 @@ export const starRatingSchema = z
 export const createReviewRequestSchema = requestObject({
   bookingId: postgresUuidSchema,
   rating: starRatingSchema,
+  publishAuthor: z.boolean().optional(),
   text: z
     .string()
     .trim()
@@ -38,4 +39,9 @@ export const savedReviewSchema = z.strictObject({
   id: postgresUuidSchema,
   rating: starRatingSchema,
   text: z.string().nullable(),
+});
+
+export const reviewPublicationSchema = z.boolean();
+export const reviewPublicationResponseSchema = z.strictObject({
+  published: reviewPublicationSchema,
 });

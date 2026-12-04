@@ -54,6 +54,11 @@ const barberSettings: readonly Setting[] = [
     href: '/barber-services',
   },
   {
+    title: 'Gallery',
+    detail: 'Add photos of your work to your public profile',
+    href: '/(barber)/gallery',
+  },
+  {
     title: 'Available Now',
     detail: 'Set your current work location and travel radius',
     href: '/available-now',

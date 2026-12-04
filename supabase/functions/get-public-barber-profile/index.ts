@@ -1,9 +1,15 @@
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 
 import { createPublicBarberProfileHandler } from './handler.ts';
+import { createPublicProfileMediaHandler } from './media.ts';
 
-Deno.serve(
-  createPublicBarberProfileHandler(
-    supabaseRuntimeConfig((name) => Deno.env.get(name)),
-  ),
-);
+const config = supabaseRuntimeConfig((name) => Deno.env.get(name));
+const profile = createPublicBarberProfileHandler(config);
+const media = createPublicProfileMediaHandler(config);
+
+Deno.serve((request) => {
+  const path = new URL(request.url).pathname;
+  return path.endsWith('/gallery') || path.endsWith('/reviews')
+    ? media(request)
+    : profile(request);
+});

@@ -21,10 +21,10 @@ export default function DiscoveryFiltersRoute() {
         key={userId}
         photoBaseUrl={mobileEnv.supabaseUrl}
         userId={userId}
-        onSelectBarber={(barberId, serviceCategoryId) =>
+        onSelectBarber={(barberId) =>
           router.push({
             pathname: '/barbers/[barberId]',
-            params: { barberId, serviceCategoryId },
+            params: { barberId },
           })
         }
         onManageAddresses={() => router.push('/addresses')}

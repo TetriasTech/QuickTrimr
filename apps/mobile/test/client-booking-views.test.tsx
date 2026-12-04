@@ -131,6 +131,18 @@ function makeApi() {
       ReturnType<ClientBookingsApi['complete']>,
       Parameters<ClientBookingsApi['complete']>
     >(),
+    reviewPublication: jest
+      .fn<
+        ReturnType<ClientBookingsApi['reviewPublication']>,
+        Parameters<ClientBookingsApi['reviewPublication']>
+      >()
+      .mockResolvedValue(false),
+    setReviewPublication: jest
+      .fn<
+        ReturnType<ClientBookingsApi['setReviewPublication']>,
+        Parameters<ClientBookingsApi['setReviewPublication']>
+      >()
+      .mockResolvedValue(true),
     createReview: jest.fn<
       ReturnType<ClientBookingsApi['createReview']>,
       Parameters<ClientBookingsApi['createReview']>

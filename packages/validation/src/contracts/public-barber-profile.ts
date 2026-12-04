@@ -76,7 +76,36 @@ export type GetPublicBarberProfileResponse = z.infer<
 export type PublicBarberProfile = z.infer<typeof publicBarberProfileSchema>;
 export type PublicServicesCursor = z.infer<typeof publicServicesCursorSchema>;
 
+const signedReviewPhotoSchema = z
+  .string()
+  .regex(
+    /^\/storage\/v1\/object\/sign\/review-media\/[a-f\d-]+\.jpg\?token=[^\s]+$/,
+  );
+export const barberGallerySchema = z.strictObject({
+  photos: z.array(
+    z.strictObject({
+      id: z.string().regex(/^[a-f\d]{64}$/),
+      url: z
+        .string()
+        .regex(
+          /^\/storage\/v1\/object\/sign\/barber-gallery\/[a-f\d-]+\/[a-f\d]{64}\.jpg\?token=[^\s]+$/,
+        ),
+    }),
+  ),
+});
+
 export const publicBarberReviewPageSchema = z.strictObject({
-  items: z.array(savedReviewSchema),
+  items: z.array(
+    savedReviewSchema.extend({
+      author: z
+        .strictObject({
+          name: nonEmptyStringSchema,
+          photoUrl: signedReviewPhotoSchema.nullable(),
+        })
+        .nullable()
+        .optional(),
+      photos: z.array(signedReviewPhotoSchema).optional(),
+    }),
+  ),
   nextCursor: postgresUuidSchema.nullable(),
 });

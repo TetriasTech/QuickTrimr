@@ -1,4 +1,5 @@
 import {
+  Avatar,
   Button,
   Card,
   EmptyState,
@@ -11,8 +12,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { PhotoTiles } from '@/features/profile-media/photo-tiles';
 import { ReviewStars } from '@/features/reviews/review-stars';
 import { queryKeys } from '@/lib/query/query-keys';
+
+import { publicProfileInitials } from './public-profile-presentation';
 
 import type { PublicProfileApi } from './public-profile-api';
 
@@ -21,10 +25,12 @@ export function PublicProfileReviews({
   barberId,
   active,
   load,
+  photoBaseUrl,
 }: {
   userId: string;
   barberId: string;
   active: boolean;
+  photoBaseUrl: string;
   load: PublicProfileApi['reviews'];
 }) {
   const { typography } = useTheme();
@@ -63,11 +69,44 @@ export function PublicProfileReviews({
       ) : (
         page.items.map((item) => (
           <Card key={item.id} variant="outlined" style={{ gap: spacing.sm }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.sm,
+              }}
+            >
+              {item.author ? (
+                <Avatar
+                  initials={publicProfileInitials(item.author.name)}
+                  {...(item.author.photoUrl
+                    ? {
+                        source: {
+                          uri: new URL(item.author.photoUrl, photoBaseUrl).href,
+                        },
+                      }
+                    : {})}
+                  accessibilityLabel={`${item.author.name} profile`}
+                />
+              ) : null}
+              <Text style={typography.subhead}>
+                {item.author?.name ?? 'Anonymous client'}
+              </Text>
+            </View>
             <ReviewStars rating={item.rating} />
             {item.text !== null ? (
               <Text selectable style={typography.body}>
                 {item.text}
               </Text>
+            ) : null}
+            {item.photos?.length ? (
+              <PhotoTiles
+                label="review photo"
+                photos={item.photos.map((url) => ({
+                  id: url,
+                  uri: new URL(url, photoBaseUrl).href,
+                }))}
+              />
             ) : null}
           </Card>
         ))

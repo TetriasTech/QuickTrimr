@@ -1,9 +1,14 @@
 import { reviewHandler } from '../_shared/bookings/review-handler.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 
-Deno.serve(
-  reviewHandler(
-    'create-review',
-    supabaseRuntimeConfig((name) => Deno.env.get(name)),
-  ),
+import { createReviewMedia } from './media.ts';
+
+const config = supabaseRuntimeConfig((name) => Deno.env.get(name));
+const media = createReviewMedia(config);
+const submit = reviewHandler('create-review', config, media);
+
+Deno.serve((request) =>
+  new URL(request.url).pathname.endsWith('/author')
+    ? media.updateAuthor(request)
+    : submit(request),
 );

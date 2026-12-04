@@ -1,7 +1,6 @@
 import {
   Avatar,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -16,10 +15,16 @@ import {
   postgresUuidSchema,
   type PublicServicesCursor,
 } from '@quicktrimr/validation';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { FlatList, Text, View } from 'react-native';
 
+import { PhotoTiles } from '@/features/profile-media/photo-tiles';
+import { ServiceIcon } from '@/features/services/service-icon';
 import { queryKeys } from '@/lib/query/query-keys';
 
 import {
@@ -33,33 +38,25 @@ import type { PublicProfileApi } from './public-profile-api';
 export function PublicBarberProfileScreen({
   userId,
   barberId,
-  selectedServiceId,
   api,
   photoBaseUrl,
   onBack,
-  onReviewRequest,
-  reviewRequestLabel = 'Review request',
+  onBookService,
   active = true,
 }: {
   userId: string;
   barberId: string;
-  selectedServiceId?: string | undefined;
   api: PublicProfileApi;
   photoBaseUrl: string;
   onBack: () => void;
-  onReviewRequest?: () => void;
-  reviewRequestLabel?: string;
+  onBookService?: (serviceCategoryId: string) => void;
   active?: boolean;
 }) {
   const { colors, typography } = useTheme();
   const cache = useQueryClient();
   const validId = postgresUuidSchema.safeParse(barberId).success;
   const query = useInfiniteQuery({
-    queryKey: queryKeys.publicProfiles.detail(
-      userId,
-      barberId,
-      selectedServiceId,
-    ),
+    queryKey: queryKeys.publicProfiles.detail(userId, barberId),
     queryFn: ({ pageParam, signal }) => api.page(pageParam, signal),
     initialPageParam: undefined as PublicServicesCursor | undefined,
     getNextPageParam: (page) => page.profile?.nextServicesCursor ?? undefined,
@@ -69,6 +66,11 @@ export function PublicBarberProfileScreen({
   const profile = query.data?.pages.some((page) => page.profile === null)
     ? null
     : query.data?.pages[0]?.profile;
+  const gallery = useQuery({
+    queryKey: queryKeys.publicProfiles.gallery(userId, barberId),
+    queryFn: ({ signal }) => api.gallery(signal),
+    enabled: Boolean(active && profile),
+  });
   if (!validId)
     return (
       <Screen>
@@ -116,7 +118,6 @@ export function PublicBarberProfileScreen({
         .map((service) => [service.id, service]),
     ).values(),
   ];
-  const selectedService = query.data?.pages.at(-1)?.profile?.selectedService;
   const source = profile.photoUrl
     ? { uri: new URL(profile.photoUrl, photoBaseUrl).href }
     : undefined;
@@ -134,6 +135,7 @@ export function PublicBarberProfileScreen({
         onRefresh={() => {
           Promise.all([
             query.refetch(),
+            gallery.refetch(),
             cache.invalidateQueries({
               queryKey: queryKeys.publicProfiles.reviews(userId, barberId),
             }),
@@ -223,40 +225,26 @@ export function PublicBarberProfileScreen({
                 </Text>
               </View>
             </View>
-            {selectedServiceId ? (
-              <Card
-                style={{
-                  backgroundColor: colors.surfaceMuted,
-                  gap: spacing.compact,
+            {gallery.data?.photos.length ? (
+              <View style={{ gap: spacing.sm }}>
+                <Text accessibilityRole="header" style={typography.editorial}>
+                  Gallery
+                </Text>
+                <PhotoTiles
+                  label="barber gallery photo"
+                  photos={gallery.data.photos.map(({ id, url }) => ({
+                    id,
+                    uri: new URL(url, photoBaseUrl).href,
+                  }))}
+                />
+              </View>
+            ) : gallery.isError ? (
+              <ErrorState
+                message="Could not load gallery photos."
+                onRetry={() => {
+                  gallery.refetch().catch(() => undefined);
                 }}
-              >
-                <Text style={typography.eyebrow}>YOUR SELECTED SERVICE</Text>
-                {selectedService ? (
-                  <>
-                    <Text style={typography.body}>
-                      {selectedService.displayName}
-                    </Text>
-                    <Text style={typography.price}>
-                      {formatAudCents(selectedService.priceCents)}
-                    </Text>
-                    <Text style={typography.caption}>
-                      Current price. Prices can change before you send a
-                      request.
-                    </Text>
-                    {onReviewRequest ? (
-                      <Button
-                        label={reviewRequestLabel}
-                        onPress={onReviewRequest}
-                      />
-                    ) : null}
-                  </>
-                ) : (
-                  <Text style={typography.body}>
-                    This selected service is no longer available. Go back to
-                    choose another service.
-                  </Text>
-                )}
-              </Card>
+              />
             ) : null}
             <Text
               accessibilityRole="header"
@@ -297,9 +285,19 @@ export function PublicBarberProfileScreen({
                 gap: spacing.md,
               }}
             >
-              <Text selectable style={[typography.headline, { flex: 1 }]}>
-                {item.displayName}
-              </Text>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.sm,
+                }}
+              >
+                <ServiceIcon service={item.displayName} color={colors.text} />
+                <Text selectable style={[typography.headline, { flex: 1 }]}>
+                  {item.displayName}
+                </Text>
+              </View>
               <Text
                 selectable
                 style={[typography.headline, { fontVariant: ['tabular-nums'] }]}
@@ -312,10 +310,14 @@ export function PublicBarberProfileScreen({
                 {item.description}
               </Text>
             ) : null}
-            {item.serviceCategoryId === selectedServiceId?.toLowerCase() ? (
-              <Text style={[typography.caption, { color: colors.accent }]}>
-                Selected service
-              </Text>
+            {onBookService ? (
+              <Button
+                label="Book service"
+                accessibilityLabel={`Book ${item.displayName}`}
+                onPress={() => onBookService(item.serviceCategoryId)}
+                style={{ alignSelf: 'flex-start' }}
+                size="small"
+              />
             ) : null}
           </View>
         )}
@@ -341,6 +343,7 @@ export function PublicBarberProfileScreen({
               userId={userId}
               barberId={barberId}
               active={active}
+              photoBaseUrl={photoBaseUrl}
               load={api.reviews}
             />
           </View>

@@ -23,7 +23,12 @@ const page = jest.fn<
   Promise<GetPublicBarberProfileResponse>,
   [unknown, AbortSignal]
 >();
+const gallery = jest.fn<
+  ReturnType<PublicProfileApi['gallery']>,
+  Parameters<PublicProfileApi['gallery']>
+>();
 const back = jest.fn();
+const book = jest.fn();
 const reviews = jest.fn<
   ReturnType<PublicProfileApi['reviews']>,
   Parameters<PublicProfileApi['reviews']>
@@ -42,10 +47,10 @@ async function mount(barberId = profile.barberId) {
       <PublicBarberProfileScreen
         userId="synthetic-client"
         barberId={barberId}
-        api={{ page, reviews }}
-        selectedServiceId={profile.services[0]!.serviceCategoryId}
+        api={{ page, reviews, gallery }}
         photoBaseUrl="http://127.0.0.1:55321"
         onBack={back}
+        onBookService={book}
       />
     </QueryClientProvider>,
   );
@@ -54,6 +59,7 @@ async function mount(barberId = profile.barberId) {
 beforeEach(() => {
   jest.resetAllMocks();
   page.mockResolvedValue(fixture);
+  gallery.mockResolvedValue({ photos: [] });
   reviews.mockResolvedValue({ items: [], nextCursor: null });
 });
 afterEach(async () => {
@@ -72,7 +78,10 @@ test('P0-T08 fixture renders all public fields and current cents with no live ba
   expect(screen.getByText('Richmond')).toBeOnTheScreen();
   expect(screen.getByText('Skin Fade')).toBeOnTheScreen();
   expect(screen.getByText('A$45.50')).toBeOnTheScreen();
-  expect(screen.getByText('Selected service')).toBeOnTheScreen();
+  expect(screen.queryByText(/selected service/i)).toBeNull();
+  expect(book).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Book Skin Fade' }));
+  expect(book).toHaveBeenCalledWith(profile.services[0]!.serviceCategoryId);
   expect(screen.getByText('No reviews yet')).toBeOnTheScreen();
   expect(screen.queryByText(/5\.0/)).not.toBeOnTheScreen();
 });
@@ -142,7 +151,7 @@ test('refresh failure preserves loaded details; successful retry takes current s
   await fireEvent.press(screen.getByText('Try again'));
   await waitFor(() => expect(screen.getByText('A$46.25')).toBeOnTheScreen());
 });
-test('bounded service continuation retains selection, deduplicates and follows the server cursor', async () => {
+test('bounded service continuation deduplicates and follows the server cursor', async () => {
   const cursor = {
     displayOrder: 1,
     slug: 'skin_fade',
@@ -187,27 +196,18 @@ test('eligibility lost between service pages removes the previously loaded profi
   expect(screen.queryByText('A$45.50')).not.toBeOnTheScreen();
 });
 
-test('selected service beyond the first page appears immediately with current server cents, then explicitly becomes unavailable', async () => {
+test('a legacy selected-service projection never preselects or adds an unavailable menu item', async () => {
   page.mockResolvedValue({
     profile: {
       ...profile,
       services: [],
-      selectedService: {
-        ...profile.services[0]!,
-        priceCents: integerCentsSchema.parse(4625),
-      },
+      selectedService: profile.services[0]!,
     },
   });
-  const cache = await mount();
-  await screen.findByText('A$46.25');
-  expect(page).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/Current price/)).toBeTruthy();
-  page.mockResolvedValue({
-    profile: { ...profile, services: [], selectedService: null },
-  });
-  await cache.invalidateQueries();
-  await screen.findByText(/This selected service is no longer available/);
-  expect(screen.queryByText('A$46.25')).toBeNull();
+  await mount();
+  await screen.findByText(/no active services listed/);
+  expect(screen.queryByRole('button', { name: 'Book Skin Fade' })).toBeNull();
+  expect(screen.queryByText(/selected service/i)).toBeNull();
 });
 
 test('renders anonymous half-star cards and lets a client move between bounded pages', async () => {

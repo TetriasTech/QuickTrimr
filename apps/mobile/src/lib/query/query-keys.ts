@@ -43,13 +43,10 @@ export const queryKeys = {
   },
   publicProfiles: {
     forClient: (userId: string) => ['public-profiles', userId] as const,
-    detail: (userId: string, barberId: string, serviceCategoryId?: string) =>
-      [
-        'public-profiles',
-        userId,
-        barberId.toLowerCase(),
-        ...(serviceCategoryId ? [serviceCategoryId.toLowerCase()] : []),
-      ] as const,
+    detail: (userId: string, barberId: string) =>
+      ['public-profiles', userId, barberId.toLowerCase()] as const,
+    gallery: (userId: string, ownerId: string) =>
+      ['public-profiles', userId, ownerId.toLowerCase(), 'gallery'] as const,
     reviews: (userId: string, barberId: string, cursor?: string | null) =>
       [
         'public-profiles',
@@ -80,6 +77,8 @@ export const queryKeys = {
       ['addresses', userId, 'search', query] as const,
   },
   bookings: {
+    reviewPublication: (userId: string, bookingId: string) =>
+      ['bookings', userId, 'review-publication', bookingId] as const,
     all: rootKeys.bookings,
     clientUpdates: (userId: string) =>
       [...rootKeys.bookings, userId, 'client-updates'] as const,

@@ -2280,7 +2280,7 @@ priority: High
 jiraKey: TRIMR-36
 dependsOn: [P0-D06, P0-T14, P1-T03, P1-T05]
 affects: [P1-T11, P1-T12, P2-T01, P2-T04, P5-T03]
-knowledgeBase: [ADR-008, RULE-ONBOARD-03, RULE-ONBOARD-05, RULE-DISCOVERY-03, RULE-DISCOVERY-05, RULE-BARBER-SERVICE-AREA-01, RULE-BARBER-PHOTO-01, CFG-BARBER-SERVICE-RADIUS-KM, CFG-BARBER-PHOTO-LIMITS]
+knowledgeBase: [ADR-008, RULE-ONBOARD-03, RULE-ONBOARD-05, RULE-DISCOVERY-03, RULE-DISCOVERY-05, RULE-BARBER-SERVICE-AREA-01, RULE-BARBER-PHOTO-01, CFG-BARBER-SERVICE-RADIUS-KM, CFG-BARBER-PHOTO-LIMITS, RULE-BARBER-GALLERY-01, CFG-BARBER-GALLERY-MAX-PHOTOS]
 blockedByTbc: [TBC-BARBER-SERVICE-AREA-POINT-SOURCE, TBC-BARBER-SERVICE-RADIUS, TBC-BARBER-PHOTO-LIMITS]
 labels: [quicktrimr, phase-1, mobile]
 ```
@@ -2296,6 +2296,8 @@ The barber's public identity and their Scheduled-booking reach. `RULE-DISCOVERY-
 Barber profile completion in `apps/mobile`: display name, bio, profile photo, years of experience, and service area with travel radius.
 
 Photo upload to private Supabase Storage with the server-enforced JPEG and signed URL limits in `CFG-BARBER-PHOTO-LIMITS`.
+
+Barbers can add and remove up to `CFG-BARBER-GALLERY-MAX-PHOTOS` work photos in their own Gallery under `RULE-BARBER-GALLERY-01`.
 
 Service area as a private `geography(Point, 4326)` centre plus a radius, using a selected G-NAF address from the shared `P1-T05` directory or barber-confirmed foreground GPS (`RULE-BARBER-SERVICE-AREA-01`).
 
@@ -2764,7 +2766,7 @@ priority: Medium
 jiraKey: TRIMR-42
 dependsOn: [P0-D01, P1-T10, P1-T11]
 affects: [P2-T06, P2-T09, P4-T15]
-knowledgeBase: [RULE-ONBOARD-05, RULE-ONBOARD-04, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-BARBER-PHOTO-01, CFG-BARBER-PHOTO-LIMITS, RULE-REVIEW-04, RULE-BARBER-SERVICE-PHOTO-01]
+knowledgeBase: [RULE-ONBOARD-05, RULE-ONBOARD-04, RULE-DISCOVERY-04, RULE-DISCOVERY-05, RULE-BARBER-PHOTO-01, CFG-BARBER-PHOTO-LIMITS, RULE-REVIEW-04, RULE-BARBER-SERVICE-PHOTO-01, RULE-BARBER-GALLERY-01, RULE-DISCOVERY-08]
 blockedByTbc: []
 labels: [quicktrimr, phase-1, mobile]
 ```
@@ -2779,7 +2781,9 @@ The rating aggregate appears here but reviews do not exist until Phase 4, so thi
 
 A barber profile screen in the client journey: photo, display name, bio, years of experience, services with prices, approximate area, and rating aggregate.
 
-An active service in the public menu can include an expiring signed photo. A missing photo leaves its service and price visible (`RULE-BARBER-SERVICE-PHOTO-01`).
+An active service in the public menu can include an expiring signed photo. A missing photo leaves its service and price visible (`RULE-BARBER-SERVICE-PHOTO-01`). The client selects an active service in the profile before continuing into the booking flow (`RULE-DISCOVERY-08`).
+
+Eligible public profiles show the barber’s Gallery with signed photos (`RULE-BARBER-GALLERY-01`).
 
 Data comes from the **public projection** defined in `P1-T06` (`RULE-ONBOARD-05`). This screen must not have a query path to private fields.
 
@@ -5964,7 +5968,7 @@ priority: Medium
 jiraKey: TRIMR-86
 dependsOn: [P0-D08, P0-T10, P4-T09]
 affects: [P1-T12, P2-T04, P2-T06, P4-T01, P4-T15, P5-T07, P5-T12]
-knowledgeBase: [ADR-013, RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-04, RULE-REVIEW-05, RULE-REVIEW-06, RULE-REVIEW-07, CFG-REVIEW-DEADLINE-DAYS, CFG-REVIEW-TEXT-MAX-CHARS]
+knowledgeBase: [ADR-013, RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-04, RULE-REVIEW-05, RULE-REVIEW-06, RULE-REVIEW-07, CFG-REVIEW-DEADLINE-DAYS, CFG-REVIEW-TEXT-MAX-CHARS, RULE-REVIEW-09, RULE-REVIEW-10, CFG-REVIEW-MAX-PHOTOS]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, backend]
 ```
@@ -5986,6 +5990,8 @@ Use one pure eligibility calculation in `packages/domain` for submission validat
 One review per booking, enforced by the `P0-T10` unique constraint (`RULE-REVIEW-02`).
 
 A rating of 0.5 to 5 stars in half-star increments is required. Optional text is trimmed and validated against `CFG-REVIEW-TEXT-MAX-CHARS` (`RULE-REVIEW-03`).
+
+Submission accepts optional photo attachments and review identity consent. The owner can also change consent from their saved review. Scope uploads to the verified review author, and only make media available in the visible profile feed.
 
 Recompute the barber's aggregate server-side from visible reviews. Use the approved two-decimal mean consistently for public profiles, discovery sorting and pagination (`RULE-REVIEW-05`, `RULE-REVIEW-07`).
 
@@ -6024,7 +6030,8 @@ Recompute the barber's aggregate server-side from visible reviews. Use the appro
 - [ ] **The aggregate is recomputed server-side and is not client-writable** — proven by attempting to set it.
 - [ ] Hide and unhide recompute the visible-review aggregate, including its two-decimal rounding, for both public profiles and discovery.
 - [ ] The deadline is read from `CFG-REVIEW-DEADLINE-DAYS` (14 days at launch) and enforced from completion for normal and automatic completions, and from resolution for an eligible admin-resolved dispute; submission at or after the deadline returns `409 review_window_closed`.
-- [ ] Audit logs are written for creation and moderation.
+- [ ] Audit logs are written for creation, moderation and author consent changes.
+- [ ] An attachment is bound only to the submitting client’s eligible review. Hidden reviews receive no new public media links.
 
 **Tests** — parallel creation producing one review; client-confirmed, client-first and both auto-completion paths allowed; open dispute and cancellation denied; `resolved_barber_paid` and `resolved_partial_refund` allowed; `resolved_client_refund` and `resolved_operational` denied; each 14-day boundary at, just inside and just outside using the correct completion or resolution timestamp; aggregate arithmetic including after hiding; a crafted aggregate write rejected; cross-client denial.
 
@@ -6046,7 +6053,7 @@ priority: Medium
 jiraKey: TRIMR-87
 dependsOn: [P0-D08, P0-T14, P1-T12, P4-T01, P4-T14]
 affects: [P1-T12, P2-T04, P2-T06, P4-T01, P5-T12]
-knowledgeBase: [RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-05, RULE-REVIEW-06, RULE-REVIEW-07, RULE-REVIEW-08, CFG-REVIEW-DEADLINE-DAYS, CFG-REVIEW-TEXT-MAX-CHARS, CFG-PROFILE-REVIEW-PAGE-SIZE]
+knowledgeBase: [RULE-REVIEW-01, RULE-REVIEW-02, RULE-REVIEW-03, RULE-REVIEW-05, RULE-REVIEW-06, RULE-REVIEW-07, RULE-REVIEW-08, CFG-REVIEW-DEADLINE-DAYS, CFG-REVIEW-TEXT-MAX-CHARS, CFG-PROFILE-REVIEW-PAGE-SIZE, RULE-REVIEW-09, RULE-REVIEW-10, CFG-REVIEW-MAX-PHOTOS]
 blockedByTbc: []
 labels: [quicktrimr, phase-4, mobile]
 ```
@@ -6061,11 +6068,13 @@ A review prompt on the completed booking detail and in the booking list, shown o
 
 Show a five-star picker with empty, half-filled and filled states. Require one selection from 0.5 to 5 stars in half-star increments and make the current value and each increment accessible. Optional text has a visible character limit.
 
+Show an optional photo picker and an unchecked identity opt-in. Author controls remain available in their saved review.
+
 Submission disabled while in flight; a `409 review_already_exists` shows the existing review rather than an error.
 
 Use server-provided eligibility and the review deadline for prompts. If eligibility changes or the deadline passes while the form is open, handle `409 booking_not_reviewable` and `409 review_window_closed` with an explanation and refresh the booking state; the backend is authoritative even if the device clock differs.
 
-The submitted review appears on the barber's profile under `RULE-REVIEW-08`, newest first in pages of `CFG-PROFILE-REVIEW-PAGE-SIZE`. The profile reads a review page using `list_public_barber_reviews` with `p_barber_id` and a nullable `p_after` cursor. A page returns `{ items: [{ id, rating, text }], nextCursor }`. Exclude hidden reviews and return no reviewer identity or booking details. The shared profile and discovery rating schemas accept the approved 0.5-star minimum.
+The submitted review appears on the barber's profile under `RULE-REVIEW-08`, newest first in pages of `CFG-PROFILE-REVIEW-PAGE-SIZE`. A review page carries visible rating, text, signed attachment URLs and the author’s approved display name and signed avatar when they opt in. Omit booking details and private client identifiers. The shared profile and discovery rating schemas accept the approved 0.5-star minimum.
 
 The review-aware booking read supplies the server evaluation time for prompt display. The owned booking detail also returns the author's saved rating and text for confirmation and duplicate recovery.
 
@@ -6079,7 +6088,8 @@ Dismissible without penalty, and re-reachable from the booking later while still
 - [ ] Submission is disabled while in flight; **a double tap creates one review.**
 - [ ] `409 review_already_exists` shows the existing review.
 - [ ] A form left open past the deadline or an intervening dispute handles `409 review_window_closed` / `409 booking_not_reviewable` and refreshes eligibility.
-- [ ] The submitted review appears on the barber profile. The feed pages newest first, omits hidden reviews and contains no reviewer or booking details.
+- [ ] The barber profile pages visible reviews newest first and shows their signed attachments. The reviewer’s first name, last initial and profile photo appear only after opt-in. The feed omits booking details and internal client identifiers.
+- [ ] Authors can add up to the configured photo limit when submitting and can change identity visibility from their saved review. Previously submitted reviews start anonymous.
 - [ ] The prompt is dismissible and the review remains reachable from the booking within the deadline.
 - [ ] Loading, error and success states exist.
 
