@@ -16,7 +16,7 @@ import { requestSnapshot } from '../../packages/domain/src/index.ts';
 
 import { sqlValue } from './core-fixtures.mjs';
 import { localStatus } from './local-api.mjs';
-import { root } from './local.mjs';
+import { assertLocalProject, root } from './local.mjs';
 import { launchCategories, seedId } from './seed-data.mjs';
 
 const workdir = resolve(root, '.quicktrimr-demo');
@@ -877,48 +877,88 @@ function runLocalSupabase(args, stdout = 'ignore') {
   });
 }
 
-function startMobile() {
-  const status = localStatus({ workdir, port });
+async function startMobile(demo, ios) {
+  const status = demo ? localStatus({ workdir, port }) : localStatus();
+  const previewPort = demo ? metroPort : 8089;
+  const previewUrl = `http://127.0.0.1:${previewPort}`;
+  if (ios) {
+    const status = await fetch(`${previewUrl}/status`, {
+      signal: AbortSignal.timeout(1000),
+    })
+      .then((response) => response.text())
+      .catch(() => '');
+    if (status.trim() === 'packager-status:running') {
+      runChild(
+        'xcrun',
+        [
+          'simctl',
+          'openurl',
+          'booted',
+          `exp+quicktrimr://expo-development-client/?url=${encodeURIComponent(previewUrl)}`,
+        ],
+        { stdio: 'inherit' },
+      );
+      return;
+    }
+  }
+  const env = localEnv();
+  delete env.EXPO_NO_DOTENV;
   runChild(
     'pnpm',
-    ['exec', 'expo', 'start', '--dev-client', '--port', String(metroPort)],
+    [
+      'exec',
+      'expo',
+      'start',
+      '--dev-client',
+      '--port',
+      String(previewPort),
+      ...(ios ? ['--ios'] : []),
+    ],
     {
       cwd: resolve(root, 'apps/mobile'),
       stdio: 'inherit',
       env: {
-        ...localEnv(),
+        ...env,
         EXPO_OFFLINE: '1',
-        EXPO_NO_DOTENV: '1',
         EXPO_NO_TELEMETRY: '1',
-        EXPO_PACKAGER_PROXY_URL: `http://127.0.0.1:${metroPort}`,
-        EXPO_PUBLIC_SUPABASE_URL: apiUrl,
+        EXPO_PACKAGER_PROXY_URL: previewUrl,
+        EXPO_PUBLIC_SUPABASE_URL: status.API_URL,
         EXPO_PUBLIC_SUPABASE_ANON_KEY: status.ANON_KEY,
-        EXPO_PUBLIC_APP_ENV: 'demo',
-        EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY: 'demo-unused',
-        EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY: 'demo-unused',
+        EXPO_PUBLIC_APP_ENV: demo ? 'demo' : 'development',
+        ...(demo
+          ? {
+              EXPO_NO_DOTENV: '1',
+              EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY: 'demo-unused',
+              EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY: 'demo-unused',
+            }
+          : {}),
       },
     },
   );
 }
 
-const action = process.argv[2];
+const [action, flag, ...extra] = process.argv.slice(2);
+const mobile = action === 'mobile' || action === 'mobile-dev';
 assert.ok(
-  process.argv.length === 3 &&
+  extra.length === 0 &&
+    (flag === undefined || (mobile && flag === '--ios')) &&
     [
       'prepare',
       'start',
       'serve',
       'mobile',
+      'mobile-dev',
       'stop',
       'portraits',
       'seed',
       'verify',
       'refresh',
     ].includes(action),
-  'Use node scripts/db/demo.mjs prepare|start|serve|mobile|stop|portraits|seed|verify|refresh.',
+  'Use node scripts/db/demo.mjs prepare|start|serve|mobile|mobile-dev|stop|portraits|seed|verify|refresh. Preview commands accept --ios.',
 );
 if (action === 'prepare') prepareProject();
-assertDemoProject();
+if (action === 'mobile-dev') assertLocalProject();
+else assertDemoProject();
 if (action === 'start')
   runLocalSupabase([
     'start',
@@ -940,7 +980,7 @@ if (action === 'serve')
     ],
     'inherit',
   );
-if (action === 'mobile') startMobile();
+if (mobile) await startMobile(action === 'mobile', flag === '--ios');
 if (action === 'stop') runLocalSupabase(['stop', '--project-id', project]);
 if (action === 'portraits') await preparePortraits();
 if (action === 'seed') await seed();

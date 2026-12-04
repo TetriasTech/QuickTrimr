@@ -19,7 +19,20 @@ reviews are stored in the demo database and private photo buckets.
 The walkthrough includes request review and seeded bookings. Checkout requires a Stripe test
 setup. The demo contains no production customer records or provider credentials.
 
-## Resume on this Mac
+## Switch previews on this Mac
+
+With the iPhone Simulator booted, run the command for the preview you want from the
+repository. Each uses its own database and saved sign-in session.
+
+| Preview | Launch in the iPhone Simulator | Preview address |
+| --- | --- | --- |
+| Demo | `node scripts/db/demo.mjs mobile --ios` | `http://127.0.0.1:8097` |
+| Regular local development | `node scripts/db/demo.mjs mobile-dev --ios` | `http://127.0.0.1:8089` |
+
+The same commands reopen a running preview. Keep both running in separate Terminal tabs
+to switch without restarting either preview.
+
+## Resume the demo database
 
 Run the following from the repository. Keep the functions and mobile commands running in
 their own Terminal tabs.
@@ -28,18 +41,15 @@ their own Terminal tabs.
 node scripts/db/demo.mjs start
 node scripts/db/demo.mjs refresh
 node scripts/db/demo.mjs serve
-node scripts/db/demo.mjs mobile
-```
-
-Open the preview in the booted iPhone Simulator.
-
-```bash
-xcrun simctl openurl booted 'exp+quicktrimr://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8097'
+node scripts/db/demo.mjs mobile --ios
 ```
 
 **Refresh** extends expired seeded Available Now sessions for an eight-hour demo window.
 **Stop** preserves the demo’s Docker volumes. **Verify** checks both logins, fixture counts,
 signed photos, reviews, filters and notification history.
+
+If the regular local development database is stopped, run `pnpm db:start` from the repo
+and `pnpm functions:serve` in a separate tab, then run `mobile-dev --ios`.
 
 ## Recreate the demo
 
