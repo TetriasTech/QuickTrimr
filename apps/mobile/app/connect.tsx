@@ -17,6 +17,7 @@ export default function ConnectCallbackRoute() {
       : undefined;
   const flow = useConnect();
   const { state } = useMobileSession();
+  const inSetup = state.status === 'signed-in' && !state.onboardingComplete;
   const handled = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (handled.current === action) return;
@@ -25,14 +26,14 @@ export default function ConnectCallbackRoute() {
   }, [action, flow]);
   return (
     <Screen scroll>
-      <ConnectCard />
+      <ConnectCard onboarding={inSetup} />
       <Button
-        label="Back to barber journey"
+        label={inSetup ? 'Back to setup' : 'Back to barber profile'}
         variant="secondary"
         onPress={() =>
           router.replace(
             state.status === 'signed-in' && state.onboardingComplete
-              ? '/(barber)/(tabs)'
+              ? '/(barber)/(tabs)/profile'
               : '/onboarding',
           )
         }

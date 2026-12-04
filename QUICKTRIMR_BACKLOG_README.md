@@ -1906,7 +1906,7 @@ priority: Highest
 jiraKey: TRIMR-31
 dependsOn: [P0-T11, P0-T13, P0-T14, P0-T15, P1-T03]
 affects: [P1-T04, P1-T06, P6-T01]
-knowledgeBase: [ADR-001, ROLE-CLIENT, ROLE-BARBER, RULE-ONBOARD-01, RULE-DEV-PROFILE-FIRST]
+knowledgeBase: [ADR-001, ROLE-CLIENT, ROLE-BARBER, RULE-ONBOARD-01, RULE-DEV-PROFILE-FIRST, RULE-ONBOARD-PRIVACY, RULE-ONBOARD-TERMS]
 blockedByTbc: []
 labels: [quicktrimr, phase-1, mobile, security]
 ```
@@ -1923,9 +1923,11 @@ Sign up with email and password, log in, log out, and password reset, using Supa
 
 Role selection at signup — client or barber — passed to `P1-T03`, which validates it against the allowed set server-side.
 
+Provide the privacy collection notice before the email and password form, with the full notice available in Profile (`RULE-ONBOARD-PRIVACY`). After successful signup and email confirmation, both roles accept the versioned Terms & Conditions on their first authenticated screen before profile creation. The server stores the first acceptance for that account and version (`RULE-ONBOARD-TERMS`).
+
 Session persistence across app restarts using secure storage. A session token in plain `AsyncStorage` is a token any other process on a rooted device can read.
 
-Routing on auth state and role into the `(client)` / `(barber)` groups from `P0-T13`, including the incomplete-onboarding state.
+Routing on auth state and role into the `(client)` / `(barber)` groups from `P0-T13`, including incomplete onboarding. Ordinary sign-in opens Discover first for a customer with completed onboarding.
 
 Errors that are safe and useful: wrong password and unknown email must not be distinguishable, because a distinguishable response enumerates who has an account.
 
@@ -2037,7 +2039,7 @@ priority: Highest
 jiraKey: TRIMR-33
 dependsOn: [P0-T07, P0-T10, P0-T11]
 affects: [P1-T01, P1-T04, P1-T06, P5-T02, P5-T03]
-knowledgeBase: [ADR-002, ADR-013, RULE-ONBOARD-01, RULE-DEV-PROFILE-FIRST, ROLE-CLIENT, ROLE-BARBER, ENUM-USER-ROLE, ENUM-VERIFICATION-STATUS]
+knowledgeBase: [ADR-002, ADR-013, RULE-ONBOARD-01, RULE-DEV-PROFILE-FIRST, RULE-ONBOARD-TERMS, ROLE-CLIENT, ROLE-BARBER, ENUM-USER-ROLE, ENUM-VERIFICATION-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-1, backend, security]
 ```
@@ -2090,7 +2092,7 @@ Audit log on creation (`ADR-013`), not on every sync — an audit row per app re
 
 **Acceptance criteria**
 
-- [ ] Creates `profiles` and the role-specific profile row on first call.
+- [ ] Creates `profiles` and the role-specific profile row on the first call after Terms acceptance. Returns 403 for a new account with a pending acceptance.
 - [ ] **The user id comes from the verified JWT; a `userId` in the body is ignored** — proven by sending another user's id and observing no effect.
 - [ ] **A request with `role: "admin"` is rejected with 403** and creates nothing.
 - [ ] A role outside `ENUM-USER-ROLE` returns 422 naming the field.
@@ -2462,7 +2464,7 @@ priority: High
 jiraKey: TRIMR-38
 dependsOn: [P1-T06, P1-T07, P1-T09]
 affects: [P1-T11, P3-T05]
-knowledgeBase: [RULE-ONBOARD-04, RULE-CONNECT-STATUS-01, RULE-COPY-01, ENUM-VERIFICATION-STATUS]
+knowledgeBase: [RULE-ONBOARD-03, RULE-ONBOARD-04, RULE-CONNECT-STATUS-01, RULE-COPY-01, ENUM-VERIFICATION-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-1, mobile, stripe]
 ```
@@ -2475,7 +2477,7 @@ Hosted onboarding leaves the app and comes back, and the return is where this us
 
 **Scope**
 
-An onboarding card in the barber journey showing current status from `ENUM-VERIFICATION-STATUS` and a start-or-resume action.
+A dedicated Identity & payouts step in barber onboarding after the saved profile and service steps. Show current status from `ENUM-VERIFICATION-STATUS` and a start-or-resume action. Stripe hosts identity document and bank details collection. Finish setup through a server check of the saved profile and Scheduled area, an active priced service, and verified Connect eligibility (`RULE-ONBOARD-03`). Incomplete onboarding resumes from its saved progress.
 
 Open the hosted URL from `P1-T07` in a browser session, handle the return and refresh URLs, and **re-fetch status from the server on return** rather than assuming completion.
 
@@ -2487,7 +2489,8 @@ Handle: abandonment mid-flow, an expired account link, a Stripe outage, and a re
 
 **Acceptance criteria**
 
-- [ ] A barber can start onboarding, and resume it after abandoning.
+- [ ] The barber sees Identity & payouts as a step in onboarding, can start Stripe there, and can resume after leaving.
+- [ ] Only the verified barber can finish their own setup, and only after the server confirms their profile, service and Connect prerequisites.
 - [ ] **Returning from Stripe re-fetches status from the server**; the app never infers success from the redirect alone.
 - [ ] Every `ENUM-VERIFICATION-STATUS` value renders a distinct state with a clear next action.
 - [ ] While onboarding is incomplete, the barber is told **plainly** they cannot receive paid bookings (`RULE-ONBOARD-04`).
@@ -2783,7 +2786,7 @@ A barber profile screen in the client journey: photo, display name, bio, years o
 
 An active service in the public menu can include an expiring signed photo. A missing photo leaves its service and price visible (`RULE-BARBER-SERVICE-PHOTO-01`). The client selects an active service in the profile before continuing into the booking flow (`RULE-DISCOVERY-08`).
 
-Eligible public profiles show the barber’s Gallery with signed photos (`RULE-BARBER-GALLERY-01`).
+Eligible public profiles show the barber’s Gallery with signed photos (`RULE-BARBER-GALLERY-01`). Tapping a thumbnail opens that photo full-screen, and clients can swipe through the gallery.
 
 Data comes from the **public projection** defined in `P1-T06` (`RULE-ONBOARD-05`). This screen must not have a query path to private fields.
 
@@ -2967,7 +2970,7 @@ Location permission denial must not block it. `RULE-AVAIL-02` allows a manual lo
 
 **Scope**
 
-A toggle in the barber journey with: GPS or manual location, a radius control, and an available-until picker.
+A toggle in the barber journey with GPS or manual location, a radius control, and separate date and time fields for the session end. Reuse the Scheduled booking picker; use the Available Now server window to bound the calendar and validate the end time.
 
 The screen's read contract is `GET start-available-now-session`, with no caller-selected user/session ID: verified barber identity returns the latest own session, server time, live config bounds, Connect eligibility and current server-owned reliability/recovery projection. This UI slice owns that authenticated read adapter; the existing P2-T01 write/state rules remain unchanged. The read never runs offence/recovery processing or fabricates recovery dates when none is stored. P3-T12 supplies the optional server-owned recovery timing. Test this read side with seeded states.
 
@@ -5036,6 +5039,8 @@ Where a client sees what is happening. `ENUM-BOOKING-STATUS` has fifteen values 
 A combined client request and booking list segmented into Active, Upcoming and Past under
 `RULE-CLIENT-BOOKING-VIEWS-01`, and an owned booking detail screen.
 
+Group each mobile segment by device calendar date, using appointment dates for Upcoming and last status change dates for Active and Past. Preserve the server order and pagination.
+
 Detail shows: barber, service, price, address, time, current status, and the actions allowed in that status.
 
 Every `ENUM-BOOKING-STATUS` value maps to a client-facing label and an explanation of what happens next. `accepted_pending_payment` says the payment is being processed and what to do if it fails.
@@ -5134,6 +5139,8 @@ The rule has a specific consequence that is easy to miss: once a booking is comp
 **Scope**
 
 A booking list segmented into Active, Upcoming and Past under `RULE-BARBER-BOOKING-VIEWS-01`, and a detail screen.
+
+Group each mobile segment by device calendar date, using appointment dates for Upcoming and last status change dates for Active and Past. Preserve the server order and pagination.
 
 The detail shows service, original gross and original barber net. Client name, phone, street address,
 unit and access notes appear only when the assigned barber meets `RULE-BARBER-BOOKING-DETAILS-01`.
@@ -7386,7 +7393,7 @@ priority: High
 jiraKey: null
 dependsOn: [P0-T13, P6-T09]
 affects: [P6-T11]
-knowledgeBase: [ADR-007, RULE-PAY-10, RULE-ETA-02]
+knowledgeBase: [ADR-007, RULE-PAY-10, RULE-ETA-02, RULE-ONBOARD-PRIVACY]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, mobile, security]
 ```
@@ -7407,11 +7414,14 @@ Environment variables injected per profile, with **only public-tier variables** 
 
 Build and distribution documented, including how a new device is registered.
 
+For the client preview, deliver a signed iOS staging build through external TestFlight. Use the hosted staging environment from `P6-T09` with synthetic demo accounts and test-only payments. Prepare the beta description, support contact, sign-in instructions and Apple beta review submission. Verify the reviewer can reach both journeys with the provided demo accounts. Confirm the Terms & Conditions, public privacy policy and collection notice with the owner and counsel before distributing a signup-enabled build (`RULE-ONBOARD-PRIVACY`).
+
 **Acceptance criteria**
 
 - [ ] EAS profiles exist for development, staging and production, each targeting the right environment.
 - [ ] A development build installs and runs on a real device.
 - [ ] A staging build points at staging and runs the full flow.
+- [ ] Client testers can install the reviewed staging build from an external TestFlight group and sign into both demo roles. Registration is enabled only with the approved terms, privacy policy and collection notice.
 - [ ] **A built bundle contains no server-only variable** — verified by inspecting the artefact, not the source.
 - [ ] Only public-tier variables are injected per `P0-T03`.
 - [ ] The build and distribution process is documented, including device registration.

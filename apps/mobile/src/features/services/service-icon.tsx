@@ -1,7 +1,7 @@
-import { Image } from 'expo-image';
+import { LineIcon } from '@/components/line-icon';
 
 // Original 24-point artwork. Distinct silhouettes keep the five filters legible at small sizes.
-const artwork: Record<string, string> = {
+const artwork: Record<string, string> & { haircut: string } = {
   all: '<rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><rect x="14" y="14" width="6" height="6" rx="1.4"/>',
   haircut:
     '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="m8.5 8.7 12 11.3M8.5 15.3l12-11.3M12 12l1.6 1.5"/>',
@@ -29,13 +29,6 @@ export function ServiceIcon({
     .replace(/\+/g, ' ')
     .trim()
     .replace(/[\s-]+/g, '_');
-  const path = Object.hasOwn(artwork, key) ? artwork[key] : artwork.haircut;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
-  return (
-    <Image
-      source={{ uri: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` }}
-      accessible={false}
-      style={{ width: size, height: size }}
-    />
-  );
+  const path = (Object.hasOwn(artwork, key) && artwork[key]) || artwork.haircut;
+  return <LineIcon artwork={path} color={color} size={size} />;
 }

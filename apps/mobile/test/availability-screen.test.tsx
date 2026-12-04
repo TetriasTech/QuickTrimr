@@ -46,10 +46,14 @@ jest.mock('../src/features/locations/native-radius-slider', () => {
     ),
   };
 });
-jest.mock('@expo/ui/community/datetime-picker', () => ({
-  __esModule: true,
-  default: () => null,
-}));
+jest.mock('@expo/ui/community/datetime-picker', () => {
+  const { View } =
+    jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    __esModule: true,
+    default: (props: Record<string, unknown>) => <View {...props} />,
+  };
+});
 jest.mock('../src/features/session/session-provider', () => ({
   useMobileSession: () => ({ supabase: {} }),
 }));
@@ -140,6 +144,53 @@ async function select() {
     screen.getByRole('button', { name: 'Choose manual address' }),
   );
 }
+
+test('end date is bounded and time edits preserve the chosen day and respect the server window', async () => {
+  const evening = new Date(2026, 10, 20, 20, 0);
+  mockApi.read.mockResolvedValue({
+    ...state,
+    serverNow: evening.toISOString(),
+    config: { ...state.config, maxHours: 6 },
+  });
+  mockApi.start.mockResolvedValue(session);
+  await mount();
+  await screen.findByText('Available until');
+  await select();
+  await fireEvent.press(screen.getByTestId('availability-end-date-field'));
+  const picker = () => screen.getByTestId('availability-end-picker');
+  expect(picker().props.minimumDate).toEqual(new Date(2026, 10, 20));
+  expect(picker().props.maximumDate).toEqual(
+    new Date(2026, 10, 21, 23, 59, 59, 999),
+  );
+  await fireEvent(picker(), 'valueChange', {}, evening);
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+
+  const openTime = () =>
+    fireEvent.press(screen.getByTestId('availability-end-time-field'));
+  await openTime();
+  expect(picker().props.value).toEqual(new Date(2026, 10, 21, 2));
+  const done = () =>
+    fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  await fireEvent(picker(), 'valueChange', {}, new Date(2026, 10, 20, 3));
+  await done();
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    /within the displayed limit/,
+  );
+  const go = () => screen.getByRole('button', { name: 'Go available' });
+  expect(go()).toBeDisabled();
+
+  await openTime();
+  await fireEvent(picker(), 'valueChange', {}, new Date(2026, 10, 20, 1, 30));
+  await done();
+  await fireEvent.press(go());
+  await waitFor(() =>
+    expect(mockApi.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        availableUntil: new Date(2026, 10, 21, 1, 30).toISOString(),
+      }),
+    ),
+  );
+});
 test('initial loading, real empty state, displayed runtime bounds and server-confirmed start/stop', async () => {
   await mount();
   expect(await screen.findByText(/Choose a location, radius/)).toBeTruthy();
@@ -148,19 +199,19 @@ test('initial loading, real empty state, displayed runtime bounds and server-con
     max: 50,
     value: 1,
   });
-  expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(
-    false,
-  );
+  expect(
+    screen.getByRole('button', { name: 'Go available' }),
+  ).toBeOnTheScreen();
   await select();
   mockApi.start.mockImplementation(async () => {
     mockApi.read.mockResolvedValue({ ...state, session });
     return { ...session };
   });
-  await fireEvent(screen.getByRole('switch'), 'valueChange', true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Go available' }));
   await waitFor(() =>
-    expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(
-      true,
-    ),
+    expect(
+      screen.getByRole('button', { name: 'Go offline' }),
+    ).toBeOnTheScreen(),
   );
   expect(mockApi.start).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -178,15 +229,15 @@ test('initial loading, real empty state, displayed runtime bounds and server-con
     });
     return { id, status: 'manually_disabled' };
   });
-  await fireEvent(screen.getByRole('switch'), 'valueChange', false);
+  await fireEvent.press(screen.getByRole('button', { name: 'Go offline' }));
   await waitFor(() =>
-    expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(
-      false,
-    ),
+    expect(
+      screen.getByRole('button', { name: 'Go available' }),
+    ).toBeOnTheScreen(),
   );
   expect(mockApi.stop).toHaveBeenCalledWith(id);
 });
-test('failed start never enables switch, preserves input and pending start cannot repeat', async () => {
+test('failed start never shows the session as active, preserves input and pending start cannot repeat', async () => {
   await mount();
   await screen.findByText(/Choose a location, radius/);
   await select();
@@ -199,21 +250,22 @@ test('failed start never enables switch, preserves input and pending start canno
         reject = r;
       }),
   );
-  await fireEvent(screen.getByRole('switch'), 'valueChange', true);
-  expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(
-    false,
-  );
-  expect(screen.getByRole('switch').props.accessibilityState.disabled).toBe(
-    true,
-  );
-  await fireEvent(screen.getByRole('switch'), 'valueChange', true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Go available' }));
+  expect(
+    screen.getByRole('button', { name: 'Go available' }),
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', { name: 'Go available' }).props
+      .accessibilityState.disabled,
+  ).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Go available' }));
   expect(mockApi.start).toHaveBeenCalledTimes(1);
   reject(new Error('offline'));
   await screen.findByText(/Could not confirm the change/);
   expect(screen.getByLabelText('Travel radius').props.value).toBe(2.5);
-  expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(
-    false,
-  );
+  expect(
+    screen.getByRole('button', { name: 'Go available' }),
+  ).toBeOnTheScreen();
 });
 test('every session status renders defined copy; expired, missed and accepted-job reasons differ', async () => {
   const messages = {
@@ -265,9 +317,10 @@ test('onboarding and cooldown/suspension gates block start; restricted outside c
     await mount();
     await screen.findByText(/Choose a location, radius/);
     await select();
-    expect(screen.getByRole('switch').props.accessibilityState.disabled).toBe(
-      mode !== 'restricted',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Go available' }).props
+        .accessibilityState.disabled,
+    ).toBe(mode !== 'restricted');
     if (mode === 'suspended')
       expect(screen.getByText('Standing: Suspended')).toBeTruthy();
     if (mode === 'cooldown')
@@ -297,11 +350,11 @@ test('stale barber_unavailable refreshes standing and leaves activation off', as
     });
     throw new EdgeFunctionError(409, { error: 'barber_unavailable' });
   });
-  await fireEvent(screen.getByRole('switch'), 'valueChange', true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Go available' }));
   expect(await screen.findByText(/Human reinstatement/)).toBeTruthy();
-  expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(
-    false,
-  );
+  expect(
+    screen.getByRole('button', { name: 'Go available' }),
+  ).toBeOnTheScreen();
 });
 test('initial load failure has retry; update preserves the stored location', async () => {
   mockApi.read.mockRejectedValueOnce(new Error('offline'));

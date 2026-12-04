@@ -1,4 +1,11 @@
-import { Button, TextInput, spacing, useTheme } from '@quicktrimr/ui';
+import {
+  Button,
+  TextInput,
+  radius,
+  sizes,
+  spacing,
+  useTheme,
+} from '@quicktrimr/ui';
 import { minimumAddressSearchLength } from '@quicktrimr/validation';
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -77,12 +84,12 @@ export function WorkingLocationPicker({
   return (
     <View style={{ gap: spacing.sm }}>
       <Text style={typography.headline}>
-        {available ? 'Available Now location' : 'Scheduled service area'}
+        {available ? 'Working location' : 'Scheduled service area'}
       </Text>
       <Text style={[typography.body, { color: colors.textMuted }]}>
         {available
-          ? 'Choose where you are working now. Clients see the suburb or locality.'
-          : 'Choose where you start travelling for scheduled bookings. Clients see the suburb or locality.'}
+          ? 'Customers see your suburb or locality.'
+          : 'Choose where you start travelling for scheduled bookings. Customers see the suburb or locality.'}
       </Text>
       {savedArea && !centre ? (
         <Text style={typography.body}>Saved area: {savedArea}</Text>
@@ -92,7 +99,9 @@ export function WorkingLocationPicker({
           <Text style={typography.body}>{selection}</Text>
           <Button
             label={available ? 'Change location' : 'Change centre'}
-            variant="secondary"
+            variant="ghost"
+            size="small"
+            style={{ alignSelf: 'flex-start' }}
             disabled={busy}
             onPress={() => {
               onChange(null);
@@ -105,6 +114,7 @@ export function WorkingLocationPicker({
           <TextInput
             label="Search an Australian address"
             value={text}
+            style={{ minHeight: sizes.controlMedium, borderRadius: radius.sm }}
             editable={!busy}
             onChangeText={setText}
           />
@@ -176,7 +186,9 @@ export function WorkingLocationPicker({
           ) : (
             <Button
               label="Use current location"
-              variant="secondary"
+              variant="ghost"
+              size="small"
+              style={{ alignSelf: 'flex-start' }}
               disabled={disabled}
               loading={locate.isPending}
               onPress={() => {

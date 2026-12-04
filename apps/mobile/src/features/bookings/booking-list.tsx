@@ -11,15 +11,17 @@ import {
 } from '@quicktrimr/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FlatList, RefreshControl, Text, View } from 'react-native';
+import { RefreshControl, SectionList, Text, View } from 'react-native';
+
+import { calendarSections } from '@/lib/presentation/calendar-sections';
 
 import type { ClientBookingSegment } from '@quicktrimr/validation';
 import type { ReactElement } from 'react';
 
 const labels = ['Active', 'Upcoming', 'Past'];
-const separator = () => <View style={{ height: spacing.md }} />;
+type BookingDates = { scheduledFor: string | null; statusChangedAt: string };
 
-export function BookingList<Row, Cursor>({
+export function BookingList<Row extends BookingDates, Cursor>({
   focused,
   keyForSegment,
   load,
@@ -34,7 +36,7 @@ export function BookingList<Row, Cursor>({
     cursor: Cursor | null,
     signal: AbortSignal,
   ) => Promise<{ items: Row[]; nextCursor: Cursor | null }>;
-  renderRow: (row: Row) => ReactElement;
+  renderRow: (row: Row, segment: ClientBookingSegment) => ReactElement;
   rowKey: (row: Row) => string;
   emptyMessages: Readonly<Record<ClientBookingSegment, string>>;
 }) {
@@ -54,13 +56,24 @@ export function BookingList<Row, Cursor>({
   });
   const entries = query.data?.pages.flatMap((page) => page.items) ?? [];
   const rows = [...new Map(entries.map((row) => [rowKey(row), row])).values()];
+  const sections = calendarSections(rows, (row) =>
+    segment === 'upcoming'
+      ? (row.scheduledFor ?? row.statusChangedAt)
+      : row.statusChangedAt,
+  );
   const failed = query.isError || query.fetchStatus === 'paused';
   const refresh = () => {
     query.refetch().catch(() => undefined);
   };
   return (
-    <Screen>
-      <Text accessibilityRole="header" style={typography.display}>
+    <Screen
+      contentContainerStyle={{
+        gap: spacing.compact,
+        paddingHorizontal: spacing.inset,
+        paddingBottom: 0,
+      }}
+    >
+      <Text accessibilityRole="header" style={typography.title}>
         Bookings
       </Text>
       <SegmentedControl
@@ -72,13 +85,25 @@ export function BookingList<Row, Cursor>({
         tintColor={colors.accent}
         testID="booking-segments"
       />
-      <FlatList
+      <SectionList
         key={segment}
         style={{ flex: 1 }}
-        data={rows}
+        contentContainerStyle={{ paddingBottom: spacing.lg }}
+        sections={sections}
         keyExtractor={rowKey}
-        renderItem={({ item }) => renderRow(item)}
-        ItemSeparatorComponent={separator}
+        renderItem={({ item }) => renderRow(item, segment)}
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => (
+          <Text
+            accessibilityRole="header"
+            style={[
+              typography.headline,
+              { marginTop: spacing.md, marginBottom: spacing.xs },
+            ]}
+          >
+            {section.title}
+          </Text>
+        )}
         refreshControl={
           <RefreshControl
             refreshing={query.isRefetching}

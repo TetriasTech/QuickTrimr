@@ -94,6 +94,25 @@ export async function assertDenied(
   return result;
 }
 
+// Exercise the same authenticated Terms gate as a new account in the app.
+export async function acceptFixtureTerms(status, token) {
+  const post = (rpc, body) =>
+    apiJson(status, `/rest/v1/rpc/${rpc}`, token, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  const pending = await post('read_pending_signup_terms', {});
+  assert.equal(pending.status, 200, 'Read disposable account Terms state.');
+  if (pending.body === null) return;
+  assert.equal(typeof pending.body, 'string');
+  const receipt = await post('accept_signup_terms', {
+    p_version: pending.body,
+    p_accepted: true,
+  });
+  assert.equal(receipt.status, 200, 'Accept Terms for disposable account.');
+  assert.equal(receipt.body.version, pending.body);
+}
+
 export async function makeUsers(
   status,
   { additional = [], adversarialMetadata = false } = {},
@@ -191,6 +210,7 @@ export async function makeUsers(
     }
     if (adversarialMetadata && name === 'barberA')
       assert.equal(session.user.app_metadata.role, 'admin');
+    await acceptFixtureTerms(status, session.access_token);
     tokens[name] = session.access_token;
   }
   return { users, tokens };

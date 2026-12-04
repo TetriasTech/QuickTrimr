@@ -1,51 +1,19 @@
-import { Card, Button, StatusBadge, useTheme } from '@quicktrimr/ui';
+import { formatAudCents } from '@quicktrimr/ui/presentation';
 import { useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { Text } from 'react-native';
 
 import { barberBookingsApi } from '@/features/barber-bookings/barber-bookings-api';
-import { BarberBookingMoney } from '@/features/barber-bookings/barber-money';
 import { BookingList } from '@/features/bookings/booking-list';
-import { bookingAppointment } from '@/features/bookings/booking-time';
+import { BookingListRow } from '@/features/bookings/booking-list-row';
+import { bookingListAppointment } from '@/features/bookings/booking-time';
 import { useMobileSession } from '@/features/session/session-provider';
 import { queryKeys } from '@/lib/query/query-keys';
-
-import type { BarberBookingSummary } from '@quicktrimr/validation';
 
 const emptyMessages = {
   active: 'You have no active bookings.',
   upcoming: 'You have no upcoming appointments.',
   past: 'Your past bookings will appear here.',
 } as const;
-
-function BookingCard({
-  booking,
-  onOpen,
-}: {
-  booking: BarberBookingSummary;
-  onOpen: () => void;
-}) {
-  const { typography } = useTheme();
-  return (
-    <Card variant="outlined">
-      <StatusBadge status={booking.status} />
-      <Text accessibilityRole="header" style={typography.headline}>
-        {booking.serviceName ?? 'Barber service'}
-      </Text>
-      <Text style={typography.body}>
-        {booking.suburb ? `${booking.suburb} · ` : ''}
-        {bookingAppointment(booking)}
-      </Text>
-      <BarberBookingMoney booking={booking} />
-      <Button
-        label="View booking"
-        size="small"
-        variant="secondary"
-        onPress={onOpen}
-      />
-    </Card>
-  );
-}
 
 export default function BarberBookingsRoute() {
   const { supabase, userId } = useMobileSession();
@@ -61,9 +29,15 @@ export default function BarberBookingsRoute() {
       }
       load={api.list}
       rowKey={(booking) => booking.id}
-      renderRow={(booking) => (
-        <BookingCard
-          booking={booking}
+      renderRow={(booking, segment) => (
+        <BookingListRow
+          title={booking.serviceName ?? 'Barber service'}
+          detail={[booking.suburb, bookingListAppointment(booking, segment)]
+            .filter(Boolean)
+            .join(' · ')}
+          price={`Booked ${formatAudCents(booking.grossCents)} · Original net ${formatAudCents(booking.barberNetCents)}`}
+          status={booking.status}
+          openLabel="View booking"
           onOpen={() =>
             router.push({
               pathname: '/(barber)/bookings/[bookingId]',

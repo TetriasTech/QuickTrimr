@@ -83,7 +83,7 @@ function ClientDetails({
   return (
     <Card variant="outlined">
       <Text accessibilityRole="header" style={typography.headline}>
-        Client and service address
+        Customer and service address
       </Text>
       {client.displayName ? (
         <Text style={typography.body}>{client.displayName}</Text>
@@ -362,7 +362,7 @@ function ForegroundBooking({
           <BarberBookingMoney booking={booking} />
           {booking.status === BOOKING_STATUS_VALUE.ARRIVED ? (
             <Text style={typography.body}>
-              Your client can see that you’ve arrived.
+              Your customer can see that you’ve arrived.
             </Text>
           ) : null}
           {booking.captureNotice &&
@@ -395,26 +395,26 @@ function ForegroundBooking({
           />
         ) : (
           <Text style={typography.body}>
-            ETA unavailable. Your client can see that you’re on the way.
+            ETA unavailable. Your customer can see that you’re on the way.
           </Text>
         )
       ) : null}
       {responseDeadline ? (
         <Card variant="outlined">
           <Text accessibilityRole="header" style={typography.headline}>
-            Waiting for client response
+            Waiting for customer response
           </Text>
           <Text style={typography.body}>
-            Your client can confirm or dispute by{' '}
+            Your customer can confirm or dispute by{' '}
             {formatBookingTime(responseDeadline)}.
           </Text>
           <Text style={typography.body}>
-            If your client confirms or the booking completes automatically after
-            the response window, the earning becomes available in your
+            If your customer confirms or the booking completes automatically
+            after the response window, the earning becomes available in your
             QuickTrimr balance. Bank payouts are processed separately.
           </Text>
           <Text style={typography.body}>
-            If your client disputes, the earning stays pending during review.
+            If your customer disputes, the earning stays pending during review.
           </Text>
         </Card>
       ) : null}
@@ -447,7 +447,7 @@ function ForegroundBooking({
       <ConfirmDialog
         visible={confirmingCompletion}
         title="Mark this job complete?"
-        consequence="Only mark the job complete once you’ve finished the service. Your client will be asked to confirm or dispute."
+        consequence="Only mark the job complete once you’ve finished the service. Your customer will be asked to confirm or dispute."
         confirmLabel="Mark complete"
         cancelLabel="Keep booking open"
         onCancel={closeCompletionDialog}
@@ -489,7 +489,7 @@ function ForegroundBooking({
       ) : null}
       {booking && watch && view.connection === 'unavailable' && !failed ? (
         <Text style={typography.caption}>
-          Client details need a live connection.
+          Customer details need a live connection.
         </Text>
       ) : null}
       {booking?.cancellation ? (

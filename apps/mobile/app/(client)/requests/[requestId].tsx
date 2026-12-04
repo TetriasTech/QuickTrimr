@@ -24,7 +24,6 @@ export default function RequestStatusRoute() {
     () => clientCancellationApi(supabase, userId ?? ''),
     [supabase, userId],
   );
-  const discovery = () => router.dismissTo('/(client)/(tabs)');
   const resolvedId = useCallback(
     (id: string) => {
       router.replace({
@@ -53,7 +52,6 @@ export default function RequestStatusRoute() {
           requestId={active || latest ? null : requestId}
           activeAvailableNow={active}
           focused={focused}
-          onDiscovery={discovery}
           onResolvedId={resolvedId}
           onBooking={(bookingId) =>
             router.push({
@@ -74,10 +72,7 @@ export default function RequestStatusRoute() {
         />
       ) : (
         <Screen edges={['right', 'bottom', 'left']}>
-          <EmptyState
-            message="This request link is unavailable."
-            action={{ label: 'Back to discovery', onPress: discovery }}
-          />
+          <EmptyState message="This request link is unavailable." />
         </Screen>
       )}
     </>

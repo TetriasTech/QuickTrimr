@@ -47,12 +47,18 @@ test.each(['client', 'barber'])(
       screen.getByRole('button', { name: 'Create an account' }),
     );
     expect(
-      screen.getByRole('header', { name: 'How will you use QuickTrimr?' }),
+      screen.getByRole('header', { name: 'Choose your account type' }),
     ).toBeOnTheScreen();
     expect(screen.queryByLabelText('Email')).toBeNull();
     await fireEvent.press(
-      screen.getByRole('button', { name: `Continue as a ${role}` }),
+      screen.getByRole('button', {
+        name: role === 'client' ? 'Customer' : 'Barber',
+      }),
     );
+    expect(
+      screen.getByRole('button', { name: 'Read the privacy notice' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Email')).toBeOnTheScreen();
     const email = 'mobile-auth-fixture@example.invalid';
     await fireEvent.changeText(screen.getByLabelText('Email'), email);
     await fireEvent.changeText(
@@ -65,7 +71,11 @@ test.each(['client', 'barber'])(
     expect(mockSignUp).toHaveBeenCalledWith({
       email,
       password: 'FixturePass123!',
-      options: { data: { signup_role: role } },
+      options: {
+        data: {
+          signup_role: role,
+        },
+      },
     });
     expect(await screen.findByText(new RegExp(email))).toBeOnTheScreen();
     expect(screen.queryByLabelText('Email')).toBeNull();
@@ -89,9 +99,7 @@ test('reports failures instead of claiming that confirmation email was sent', as
   await fireEvent.press(
     screen.getByRole('button', { name: 'Create an account' }),
   );
-  await fireEvent.press(
-    screen.getByRole('button', { name: 'Continue as a client' }),
-  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Customer' }));
   await fireEvent.changeText(
     screen.getByLabelText('Email'),
     'mobile-auth-fixture@example.invalid',

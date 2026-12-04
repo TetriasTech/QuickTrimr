@@ -17,7 +17,10 @@ import type { AppSession } from './route-access';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 
 type SessionState =
-  AppSession | { status: 'loading' } | { status: 'profile-error' };
+  | AppSession
+  | { status: 'loading' }
+  | { status: 'profile-error' }
+  | { status: 'terms-required'; version: string };
 
 type SessionContextValue = {
   supabase: SupabaseClient;
@@ -76,6 +79,8 @@ export function SessionProvider({
   else if (!session) state = { status: 'signed-out' };
   else if (profile.isError) state = { status: 'profile-error' };
   else if (!profile.data) state = { status: 'loading' };
+  else if (typeof profile.data.termsVersion === 'string')
+    state = { status: 'terms-required', version: profile.data.termsVersion };
   else state = { status: 'signed-in', ...profile.data };
 
   return (
@@ -84,7 +89,9 @@ export function SessionProvider({
         supabase,
         state,
         userId:
-          state.status === 'signed-in' ? (session?.user.id ?? null) : null,
+          state.status === 'signed-in' || state.status === 'terms-required'
+            ? (session?.user.id ?? null)
+            : null,
         retry: () => {
           profile.refetch().catch(() => undefined);
         },

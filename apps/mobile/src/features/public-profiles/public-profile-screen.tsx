@@ -7,7 +7,7 @@ import {
   Screen,
   spacing,
   radius,
-  brand,
+  sizes,
   useTheme,
 } from '@quicktrimr/ui';
 import { formatAudCents } from '@quicktrimr/ui/presentation';
@@ -129,7 +129,11 @@ export function PublicBarberProfileScreen({
       <FlatList
         data={services}
         keyExtractor={(service) => service.id}
-        contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.inset,
+          paddingBottom: spacing.lg,
+          gap: spacing.xs,
+        }}
         contentInsetAdjustmentBehavior="automatic"
         refreshing={query.isRefetching && !query.isFetchingNextPage}
         onRefresh={() => {
@@ -153,81 +157,53 @@ export function PublicBarberProfileScreen({
             ) : null}
             <View
               style={{
-                backgroundColor: brand.palette.forest,
-                borderRadius: radius.lg,
-                padding: spacing.lg,
-                gap: spacing.lg,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.md,
               }}
             >
-              <Text
-                style={[typography.eyebrow, { color: brand.palette.citrus }]}
-              >
-                MEET YOUR BARBER
-              </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: spacing.md,
-                }}
-              >
-                <Avatar
-                  size="large"
-                  initials={publicProfileInitials(profile.displayName)}
-                  style={{ borderRadius: radius.md }}
-                  {...(source ? { source } : {})}
-                  accessibilityLabel={
-                    source
-                      ? `${profile.displayName} profile photo`
-                      : `${profile.displayName} initials`
-                  }
-                />
-                <View style={{ flex: 1, gap: spacing.sm }}>
-                  <Text
-                    selectable
-                    accessibilityRole="header"
-                    style={[typography.title, { color: brand.palette.ivory }]}
-                  >
-                    {profile.displayName}
-                  </Text>
-                  <Text
-                    selectable
-                    style={[typography.subhead, { color: brand.palette.sage }]}
-                  >
-                    {profile.approximateArea.label}
-                  </Text>
-                </View>
-              </View>
-              <Text style={[typography.caption, { color: brand.palette.sage }]}>
-                Approximate service area
-              </Text>
-            </View>
-            <View style={{ gap: spacing.compact, paddingVertical: spacing.md }}>
-              <Text accessibilityRole="header" style={typography.editorial}>
-                Behind the craft.
-              </Text>
-              <Text selectable style={typography.body}>
-                {profile.bio || 'No bio added yet.'}
-              </Text>
-              <Text selectable style={typography.subhead}>
-                {profile.yearsExperience}{' '}
-                {profile.yearsExperience === 1 ? 'year' : 'years'} of experience
-              </Text>
-              <View
-                style={{
-                  paddingTop: spacing.md,
-                  borderTopWidth: 1,
-                  borderTopColor: colors.border,
-                }}
-              >
+              <Avatar
+                size="medium"
+                initials={publicProfileInitials(profile.displayName)}
+                style={{ borderRadius: radius.md }}
+                {...(source ? { source } : {})}
+                accessibilityLabel={
+                  source
+                    ? `${profile.displayName} profile photo`
+                    : `${profile.displayName} initials`
+                }
+              />
+              <View style={{ flex: 1, gap: spacing.xs }}>
+                <Text
+                  selectable
+                  accessibilityRole="header"
+                  style={typography.title}
+                >
+                  {profile.displayName}
+                </Text>
                 <Text selectable style={typography.subhead}>
+                  {profile.approximateArea.label}
+                </Text>
+                <Text
+                  selectable
+                  style={[typography.caption, { color: colors.accent }]}
+                >
                   {publicRatingLabel(profile)}
                 </Text>
               </View>
             </View>
+            <View style={{ gap: spacing.xs }}>
+              <Text selectable style={typography.body}>
+                {profile.bio || 'No bio added yet.'}
+              </Text>
+              <Text selectable style={typography.caption}>
+                {profile.yearsExperience}{' '}
+                {profile.yearsExperience === 1 ? 'year' : 'years'} of experience
+              </Text>
+            </View>
             {gallery.data?.photos.length ? (
               <View style={{ gap: spacing.sm }}>
-                <Text accessibilityRole="header" style={typography.editorial}>
+                <Text accessibilityRole="header" style={typography.headline}>
                   Gallery
                 </Text>
                 <PhotoTiles
@@ -248,77 +224,84 @@ export function PublicBarberProfileScreen({
             ) : null}
             <Text
               accessibilityRole="header"
-              style={[typography.editorial, { marginTop: spacing.md }]}
+              style={[typography.headline, { marginTop: spacing.sm }]}
             >
-              The service menu.
+              Services
             </Text>
           </View>
         }
         renderItem={({ item }) => (
           <View
             style={{
-              paddingVertical: spacing.md,
-              gap: spacing.sm,
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              paddingVertical: spacing.compact,
+              gap: spacing.compact,
               borderBottomWidth: 1,
               borderBottomColor: colors.border,
             }}
           >
-            {item.photoUrl && (
+            {item.photoUrl ? (
               <Image
                 source={{ uri: new URL(item.photoUrl, photoBaseUrl).href }}
                 accessibilityLabel={`${item.displayName} example by ${profile.displayName}`}
                 contentFit="cover"
                 cachePolicy="none"
                 style={{
-                  width: '100%',
-                  aspectRatio: 1.6,
-                  borderRadius: radius.md,
+                  width: sizes.avatarLarge,
+                  aspectRatio: 1,
+                  borderRadius: radius.sm,
                   backgroundColor: colors.surfaceMuted,
                 }}
               />
-            )}
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-                gap: spacing.md,
-              }}
-            >
+            ) : null}
+            <View style={{ flex: 1, gap: spacing.xs }}>
               <View
                 style={{
-                  flex: 1,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: spacing.sm,
+                  gap: spacing.xs,
                 }}
               >
-                <ServiceIcon service={item.displayName} color={colors.text} />
+                <ServiceIcon
+                  size={16}
+                  service={item.displayName}
+                  color={colors.textMuted}
+                />
                 <Text selectable style={[typography.headline, { flex: 1 }]}>
                   {item.displayName}
                 </Text>
               </View>
-              <Text
-                selectable
-                style={[typography.headline, { fontVariant: ['tabular-nums'] }]}
+              {item.description ? (
+                <Text selectable style={typography.subhead}>
+                  {item.description}
+                </Text>
+              ) : null}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                }}
               >
-                {formatAudCents(item.priceCents)}
-              </Text>
+                <Text
+                  selectable
+                  style={[typography.body, { fontVariant: ['tabular-nums'] }]}
+                >
+                  {formatAudCents(item.priceCents)}
+                </Text>
+                {onBookService ? (
+                  <Button
+                    label="Book"
+                    accessibilityLabel={`Book ${item.displayName}`}
+                    onPress={() => onBookService(item.serviceCategoryId)}
+                    size="small"
+                    variant="secondary"
+                  />
+                ) : null}
+              </View>
             </View>
-            {item.description ? (
-              <Text selectable style={typography.subhead}>
-                {item.description}
-              </Text>
-            ) : null}
-            {onBookService ? (
-              <Button
-                label="Book service"
-                accessibilityLabel={`Book ${item.displayName}`}
-                onPress={() => onBookService(item.serviceCategoryId)}
-                style={{ alignSelf: 'flex-start' }}
-                size="small"
-              />
-            ) : null}
           </View>
         )}
         ListEmptyComponent={

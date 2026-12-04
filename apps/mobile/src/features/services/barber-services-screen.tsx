@@ -7,13 +7,13 @@ import {
 import { barberPhotoLimits } from '@quicktrimr/shared';
 import {
   Button,
-  Card,
   EmptyState,
   ErrorState,
   LoadingState,
   Screen,
   TextInput,
   radius,
+  sizes,
   spacing,
   useTheme,
 } from '@quicktrimr/ui';
@@ -28,6 +28,7 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import {
   Controller,
   FormProvider,
@@ -35,8 +36,9 @@ import {
   useFormContext,
   useWatch,
 } from 'react-hook-form';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 
+import { SignOutButton } from '@/features/auth/screens/sign-out-button';
 import { pickProfileJpeg } from '@/features/onboarding/pick-profile-jpeg';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
@@ -46,6 +48,9 @@ import {
   barberServicesApi,
   SERVICE_CATALOGUE_PAGE_SIZE,
 } from './barber-services-api';
+import { ServiceIcon } from './service-icon';
+
+import type { ReactNode } from 'react';
 
 type Values = { enabled: boolean; priceText: string };
 type Fields = { services: Record<string, Values> };
@@ -55,11 +60,22 @@ const valuesFor = (service?: Service): Values => ({
   enabled: Boolean(service && service.archivedAt === null),
   priceText: service ? audPriceText(service.priceCents) : '',
 });
-const eligibilityCopy =
-  'Enable and price at least one service before you can appear in search. Stripe setup and other eligibility checks also apply.';
 
-export function BarberServicesScreen({ userId }: { userId: string }) {
+export function BarberServicesScreen({
+  userId,
+  setupHeader,
+  onEditProfile,
+  onContinue,
+  hasSavedService = false,
+}: {
+  userId: string;
+  setupHeader?: ReactNode;
+  onEditProfile?: () => void;
+  onContinue?: () => void;
+  hasSavedService?: boolean;
+}) {
   const { colors, typography } = useTheme();
+  const [expandedCategory, setExpandedCategory] = useState<string>();
   const { supabase } = useMobileSession();
   const cache = useQueryClient();
   const api = barberServicesApi(supabase, userId);
@@ -213,10 +229,17 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
   const categories = [
     ...new Map(query.data.pages.flat().map((c) => [c.id, c])).values(),
   ];
+  const hasActiveService = categories.some(
+    (c) => c.services[0]?.archivedAt === null,
+  );
   return (
     <FormProvider {...form}>
       <Screen
-        edges={['left', 'right', 'bottom']}
+        edges={
+          onContinue
+            ? ['top', 'left', 'right', 'bottom']
+            : ['left', 'right', 'bottom']
+        }
         contentContainerStyle={{ flex: 1, padding: 0 }}
       >
         <FlatList
@@ -231,19 +254,32 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
           }}
           ListHeaderComponent={
             <View style={{ gap: spacing.md }}>
-              <Text selectable style={typography.body}>
-                Choose the services you offer and set your price in Australian
-                dollars.
-              </Text>
-              <Text selectable style={typography.body}>
-                Price changes do not affect existing bookings.
-              </Text>
-              <Text
-                selectable
-                style={[typography.caption, { color: colors.textMuted }]}
-              >
-                {eligibilityCopy}
-              </Text>
+              {setupHeader}
+              {onEditProfile && (
+                <Button
+                  label="Back to profile"
+                  size="small"
+                  variant="ghost"
+                  onPress={onEditProfile}
+                  disabled={save.isPending || photo.isPending}
+                />
+              )}
+
+              {onContinue ? (
+                <>
+                  <Text accessibilityRole="header" style={typography.title}>
+                    Services & prices
+                  </Text>
+                  <Text style={typography.subhead}>
+                    Save a service and price to continue. You can edit your menu
+                    later.
+                  </Text>
+                </>
+              ) : (
+                <Text selectable style={typography.subhead}>
+                  Price changes do not affect existing bookings.
+                </Text>
+              )}
               {query.isError ? (
                 <ErrorState
                   message="Could not refresh services. Your edits are still here."
@@ -254,7 +290,7 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
               ) : null}
               {categories.length > 0 &&
               !query.hasNextPage &&
-              !categories.some((c) => c.services[0]?.archivedAt === null) ? (
+              !hasActiveService ? (
                 <EmptyState message="No services enabled yet. Choose a service below and save your price." />
               ) : null}
             </View>
@@ -262,6 +298,12 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
           renderItem={({ item }) => (
             <ServiceRow
               category={item}
+              expanded={expandedCategory === item.id}
+              onToggle={() =>
+                setExpandedCategory((id) =>
+                  id === item.id ? undefined : item.id,
+                )
+              }
               busy={save.isPending || photo.isPending}
               saving={save.isPending && save.variables.category.id === item.id}
               onSave={() => submit(item)}
@@ -288,19 +330,43 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
             />
           }
           ListFooterComponent={
-            query.hasNextPage ? (
-              <Button
-                label="More services"
-                variant="secondary"
-                loading={query.isFetchingNextPage}
-                disabled={query.isFetchingNextPage}
-                onPress={() => {
-                  query.fetchNextPage().catch(() => undefined);
-                }}
-              />
-            ) : null
+            <View style={{ gap: spacing.sm }}>
+              {query.hasNextPage ? (
+                <Button
+                  label="More services"
+                  variant="secondary"
+                  size="small"
+                  loading={query.isFetchingNextPage}
+                  onPress={() => {
+                    query.fetchNextPage().catch(() => undefined);
+                  }}
+                />
+              ) : null}
+              {onContinue && <SignOutButton />}
+            </View>
           }
         />
+        {onContinue && (
+          <View
+            style={{
+              paddingHorizontal: spacing.md,
+              paddingTop: spacing.sm,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+            }}
+          >
+            <Button
+              label="Continue to identity & payouts"
+              size="medium"
+              onPress={onContinue}
+              disabled={
+                !(hasActiveService || (hasSavedService && query.hasNextPage)) ||
+                save.isPending ||
+                photo.isPending
+              }
+            />
+          </View>
+        )}
       </Screen>
     </FormProvider>
   );
@@ -308,6 +374,8 @@ export function BarberServicesScreen({ userId }: { userId: string }) {
 
 function ServiceRow({
   category,
+  expanded,
+  onToggle,
   busy,
   saving,
   onSave,
@@ -318,6 +386,8 @@ function ServiceRow({
   photoError,
 }: {
   category: BarberServiceCatalogueEntry;
+  expanded: boolean;
+  onToggle: () => void;
   busy: boolean;
   saving: boolean;
   onSave: () => void;
@@ -346,123 +416,164 @@ function ServiceRow({
   const dirty =
     enabled !== original.enabled || priceText !== original.priceText;
   return (
-    <Card>
-      <View style={{ gap: spacing.md }}>
-        <Text selectable style={typography.headline}>
-          {category.displayName}
-        </Text>
-        {category.description ? (
-          <Text selectable style={typography.body}>
-            {category.description}
+    <View style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${category.displayName}`}
+        accessibilityState={{ expanded, disabled: busy }}
+        disabled={busy}
+        onPress={onToggle}
+        style={({ pressed }) => ({
+          minHeight: sizes.controlMedium,
+          paddingVertical: spacing.compact,
+          gap: spacing.sm,
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: pressed ? colors.surface : colors.transparent,
+        })}
+      >
+        <ServiceIcon service={category.slug} color={colors.textMuted} />
+        <View style={{ flex: 1 }}>
+          <Text style={typography.headline}>{category.displayName}</Text>
+          <Text style={typography.caption}>
+            {original.enabled && service
+              ? `A$${audPriceText(service.priceCents)}`
+              : 'Off'}
+            {dirty ? ' · Unsaved changes' : ''}
           </Text>
-        ) : null}
-        <Controller
-          name={enabledName}
-          control={control}
-          defaultValue={original.enabled}
-          render={({ field }) => (
-            <Host seedColor={colors.accent} matchContents>
-              <Switch
-                label={`Offer ${category.displayName}`}
-                value={field.value}
-                disabled={busy}
-                onValueChange={field.onChange}
-              />
-            </Host>
-          )}
-        />
-        <Text
-          selectable
-          style={[typography.caption, { color: colors.textMuted }]}
-        >
-          Allowed: A${audPriceText(category.minPriceCents)}–A$
-          {audPriceText(category.maxPriceCents)}
+        </View>
+        <Text importantForAccessibility="no" style={typography.subhead}>
+          {expanded ? '⌃' : '⌄'}
         </Text>
-        <Controller
-          name={priceName}
-          control={control}
-          defaultValue={original.priceText}
-          render={({ field, fieldState }) => (
-            <TextInput
-              label={`${category.displayName} price (A$)`}
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              editable={enabled && !busy}
-              keyboardType="decimal-pad"
-              placeholder="Enter your price"
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        <Button
-          label={
-            enabled
-              ? `Save ${category.displayName} price`
-              : `Disable ${category.displayName}`
-          }
-          disabled={busy || !dirty || (!enabled && !category.services[0])}
-          loading={saving}
-          onPress={onSave}
-        />
-        {enabled && service?.archivedAt === null && (
-          <View style={{ gap: spacing.sm }}>
-            {service.photoUrl && (
-              <Image
-                source={{ uri: service.photoUrl }}
-                accessibilityLabel={`${category.displayName} example`}
-                contentFit="cover"
-                cachePolicy="none"
+      </Pressable>
+      {expanded ? (
+        <View style={{ gap: spacing.sm, paddingBottom: spacing.md }}>
+          {category.description ? (
+            <Text style={typography.subhead}>{category.description}</Text>
+          ) : null}
+          <Controller
+            name={enabledName}
+            control={control}
+            defaultValue={original.enabled}
+            render={({ field }) => (
+              <Host seedColor={colors.accent} matchContents>
+                <Switch
+                  label={`Offer ${category.displayName}`}
+                  value={field.value}
+                  disabled={busy}
+                  onValueChange={field.onChange}
+                />
+              </Host>
+            )}
+          />
+          <Text
+            selectable
+            style={[typography.caption, { color: colors.textMuted }]}
+          >
+            Allowed: A${audPriceText(category.minPriceCents)}–A$
+            {audPriceText(category.maxPriceCents)}
+          </Text>
+          <Controller
+            name={priceName}
+            control={control}
+            defaultValue={original.priceText}
+            render={({ field, fieldState }) => (
+              <TextInput
+                label={`${category.displayName} price (A$)`}
                 style={{
-                  width: '100%',
-                  aspectRatio: 1.6,
-                  borderRadius: radius.md,
-                  backgroundColor: colors.surfaceMuted,
+                  minHeight: sizes.controlSmall,
+                  borderRadius: radius.sm,
                 }}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                editable={enabled && !busy}
+                keyboardType="decimal-pad"
+                placeholder="Enter your price"
+                error={fieldState.error?.message}
               />
             )}
-            <Button
-              label={
-                service.photoUrl ? 'Replace service photo' : 'Add service photo'
-              }
-              accessibilityLabel={`${service.photoUrl ? 'Replace' : 'Add'} photo for ${category.displayName}`}
-              variant="secondary"
-              disabled={busy}
-              loading={photoSaving}
-              onPress={() => onPhoto(service.id)}
-            />
-            {photoError && (
-              <Text accessibilityRole="alert" style={{ color: colors.danger }}>
-                Could not save your service photo. Try another image.
-              </Text>
-            )}
-          </View>
-        )}
-        {dirty ? (
-          <Text selectable style={typography.caption}>
-            Save to apply your changes.
-          </Text>
-        ) : null}
-        {saveError ? (
-          <Text
-            selectable
-            accessibilityRole="alert"
-            style={{ color: colors.danger }}
-          >
-            Could not save this service. Your price is still here; check it and
-            try again.
-          </Text>
-        ) : null}
-        {saved && !dirty ? (
-          <Text
-            selectable
-            accessibilityLiveRegion="polite"
-            style={typography.caption}
-          >
-            Service saved.
-          </Text>
-        ) : null}
-      </View>
-    </Card>
+          />
+          <Button
+            label={
+              enabled
+                ? `Save ${category.displayName} price`
+                : `Disable ${category.displayName}`
+            }
+            variant={enabled ? 'primary' : 'secondary'}
+            size="small"
+            style={{ alignSelf: 'flex-start' }}
+            disabled={busy || !dirty || (!enabled && !category.services[0])}
+            loading={saving}
+            onPress={onSave}
+          />
+          {enabled && service?.archivedAt === null && (
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: spacing.sm,
+              }}
+            >
+              {service.photoUrl && (
+                <Image
+                  source={{ uri: service.photoUrl }}
+                  accessibilityLabel={`${category.displayName} example`}
+                  contentFit="cover"
+                  cachePolicy="none"
+                  style={{
+                    width: sizes.avatarMedium,
+                    height: sizes.avatarMedium,
+                    borderRadius: radius.md,
+                    backgroundColor: colors.surfaceMuted,
+                  }}
+                />
+              )}
+              <Button
+                label={
+                  service.photoUrl
+                    ? 'Replace service photo'
+                    : 'Add service photo'
+                }
+                accessibilityLabel={`${service.photoUrl ? 'Replace' : 'Add'} photo for ${category.displayName}`}
+                variant="ghost"
+                size="small"
+                disabled={busy}
+                loading={photoSaving}
+                onPress={() => onPhoto(service.id)}
+              />
+              {photoError && (
+                <Text
+                  accessibilityRole="alert"
+                  style={{ color: colors.danger }}
+                >
+                  Could not save your service photo. Try another image.
+                </Text>
+              )}
+            </View>
+          )}
+          {saveError ? (
+            <Text
+              selectable
+              accessibilityRole="alert"
+              style={{ color: colors.danger }}
+            >
+              Could not save this service. Your price is still here; check it
+              and try again.
+            </Text>
+          ) : null}
+          {saved && !dirty ? (
+            <Text
+              selectable
+              accessibilityLiveRegion="polite"
+              style={typography.caption}
+            >
+              Service saved.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
   );
 }

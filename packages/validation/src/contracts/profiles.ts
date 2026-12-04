@@ -51,6 +51,11 @@ export type CreateOrSyncProfileResponse = z.infer<
   typeof createOrSyncProfileResponseSchema
 >;
 
+export const signupTermsReceiptSchema = z.strictObject({
+  version: nonEmptyStringSchema,
+  acceptedAt: timestampSchema,
+});
+
 export const INVALID_AU_MOBILE_MESSAGE =
   'Enter a valid Australian mobile number';
 export const australianMobileSchema = z
@@ -149,6 +154,13 @@ export const completeBarberProfileResponseSchema = z.strictObject({
 export type CompleteBarberProfileResponse = z.infer<
   typeof completeBarberProfileResponseSchema
 >;
+
+export const barberOnboardingStateSchema = z.strictObject({
+  profileReady: z.boolean(),
+  servicesReady: z.boolean(),
+  stripeReady: z.boolean(),
+  onboardingComplete: z.boolean(),
+});
 
 export const ownBarberProfileResultSchema = z.strictObject({
   profile: completeBarberProfileResponseSchema.nullable(),

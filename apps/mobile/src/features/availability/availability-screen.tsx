@@ -1,10 +1,6 @@
-import { Host, Switch } from '@expo/ui';
-import DateTimePicker from '@expo/ui/community/datetime-picker';
 import { availableNowBoundsFit } from '@quicktrimr/domain';
 import {
   Button,
-  Card,
-  EmptyState,
   ErrorState,
   LoadingState,
   Screen,
@@ -14,8 +10,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Text, View } from 'react-native';
+import { RefreshControl, Text, View } from 'react-native';
 
+import { DateTimeFields } from '@/components/date-time-fields';
 import { RadiusSlider } from '@/features/locations/radius-slider';
 import {
   WorkingLocationPicker,
@@ -54,7 +51,6 @@ export function AvailabilityScreen({ userId }: { userId: string }) {
   const values = useWatch({ control: form.control });
   const hydrated = useRef(false);
   const [centre, setCentre] = useState<WorkingLocationCentre | null>(null);
-  const [picker, setPicker] = useState<'date' | 'time' | null>(null);
   const [notice, setNotice] = useState('');
   const [locationError, setLocationError] = useState<string | undefined>();
   useEffect(() => {
@@ -161,10 +157,11 @@ export function AvailabilityScreen({ userId }: { userId: string }) {
       </Screen>
     );
   const isActive = Boolean(data.session?.isActive);
+  const serverNow = Date.parse(data.serverNow);
   const fits = availableNowBoundsFit(
     Number(values.radius),
     Date.parse(values.end ?? ''),
-    Date.parse(data.serverNow),
+    serverNow,
     data.config,
   );
   const canStart =
@@ -174,12 +171,25 @@ export function AvailabilityScreen({ userId }: { userId: string }) {
   const valid =
     fits.radiusKm && fits.availableUntil && (centre !== null || isActive);
   const busy = change.isPending;
-  const maximum = new Date(
-    Date.parse(data.serverNow) + data.config.maxHours * 3600000,
-  );
-  const endDate = new Date(values.end || maximum.toISOString());
+  const maximum = serverNow + data.config.maxHours * 3600000;
   return (
-    <Screen scroll contentContainerStyle={{ gap: spacing.lg }}>
+    <Screen
+      scroll
+      edges={['left', 'right', 'bottom']}
+      contentContainerStyle={{
+        gap: spacing.md,
+        paddingHorizontal: spacing.inset,
+      }}
+      refreshControl={
+        <RefreshControl
+          refreshing={query.isRefetching}
+          onRefresh={() => {
+            query.refetch().catch(() => undefined);
+          }}
+          tintColor={colors.accent}
+        />
+      }
+    >
       {query.isError ? (
         <ErrorState
           message="Showing the last server state. Refresh before switching on."
@@ -188,59 +198,65 @@ export function AvailabilityScreen({ userId }: { userId: string }) {
           }}
         />
       ) : null}
-      <Card>
-        <Text style={typography.headline} selectable>
+      <View
+        style={{
+          gap: spacing.xs,
+          paddingBottom: spacing.md,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+        }}
+      >
+        <Text accessibilityRole="header" style={typography.title}>
           {availabilityStatus(data)}
         </Text>
-        <Host seedColor={colors.accent} matchContents>
-          <Switch
-            label="Available Now"
-            testID="available-now-toggle"
-            value={isActive}
-            disabled={busy || (!isActive && (!canStart || !valid))}
-            onValueChange={(enabled) => {
-              if (busy) return;
-              change.mutate(enabled ? 'start' : 'stop');
-            }}
+        {data.session ? <SessionDetails state={data} /> : null}
+        {isActive ? (
+          <Button
+            label="Go offline"
+            variant="ghost"
+            size="small"
+            loading={busy}
+            style={{ alignSelf: 'flex-start' }}
+            onPress={() => change.mutate('stop')}
           />
-        </Host>
-        <Text style={typography.body}>
-          Switch on when you are ready to receive Available Now requests.
-          Clients see your approximate area.
-        </Text>
-      </Card>
-      <Card>
-        <Text style={typography.headline}>Your standing</Text>
-        <Text selectable style={typography.body}>
-          Standing: {standingLabels[data.reliability.level]}
-        </Text>
-        <Text selectable style={typography.body}>
-          {restrictionText(data)}
-        </Text>
-        {!data.reliability.requiresHumanReinstatement ? (
-          <Text selectable style={typography.body}>
-            {data.reliability.recoveryEligibleAt
-              ? `Recovery eligibility: ${new Date(data.reliability.recoveryEligibleAt).toLocaleString()}. The server rechecks your standing.`
-              : 'Recovery timing is not available yet.'}
+        ) : null}
+      </View>
+      {data.reliability.level !== 'good_standing' ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={typography.headline}>
+            Standing: {standingLabels[data.reliability.level]}
           </Text>
-        ) : null}
-        {data.reliability.reviewRequired ? (
-          <Text style={typography.body}>Your standing needs human review.</Text>
-        ) : null}
-        {!data.onboardingEligible ? (
-          <Text style={typography.body}>
-            Complete Stripe verification with both payments and payouts enabled
-            before switching on.
+          <Text selectable style={typography.subhead}>
+            {restrictionText(data)}
           </Text>
-        ) : null}
-      </Card>
-      {data.session ? (
-        <Card>
-          <SessionDetails state={data} />
-        </Card>
-      ) : (
-        <EmptyState message="Choose a location, radius and end time, then switch on." />
-      )}
+          {data.reliability.recoveryEligibleAt &&
+          !data.reliability.requiresHumanReinstatement ? (
+            <Text style={typography.caption}>
+              Recovery eligibility:{' '}
+              {new Date(data.reliability.recoveryEligibleAt).toLocaleString()}
+            </Text>
+          ) : null}
+          {data.reliability.reviewRequired ? (
+            <Text style={typography.caption}>
+              Your standing needs human review.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {!data.onboardingEligible ? (
+        <Text
+          accessibilityRole="alert"
+          style={[typography.body, { color: colors.warning }]}
+        >
+          Complete Stripe verification with both payments and payouts enabled
+          before switching on.
+        </Text>
+      ) : null}
+      {!isActive ? (
+        <Text style={typography.subhead}>
+          Choose a location, radius and end time, then go available.
+        </Text>
+      ) : null}
       <WorkingLocationPicker
         userId={userId}
         mode="available"
@@ -279,81 +295,38 @@ export function AvailabilityScreen({ userId }: { userId: string }) {
           />
         )}
       />
-      <Text selectable style={typography.body}>
-        End time: strictly in the future, up to {data.config.maxHours} hours
-        from server time.
-      </Text>
-      <Text selectable style={typography.body}>
-        {values.end
-          ? new Date(values.end).toLocaleString()
-          : 'Choose an end time'}
-      </Text>
-      <View style={{ gap: spacing.sm }}>
-        <Button
-          label="Choose end date"
-          variant="secondary"
+      <View style={{ gap: spacing.xs }}>
+        <Text style={typography.headline}>Available until</Text>
+        <DateTimeFields
+          bounds={{ minimum: serverNow, maximum }}
+          labelPrefix="End"
+          testIdPrefix="availability-end"
+          hint={`Up to ${data.config.maxHours} hours from now.`}
+          value={values.end || null}
           disabled={busy}
-          onPress={() => setPicker('date')}
-        />
-        <Button
-          label="Choose end time"
-          variant="secondary"
-          disabled={busy}
-          onPress={() => setPicker('time')}
-        />
-      </View>
-      {picker ? (
-        <DateTimePicker
-          value={endDate}
-          mode={picker}
-          minimumDate={new Date(data.serverNow)}
-          maximumDate={maximum}
-          onDismiss={() => setPicker(null)}
-          onValueChange={(_, date) => {
-            form.setValue('end', date.toISOString(), { shouldDirty: true });
-            setPicker(null);
+          error={
+            form.formState.errors.end?.message ??
+            (!fits.availableUntil
+              ? 'Choose an end time in the future within the displayed limit.'
+              : undefined)
+          }
+          onChange={(end) => {
+            form.clearErrors('end');
+            form.setValue('end', end, { shouldDirty: true });
           }}
         />
-      ) : null}
-      {form.formState.errors.end?.message ? (
-        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
-          {form.formState.errors.end.message}
-        </Text>
-      ) : null}
-      {!fits.availableUntil ? (
-        <Text style={{ color: colors.danger }}>
-          Choose an end time within the displayed limits.
-        </Text>
-      ) : null}
-      {isActive ? (
-        <Button
-          label="Update session"
-          disabled={!canStart || !valid}
-          loading={busy}
-          onPress={() => change.mutate('update')}
-        />
-      ) : null}
+      </View>
+      <Button
+        label={isActive ? 'Update session' : 'Go available'}
+        disabled={!canStart || !valid || busy}
+        loading={busy}
+        onPress={() => change.mutate(isActive ? 'update' : 'start')}
+      />
       {notice ? (
         <Text accessibilityRole="alert" selectable style={typography.body}>
           {notice}
         </Text>
       ) : null}
-      <Text
-        selectable
-        style={[typography.caption, { color: colors.textMuted }]}
-      >
-        Last checked: {new Date(data.serverNow).toLocaleString()}. Eligibility
-        and expiry are decided by the server.
-      </Text>
-      <Button
-        label="Refresh availability"
-        variant="secondary"
-        disabled={busy}
-        loading={query.isFetching}
-        onPress={() => {
-          query.refetch().catch(() => undefined);
-        }}
-      />
     </Screen>
   );
 }

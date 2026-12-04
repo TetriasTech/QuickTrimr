@@ -1,6 +1,7 @@
 import { USER_ROLE_VALUE } from '@quicktrimr/shared';
 import {
   createOrSyncProfileRequestSchema,
+  nonEmptyStringSchema,
   userRoleSchema,
 } from '@quicktrimr/validation';
 
@@ -30,6 +31,16 @@ export async function loadProfile(
   if (!session || session.user.id !== userId)
     throw new Error('Session changed.');
   if (signal.aborted) throw new Error('Profile sync cancelled.');
+
+  if (!stored.data) {
+    const pending = await supabase
+      .rpc('read_pending_signup_terms')
+      .setHeader('Authorization', `Bearer ${session.access_token}`)
+      .abortSignal(signal);
+    if (pending.error) throw pending.error;
+    if (pending.data !== null)
+      return { termsVersion: nonEmptyStringSchema.parse(pending.data) };
+  }
 
   // A signup selection is only a bootstrap input. Read the persisted role on
   // every sync once a profile exists, regardless of Auth user metadata.

@@ -20,6 +20,7 @@ export interface ScreenProps {
   contentContainerStyle?: StyleProp<ViewStyle>;
   keyboardShouldPersistTaps?: ScrollViewProps['keyboardShouldPersistTaps'];
   testID?: string;
+  refreshControl?: ScrollViewProps['refreshControl'];
 }
 
 export function Screen({
@@ -30,6 +31,7 @@ export function Screen({
   contentContainerStyle,
   keyboardShouldPersistTaps = 'handled',
   testID,
+  refreshControl,
 }: ScreenProps) {
   const { colors } = useTheme();
   const styles = {
@@ -52,6 +54,7 @@ export function Screen({
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+      refreshControl={refreshControl}
     >
       {children}
     </ScrollView>

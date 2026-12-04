@@ -1,7 +1,5 @@
 import {
   Avatar,
-  Button,
-  Card,
   ErrorState,
   LoadingState,
   Screen,
@@ -10,13 +8,9 @@ import {
 } from '@quicktrimr/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, type Href } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import {
-  useAppAppearance,
-  type AppearancePreference,
-} from '@/brand/appearance';
+import { appearanceLabels, useAppAppearance } from '@/brand/appearance';
 import { SignOutButton } from '@/features/auth/screens/sign-out-button';
 import { readBarberProfile } from '@/features/onboarding/barber-profile';
 import { readClientProfile } from '@/features/onboarding/client-profile';
@@ -36,8 +30,8 @@ const clientSettings: readonly Setting[] = [
     href: '/(client)/edit-profile',
   },
   {
-    title: 'Service addresses',
-    detail: 'Manage where your barber comes to you',
+    title: 'Locations',
+    detail: 'Your saved service addresses',
     href: '/addresses',
   },
 ];
@@ -64,8 +58,8 @@ const barberSettings: readonly Setting[] = [
     href: '/available-now',
   },
   {
-    title: 'Payments setup',
-    detail: 'Manage your Stripe account',
+    title: 'Identity & payouts',
+    detail: 'Verification and bank details with Stripe',
     href: '/connect',
   },
   {
@@ -87,26 +81,43 @@ function ProfilePanel({
   settings: readonly Setting[];
 }) {
   const { colors, typography } = useTheme();
+  const { preference } = useAppAppearance();
+  const rows: readonly Setting[] = [
+    ...settings,
+    {
+      title: 'Appearance',
+      detail: appearanceLabels[preference],
+      href: '/appearance',
+    },
+    {
+      title: 'Privacy notice',
+      detail: 'How QuickTrimr uses your information',
+      href: '/privacy',
+    },
+  ];
   return (
     <>
-      <Card
-        style={{ alignItems: 'center', gap: spacing.md, padding: spacing.xl }}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.md,
+          paddingBottom: spacing.compact,
+        }}
       >
         <Avatar
           accessibilityLabel={photo ? 'Your profile photo' : 'Your initials'}
           initials={publicProfileInitials(name)}
-          size="large"
+          size="medium"
           {...(photo ? { source: { uri: photo } } : {})}
         />
-        <View style={{ alignItems: 'center', gap: spacing.xs }}>
-          <Text style={[typography.title, { textAlign: 'center' }]}>
-            {name}
-          </Text>
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <Text style={typography.title}>{name}</Text>
           <Text style={typography.subhead}>{subtitle}</Text>
         </View>
-      </Card>
-      <View style={{ gap: spacing.sm }}>
-        {settings.map(({ title, detail, href }) => (
+      </View>
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+        {rows.map(({ title, detail, href }) => (
           <Link key={title} href={href} asChild>
             <Pressable
               accessibilityRole="link"
@@ -114,11 +125,14 @@ function ProfilePanel({
               accessibilityHint={detail}
             >
               {({ pressed }) => (
-                <Card
+                <View
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: spacing.md,
+                    paddingVertical: spacing.compact,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.border,
                     opacity: pressed ? 0.72 : 1,
                   }}
                 >
@@ -128,11 +142,11 @@ function ProfilePanel({
                   </View>
                   <Text
                     importantForAccessibility="no"
-                    style={[typography.headline, { color: colors.accent }]}
+                    style={[typography.headline, { color: colors.textMuted }]}
                   >
                     ›
                   </Text>
-                </Card>
+                </View>
               )}
             </Pressable>
           </Link>
@@ -144,52 +158,12 @@ function ProfilePanel({
 
 function ProfileScreen({ children }: { children: ReactNode }) {
   const { typography } = useTheme();
-  const { preference, setPreference } = useAppAppearance();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
   return (
     <Screen scroll contentContainerStyle={{ gap: spacing.lg }}>
-      <Text accessibilityRole="header" style={typography.display}>
+      <Text accessibilityRole="header" style={typography.title}>
         Profile
       </Text>
       {children}
-      <Card>
-        <Text style={typography.headline}>Appearance</Text>
-        <View style={{ flexDirection: 'row', gap: spacing.xs }}>
-          {(
-            [
-              ['dark', 'Dark'],
-              ['light', 'Light'],
-              ['system', 'System'],
-            ] as const satisfies readonly (readonly [
-              AppearancePreference,
-              string,
-            ])[]
-          ).map(([value, label]) => (
-            <Button
-              key={value}
-              label={label}
-              size="small"
-              style={{ flex: 1, paddingHorizontal: spacing.xs }}
-              variant={value === preference ? 'primary' : 'secondary'}
-              accessibilityState={{ selected: value === preference }}
-              disabled={saving}
-              onPress={() => {
-                setSaving(true);
-                setError(false);
-                setPreference(value)
-                  .catch(() => setError(true))
-                  .finally(() => setSaving(false));
-              }}
-            />
-          ))}
-        </View>
-        {error && (
-          <Text accessibilityRole="alert" style={typography.body}>
-            Could not save your appearance setting. Try again.
-          </Text>
-        )}
-      </Card>
       <SignOutButton />
     </Screen>
   );
@@ -217,7 +191,7 @@ export function ClientProfileHub({ userId }: { userId: string }) {
         <ProfilePanel
           name={query.data.displayName || 'Your profile'}
           photo={query.data.photoUrl}
-          subtitle="Client account"
+          subtitle="Customer account"
           settings={clientSettings}
         />
       )}

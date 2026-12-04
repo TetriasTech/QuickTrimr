@@ -11,7 +11,7 @@ import {
 } from '@quicktrimr/ui';
 import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { RefreshControl, Text, View } from 'react-native';
 
 import { PaymentCaptureNotice } from '@/features/payment-authorisation/payment-capture-notice';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -36,27 +36,23 @@ const terminal = {
   accepted: {
     title: 'Request accepted',
     message: 'Your barber accepted the request.',
-    action: 'Back to discovery',
   },
   declined: {
     title: 'Request declined',
     message:
       'This barber declined your request. You can choose another barber.',
-    action: 'Find another barber',
   },
   expired: {
     title: 'Request expired',
     message: 'The response window ended. You can send a new request.',
-    action: 'Start a new search',
   },
   cancelled: {
     title: 'Request cancelled',
     message: 'This request has been cancelled.',
-    action: 'Find a barber',
   },
 } satisfies Record<
   Exclude<RequestStatus, 'pending'>,
-  { title: string; message: string; action: string }
+  { title: string; message: string }
 >;
 
 export function BookingRequestStatusScreen({
@@ -65,7 +61,6 @@ export function BookingRequestStatusScreen({
   requestId,
   activeAvailableNow,
   focused,
-  onDiscovery,
   onResolvedId,
   onPayment,
   onBooking,
@@ -76,13 +71,12 @@ export function BookingRequestStatusScreen({
   requestId: string | null;
   activeAvailableNow: boolean;
   focused: boolean;
-  onDiscovery: () => void;
   onResolvedId: (id: string) => void;
   onPayment?: (id: string, recovery: boolean) => void;
   onBooking?: (id: string) => void;
   cancellationApi?: ClientCancellationApi;
 }) {
-  const { typography } = useTheme();
+  const { colors, typography } = useTheme();
   const client = useQueryClient();
   const statusKey = queryKeys.bookingRequests.status(
     userId,
@@ -175,7 +169,14 @@ export function BookingRequestStatusScreen({
     <Screen
       edges={['right', 'bottom', 'left']}
       scroll
-      contentContainerStyle={{ gap: spacing.lg }}
+      contentContainerStyle={{ gap: spacing.md }}
+      refreshControl={
+        <RefreshControl
+          refreshing={query.isRefetching}
+          tintColor={colors.accent}
+          onRefresh={refresh}
+        />
+      }
     >
       {query.isError || query.fetchStatus === 'paused' ? (
         <ErrorState
@@ -195,7 +196,6 @@ export function BookingRequestStatusScreen({
               ? 'There is no active Available Now request.'
               : 'No request found.'
           }
-          action={{ label: 'Back to discovery', onPress: onDiscovery }}
         />
       ) : null}
       {request && request.status === REQUEST_STATUS_VALUE.PENDING ? (
@@ -229,7 +229,7 @@ export function BookingRequestStatusScreen({
               </View>
             ) : (
               <Text style={typography.body}>
-                The response window has ended. Check for the latest status.
+                The response window has ended. Pull down to refresh.
               </Text>
             )}
           </Card>
@@ -239,11 +239,6 @@ export function BookingRequestStatusScreen({
               onPress={() => onPayment(request.id, false)}
             />
           ) : null}
-          <Button
-            label="Check status"
-            loading={query.isFetching}
-            onPress={refresh}
-          />
         </>
       ) : null}
       {receipt ? (
@@ -295,14 +290,6 @@ export function BookingRequestStatusScreen({
               onPress={() => onPayment(request.id, true)}
             />
           ) : null}
-          {request.status === REQUEST_STATUS_VALUE.ACCEPTED &&
-          request.captureNotice !== 'captured' ? (
-            <Button
-              label="Check status"
-              loading={query.isFetching}
-              onPress={() => refetch().catch(() => undefined)}
-            />
-          ) : null}
         </>
       ) : null}
       {request && cancellationApi && (
@@ -326,20 +313,6 @@ export function BookingRequestStatusScreen({
         <Button
           label="View booking"
           onPress={() => onBooking(linkedBookingId)}
-        />
-      ) : null}
-      {request ? (
-        <Button
-          label={
-            pending
-              ? 'Back to discovery'
-              : receipt
-                ? 'Find a barber'
-                : terminal[request.status as Exclude<RequestStatus, 'pending'>]
-                    .action
-          }
-          variant={pending ? 'secondary' : 'primary'}
-          onPress={onDiscovery}
         />
       ) : null}
     </Screen>

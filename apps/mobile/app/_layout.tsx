@@ -19,6 +19,7 @@ import { AppAppearanceProvider } from '@/brand/appearance';
 import { brandFonts } from '@/brand/assets';
 import { useBrandNavigationOptions } from '@/brand/navigation';
 import { SignOutButton } from '@/features/auth/screens/sign-out-button';
+import { SignupTermsScreen } from '@/features/auth/screens/signup-terms-screen';
 import { ConnectProvider } from '@/features/connect/connect-provider';
 import { getRouteAccess } from '@/features/session/route-access';
 import {
@@ -49,11 +50,26 @@ function RootNavigator() {
       </Screen>
     );
   }
+  if (state.status === 'terms-required')
+    return userId ? (
+      <SignupTermsScreen key={userId} userId={userId} version={state.version} />
+    ) : null;
   const access = getRouteAccess(state);
 
   const navigation = (
     <>
-      <Stack screenOptions={navigationOptions}>
+      <Stack
+        initialRouteName={
+          access.auth
+            ? '(auth)'
+            : access.onboarding
+              ? 'onboarding'
+              : access.client
+                ? '(client)'
+                : '(barber)'
+        }
+        screenOptions={navigationOptions}
+      >
         <Stack.Protected guard={access.auth}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
@@ -99,6 +115,22 @@ function RootNavigator() {
         </Stack.Protected>
 
         <Stack.Protected guard={access.modals}>
+          <Stack.Screen
+            name="appearance"
+            options={{
+              headerShown: true,
+              title: 'Appearance',
+              headerBackButtonDisplayMode: 'minimal',
+            }}
+          />
+          <Stack.Screen
+            name="privacy"
+            options={{
+              headerShown: true,
+              title: 'Privacy notice',
+              headerBackButtonDisplayMode: 'minimal',
+            }}
+          />
           <Stack.Screen name="(modals)" options={{ presentation: 'modal' }} />
         </Stack.Protected>
       </Stack>

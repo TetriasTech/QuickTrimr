@@ -247,7 +247,7 @@ test('an anonymous feed read failure retries independently of the service menu',
   expect(screen.getByText('Skin Fade')).toBeOnTheScreen();
   await fireEvent.press(screen.getByText('Try again'));
   expect(
-    await screen.findByText('Client reviews will appear here.'),
+    await screen.findByText('Customer reviews will appear here.'),
   ).toBeOnTheScreen();
   expect(page).toHaveBeenCalledTimes(1);
 });

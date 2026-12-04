@@ -38,15 +38,17 @@ export function DiscoveryHomeCard({
       style={({ pressed }) => [
         {
           opacity: pressed ? 0.76 : 1,
-          borderRadius: radius.md,
-          backgroundColor: colors.surface,
-          overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: colors.border,
         },
         isPortrait
           ? { width: portraitWidth }
-          : { flexDirection: 'row', alignItems: 'center', padding: spacing.sm },
+          : {
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingVertical: spacing.compact,
+              gap: spacing.compact,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+            },
       ]}
     >
       <View
@@ -58,7 +60,7 @@ export function DiscoveryHomeCard({
             overflow: 'hidden',
           },
           isPortrait
-            ? { aspectRatio: 1.1 }
+            ? { aspectRatio: 1.18, borderRadius: radius.md }
             : {
                 width: sizes.avatarMedium,
                 height: sizes.avatarMedium,
@@ -81,17 +83,20 @@ export function DiscoveryHomeCard({
         ) : null}
       </View>
       <View
-        style={{ flex: 1, minWidth: 0, padding: spacing.sm, gap: spacing.xs }}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          paddingTop: isPortrait ? spacing.sm : 0,
+        }}
       >
         <Text numberOfLines={2} style={typography.headline}>
           {barber.displayName}
         </Text>
         {isPortrait ? (
           <>
-            <Text style={[typography.caption, { color: colors.accent }]}>
-              ★ {barber.rating} ({barber.ratingCount})
-            </Text>
             <Text numberOfLines={1} style={typography.caption}>
+              <Text style={{ color: colors.accent }}>★ {barber.rating}</Text>
+              {' · '}
               {barber.approximateArea.label}
             </Text>
           </>

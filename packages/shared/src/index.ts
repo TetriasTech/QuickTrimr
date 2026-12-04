@@ -69,3 +69,6 @@ export {
   CLIENT_DISPUTE_REASONS,
   clientDisputeDescriptionLength,
 } from './client-dispute-form-config.ts';
+
+export { developmentPrivacyNoticeVersion } from './privacy-notice.ts';
+export { developmentSignupTermsVersion } from './signup-terms.ts';

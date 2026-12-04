@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { barberPhotoLimits, barberServiceRadiusKm } from '@quicktrimr/shared';
 import {
-  Avatar,
   Button,
   ErrorState,
   LoadingState,
@@ -17,14 +16,14 @@ import {
   type CompleteBarberProfileResponse,
 } from '@quicktrimr/validation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { SignOutButton } from '@/features/auth/screens/sign-out-button';
-import { ConnectCard } from '@/features/connect/connect-card';
 import { RadiusSlider } from '@/features/locations/radius-slider';
+import { ProfilePhotoControl } from '@/features/profile-media/profile-photo-control';
+import { publicProfileInitials } from '@/features/public-profiles/public-profile-presentation';
 import { useMobileSession } from '@/features/session/session-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { mobileEnv } from '@/lib/env';
@@ -41,6 +40,8 @@ import {
   BarberServiceAreaPicker,
   type ServiceAreaCentre,
 } from './barber-service-area-picker';
+
+import type { ReactNode } from 'react';
 
 const fields = [
   { name: 'displayName', label: 'Display name', autoComplete: 'name' },
@@ -72,10 +73,12 @@ function profileDefaults(
 
 export function BarberProfileScreen({
   userId,
-  editing = false,
+  setupHeader,
+  onContinue,
 }: {
   userId: string;
-  editing?: boolean;
+  setupHeader?: ReactNode;
+  onContinue?: () => void;
 }) {
   const { supabase } = useMobileSession();
   const profile = useQuery({
@@ -107,7 +110,8 @@ export function BarberProfileScreen({
     <BarberProfileForm
       userId={userId}
       profile={profile.data.profile}
-      editing={editing}
+      setupHeader={setupHeader}
+      onContinue={onContinue}
     />
   );
 }
@@ -115,11 +119,13 @@ export function BarberProfileScreen({
 function BarberProfileForm({
   userId,
   profile,
-  editing,
+  setupHeader,
+  onContinue,
 }: {
   userId: string;
   profile: CompleteBarberProfileResponse | null;
-  editing: boolean;
+  setupHeader: ReactNode;
+  onContinue: (() => void) | undefined;
 }) {
   const { colors, typography } = useTheme();
   const { supabase } = useMobileSession();
@@ -188,6 +194,7 @@ function BarberProfileForm({
       cache.setQueryData(queryKeys.onboarding.barberProfile(userId), {
         profile: result,
       });
+      onContinue?.();
     },
     onError(error) {
       if (!(error instanceof EdgeFunctionError)) return;
@@ -222,43 +229,46 @@ function BarberProfileForm({
   }
 
   return (
-    <Screen scroll contentContainerStyle={{ gap: spacing.lg }}>
-      <View style={{ gap: spacing.xs }}>
-        <Text style={typography.title}>Barber profile</Text>
-        {profile ? (
-          <Text style={typography.body}>
-            Public area: {profile.approximateArea.label}
+    <Screen
+      scroll
+      edges={
+        onContinue
+          ? ['top', 'left', 'right', 'bottom']
+          : ['left', 'right', 'bottom']
+      }
+      contentContainerStyle={{ gap: spacing.md }}
+    >
+      {setupHeader}
+      <ProfilePhotoControl
+        uri={photoUri}
+        initials={publicProfileInitials(name) || 'QT'}
+        busy={busy}
+        choosing={pickPhoto.isPending}
+        onChoose={() => {
+          setPhotoError('');
+          setSaved(false);
+          pickPhoto.mutate();
+        }}
+      />
+      {onContinue ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text accessibilityRole="header" style={typography.title}>
+            Profile & travel area
           </Text>
-        ) : (
-          <Text style={typography.body}>
-            Add your profile and choose a Scheduled service area.
+          <Text style={typography.subhead}>
+            {profile?.approximateArea.label ??
+              'Choose where you’ll travel for scheduled bookings.'}
           </Text>
-        )}
-      </View>
-      <View style={{ gap: spacing.sm }}>
-        <Avatar
-          accessibilityLabel="Profile photo"
-          initials={name.trim().slice(0, 2).toUpperCase() || 'QT'}
-          size="large"
-          {...(photoUri ? { source: { uri: photoUri } } : {})}
-        />
-        <Button
-          label={photoUri ? 'Change profile photo' : 'Choose profile photo'}
-          variant="secondary"
-          disabled={busy}
-          loading={pickPhoto.isPending}
-          onPress={() => {
-            setPhotoError('');
-            setSaved(false);
-            pickPhoto.mutate();
-          }}
-        />
-        {photoError ? (
-          <Text accessibilityRole="alert" style={{ color: colors.danger }}>
-            {photoError}
-          </Text>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
+      {photoError ? (
+        <Text
+          accessibilityRole="alert"
+          style={[typography.caption, { color: colors.danger }]}
+        >
+          {photoError}
+        </Text>
+      ) : null}
       {fields.map(({ name: fieldName, ...props }) => (
         <Controller
           key={fieldName}
@@ -301,7 +311,7 @@ function BarberProfileForm({
         )}
       />
       <Button
-        label="Save barber profile"
+        label={onContinue ? 'Save and continue' : 'Save barber profile'}
         loading={save.isPending}
         disabled={busy}
         onPress={() => {
@@ -333,21 +343,7 @@ function BarberProfileForm({
         Public areas use the Australian Bureau of Statistics Suburbs and
         Localities dataset, CC BY 4.0.
       </Text>
-      {!editing && (
-        <>
-          <ConnectCard />
-          <Button
-            label="Available Now"
-            onPress={() => router.push('/available-now')}
-          />
-          <Button
-            label="Services & prices"
-            variant="secondary"
-            onPress={() => router.push('/barber-services')}
-          />
-          <SignOutButton />
-        </>
-      )}
+      {onContinue ? <SignOutButton /> : null}
     </Screen>
   );
 }

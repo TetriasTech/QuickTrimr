@@ -60,6 +60,8 @@ export const queryKeys = {
     profile: (userId: string | null) => ['session', 'profile', userId] as const,
   },
   onboarding: {
+    barberSetup: (userId: string) =>
+      ['onboarding', 'barber-setup', userId] as const,
     barberServices: (userId: string) =>
       ['onboarding', 'barber-services', userId] as const,
     connectStatus: (userId: string) =>

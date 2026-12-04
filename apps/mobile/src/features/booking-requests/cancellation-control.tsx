@@ -4,11 +4,18 @@ import {
   CANCELLATION_REFUND_STATUS_VALUE,
   toIntegerCents,
 } from '@quicktrimr/shared';
-import { Button, Card, ConfirmDialog, spacing, useTheme } from '@quicktrimr/ui';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  radius,
+  spacing,
+  useTheme,
+} from '@quicktrimr/ui';
 import { formatAudCents } from '@quicktrimr/ui/presentation';
 import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Text } from 'react-native';
+import { Modal, StyleSheet, Text, View, Pressable } from 'react-native';
 
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 
@@ -23,9 +30,8 @@ type Confirmation =
   | { kind: 'booking'; preview: ClientCancellationPreview };
 
 function consequence(confirmation: Confirmation) {
-  const zero = formatAudCents(toIntegerCents(0));
   if (confirmation.kind === 'request')
-    return `There’s no cancellation fee before acceptance. Any card hold will be released. Refund: ${zero}. Barber payment: ${zero}.`;
+    return 'There’s no cancellation fee before acceptance. Any card hold will be released.';
   const preview = confirmation.preview;
   const quote = bookingCancellationQuote({ ...preview, actor: 'client' });
   const refund = formatAudCents(toIntegerCents(quote.refundCents));
@@ -68,6 +74,82 @@ export function BookingCancellationReceipt({
         onPress={onRefresh}
       />
     </Card>
+  );
+}
+
+function RequestCancellationDialog({
+  visible,
+  text,
+  onCancel,
+  onConfirm,
+}: {
+  visible: boolean;
+  text: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { colors, typography } = useTheme();
+  return (
+    <Modal
+      transparent
+      visible={visible}
+      animationType="fade"
+      onRequestClose={onCancel}
+    >
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          paddingHorizontal: spacing.lg,
+        }}
+      >
+        <Pressable
+          accessible={false}
+          onPress={onCancel}
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.background, opacity: 0.76 },
+          ]}
+        />
+        <View
+          accessibilityViewIsModal
+          style={{
+            gap: spacing.md,
+            padding: spacing.lg,
+            borderRadius: radius.lg,
+            borderColor: colors.border,
+            borderWidth: 1,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Text accessibilityRole="header" style={typography.title}>
+            Cancel this request?
+          </Text>
+          <Text style={typography.body}>{text}</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              gap: spacing.sm,
+            }}
+          >
+            <Button
+              label="Keep request"
+              variant="ghost"
+              size="small"
+              onPress={onCancel}
+            />
+            <Button
+              label="Cancel request"
+              variant="destructive"
+              size="small"
+              onPress={onConfirm}
+            />
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -135,6 +217,17 @@ export function ClientCancellationControl({
   const label =
     target?.kind === 'request' ? 'Cancel request' : 'Cancel booking';
   const busy = preview.isPending || cancel.isPending;
+  function keep() {
+    if (current.current === confirmation) present(null);
+  }
+
+  function confirm() {
+    if (!confirmation || current.current !== confirmation) return;
+    present(null);
+    current.current = 'committing';
+    cancel.mutate(confirmation);
+  }
+
   return (
     <>
       {message ? (
@@ -160,31 +253,25 @@ export function ClientCancellationControl({
           }}
         />
       ) : null}
-      <ConfirmDialog
-        visible={confirmation !== null}
-        title={
-          confirmation?.kind === 'request'
-            ? 'Cancel this request?'
-            : 'Cancel this booking?'
-        }
-        consequence={confirmation ? consequence(confirmation) : ''}
-        confirmLabel={
-          confirmation?.kind === 'request' ? 'Cancel request' : 'Cancel booking'
-        }
-        cancelLabel={
-          confirmation?.kind === 'request' ? 'Keep request' : 'Keep booking'
-        }
-        destructive
-        onCancel={() => {
-          if (current.current === confirmation) present(null);
-        }}
-        onConfirm={() => {
-          if (!confirmation || current.current !== confirmation) return;
-          present(null);
-          current.current = 'committing';
-          cancel.mutate(confirmation);
-        }}
-      />
+      {confirmation?.kind === 'request' ? (
+        <RequestCancellationDialog
+          visible
+          text={consequence(confirmation)}
+          onCancel={keep}
+          onConfirm={confirm}
+        />
+      ) : (
+        <ConfirmDialog
+          visible={confirmation?.kind === 'booking'}
+          title="Cancel this booking?"
+          consequence={confirmation ? consequence(confirmation) : ''}
+          confirmLabel="Cancel booking"
+          cancelLabel="Keep booking"
+          destructive
+          onCancel={keep}
+          onConfirm={confirm}
+        />
+      )}
     </>
   );
 }

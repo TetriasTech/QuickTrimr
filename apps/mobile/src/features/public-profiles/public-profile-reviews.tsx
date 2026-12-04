@@ -1,7 +1,6 @@
 import {
   Avatar,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -33,7 +32,7 @@ export function PublicProfileReviews({
   photoBaseUrl: string;
   load: PublicProfileApi['reviews'];
 }) {
-  const { typography } = useTheme();
+  const { colors, typography } = useTheme();
   const [trail, setTrail] = useState<(string | null)[]>([null]);
   const cursor = trail.at(-1) ?? null;
   const query = useQuery({
@@ -49,8 +48,8 @@ export function PublicProfileReviews({
 
   return (
     <View style={{ gap: spacing.md, paddingTop: spacing.md }}>
-      <Text accessibilityRole="header" style={typography.editorial}>
-        Client reviews
+      <Text accessibilityRole="header" style={typography.headline}>
+        Customer reviews
       </Text>
       {query.isError || query.fetchStatus === 'paused' ? (
         <ErrorState message="Could not load reviews." onRetry={retry} />
@@ -62,13 +61,21 @@ export function PublicProfileReviews({
         <EmptyState
           message={
             cursor === null
-              ? 'Client reviews will appear here.'
+              ? 'Customer reviews will appear here.'
               : 'No older reviews.'
           }
         />
       ) : (
         page.items.map((item) => (
-          <Card key={item.id} variant="outlined" style={{ gap: spacing.sm }}>
+          <View
+            key={item.id}
+            style={{
+              gap: spacing.sm,
+              paddingBottom: spacing.compact,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+            }}
+          >
             <View
               style={{
                 flexDirection: 'row',
@@ -78,6 +85,7 @@ export function PublicProfileReviews({
             >
               {item.author ? (
                 <Avatar
+                  size="small"
                   initials={publicProfileInitials(item.author.name)}
                   {...(item.author.photoUrl
                     ? {
@@ -90,7 +98,7 @@ export function PublicProfileReviews({
                 />
               ) : null}
               <Text style={typography.subhead}>
-                {item.author?.name ?? 'Anonymous client'}
+                {item.author?.name ?? 'Anonymous customer'}
               </Text>
             </View>
             <ReviewStars rating={item.rating} />
@@ -108,7 +116,7 @@ export function PublicProfileReviews({
                 }))}
               />
             ) : null}
-          </Card>
+          </View>
         ))
       )}
       {cursor !== null ? (

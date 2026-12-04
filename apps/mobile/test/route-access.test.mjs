@@ -27,8 +27,8 @@ test('incomplete sessions reach onboarding and only barbers reach the Connect ca
         barber: false,
         modals: false,
         connect: role === 'barber',
-        services: role === 'barber',
-        availability: role === 'barber',
+        services: false,
+        availability: false,
       },
     );
   }

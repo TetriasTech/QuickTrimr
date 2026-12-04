@@ -1,6 +1,9 @@
 import { BOOKING_TYPE_VALUE } from '@quicktrimr/shared';
 
+import { localTime } from '../../lib/presentation/calendar-sections.ts';
+
 import type { BookingType } from '@quicktrimr/shared';
+import type { ClientBookingSegment } from '@quicktrimr/validation';
 
 const appointment = new Intl.DateTimeFormat('en-AU', {
   dateStyle: 'medium',
@@ -27,4 +30,13 @@ export function bookingAppointment(booking: {
     : booking.bookingType === BOOKING_TYPE_VALUE.AVAILABLE_NOW
       ? 'Available Now'
       : 'Appointment time unavailable';
+}
+
+export function bookingListAppointment(
+  booking: Parameters<typeof bookingAppointment>[0],
+  segment: ClientBookingSegment,
+) {
+  return segment === 'upcoming' && booking.scheduledFor
+    ? localTime.format(new Date(booking.scheduledFor))
+    : bookingAppointment(booking);
 }
