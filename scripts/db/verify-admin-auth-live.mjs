@@ -5,17 +5,22 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import {
+  assertOverviewDenied,
+  verifyAdminOverview,
+} from './admin-overview-checks.mjs';
 import { apiJson, assertRawBody } from './api-test-helpers.mjs';
 import { localStatus } from './local-api.mjs';
 
 const status = localStatus();
+const withOverview = process.argv.slice(2).includes('--overview');
 const origin = 'http://127.0.0.1:3102';
 const adminRoot = resolve(import.meta.dirname, '../../apps/admin');
 const adminRequire = createRequire(resolve(adminRoot, 'package.json'));
 const { chromium } = adminRequire('@playwright/test');
 const { createServerClient } = adminRequire('@supabase/ssr');
 const unsafeBody =
-  /data-admin-shell|fixture-admin|No operational screens yet|Account:|"(?:client_address|payment_intent_id|booking_status_history)"/;
+  /data-admin-shell|fixture-admin|No operational screens yet|Account:|Operations overview|Needs attention|"(?:client_address|payment_intent_id|booking_status_history)"/;
 
 async function fixture(role) {
   const email = `admin-flow-${randomUUID()}@example.invalid`;
@@ -81,6 +86,12 @@ const rpc = (token, p_operation) =>
   apiJson(status, '/rest/v1/rpc/admin_dashboard_session', token, {
     method: 'POST',
     body: JSON.stringify({ p_operation }),
+  });
+
+const overview = (token, input) =>
+  apiJson(status, '/rest/v1/rpc/admin_view_platform_analytics', token, {
+    method: 'POST',
+    body: JSON.stringify(input),
   });
 
 async function audit(actorId) {
@@ -225,6 +236,7 @@ try {
   for (const account of [client, barber]) {
     const session = await providerLogin(account);
     await assertDenied(session.cookie(), 403);
+    if (withOverview) await assertOverviewDenied(overview, session.token);
     for (const operation of ['open', 'check', 'close']) {
       const result = await rpc(session.token, operation);
       assert.equal(result.status, 200);
@@ -248,6 +260,10 @@ try {
       [],
       'Denied accounts leave no session audit entry.',
     );
+  }
+  if (withOverview) {
+    await assertOverviewDenied(overview, undefined);
+    await assertOverviewDenied(overview, status.SERVICE_ROLE_KEY);
   }
 
   browser = await chromium.launch();
@@ -286,6 +302,22 @@ try {
       ),
     'Admin cookies are HttpOnly, Secure and SameSite=Lax.',
   );
+  if (withOverview) {
+    const provider = createServerClient(status.API_URL, status.ANON_KEY, {
+      cookieOptions: { name: 'quicktrimr-admin-auth' },
+      cookies: {
+        getAll: () => cookies.map(({ name, value }) => ({ name, value })),
+      },
+    });
+    const { data } = await provider.auth.getSession();
+    assert.ok(data.session, 'Reuse the actual admin browser session.');
+    await verifyAdminOverview({
+      page,
+      overview,
+      token: data.session.access_token,
+      localSql,
+    });
+  }
   const signedIn = await audit(admin.id);
   assert.equal(signedIn.length, 1);
   assert.equal(signedIn[0].action, 'admin.sign_in');
@@ -318,6 +350,7 @@ try {
   for (let round = 0; round < 3; round++) {
     const session = await providerLogin(admin);
     await assertDenied(session.cookie(), 403);
+    if (withOverview) await assertOverviewDenied(overview, session.token);
     const opened = await Promise.all(
       Array.from({ length: 6 }, () => rpc(session.token, 'open')),
     );
@@ -389,6 +422,7 @@ try {
     'Auth still refreshes the same provider session.',
   );
   await assertDenied(ageing.cookie(), 302, '/login?reason=expired');
+  if (withOverview) await assertOverviewDenied(overview, ageing.token);
   const newSignIn = await providerLogin(admin);
   assertRawBody(
     (await rpc(newSignIn.token, 'open')).body,

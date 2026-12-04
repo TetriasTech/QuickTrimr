@@ -833,8 +833,14 @@ export const CONTRACT_DETAILS = {
   'admin-view-platform-analytics': user(
     'P5-T01',
     [a],
-    ['RULE-ADMIN-01', 'RULE-ADMIN-04'],
-    'Server-authorized aggregate counts for the validated date interval, indexed queries not browser counts or full-table downloads. No PII in the aggregate response.',
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-04',
+      'RULE-ADMIN-OVERVIEW-01',
+      'RULE-ADMIN-OVERVIEW-02',
+      'CFG-ADMIN-OVERVIEW',
+    ],
+    'Implemented by the authenticated admin_view_platform_analytics RPC. Omit dates for the server default. Supply inclusive Sydney calendar days or a half-open timestamp interval to filter payment and earning counts by creation time. Attention stays unfiltered by date. The optional attention page is oldest first and contains only reference, status and creation time.',
   ),
 } as const satisfies Record<
   ContractName,

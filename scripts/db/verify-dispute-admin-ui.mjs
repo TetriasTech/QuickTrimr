@@ -95,7 +95,9 @@ try {
   await page.getByLabel('Password').fill(credential.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL(origin + '/');
-  const empty = page.getByRole('heading', { name: 'No active disputes' });
+  const empty = page.getByRole('heading', {
+    name: 'No active dispute notices',
+  });
   await empty.waitFor();
   await empty
     .locator('..')
