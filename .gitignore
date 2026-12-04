@@ -22,6 +22,7 @@ build/
 # Supabase local state
 supabase/.branches/
 supabase/.temp/
+/.quicktrimr-demo/
 
 # OS / editor
 .DS_Store
