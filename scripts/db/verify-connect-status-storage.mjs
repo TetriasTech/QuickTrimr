@@ -3,6 +3,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import {
+  ConnectProviderError,
+  createConnectRefresher,
+} from '../../supabase/functions/_shared/stripe/refresh.ts';
+
 import { apiJson, assertRawBody, makeUsers } from './api-test-helpers.mjs';
 import { localStatus } from './local-api.mjs';
 import { queryLocal } from './verify.mjs';
@@ -66,6 +71,7 @@ async function verify() {
   const fingerprint = () =>
     queryLocal(`select json_build_object('status',a.account_status,
   'charges',a.charges_enabled,'payouts',a.payouts_enabled,
+  'requirements',a.requirements_summary,'requirementsCheckedAt',a.requirements_checked_at,
   'audits',(select count(*) from public.audit_logs where entity_id='${id}'::uuid and action='stripe.connect_status_changed'))
   from private.stripe_connect_accounts a where barber_id='${id}'::uuid;`);
 
@@ -94,7 +100,47 @@ async function verify() {
     initial,
     'Stale holder cannot overwrite a newer lease',
   );
-  assert.equal((await finish(replacement.body.token, verified)).status, 200);
+  const requirements = { actionDue: [], underReview: ['identity'] };
+  const updated = await finish(replacement.body.token, {
+    ...verified,
+    requirementsSummary: requirements,
+  });
+  assert.equal(updated.status, 200);
+  assertRawBody(
+    updated.body,
+    verified,
+    'Mobile Connect response retains its original four fields',
+  );
+  assertRawBody(
+    JSON.parse(fingerprint()).requirements,
+    requirements,
+    'Safe snapshot stored with verified sync',
+  );
+  assert.ok(JSON.parse(fingerprint()).requirementsCheckedAt);
+  let requestedRequirements = false;
+  const failingRefresh = createConnectRefresher({
+    supabaseUrl: local.API_URL,
+    serviceRoleKey: service,
+    platformAccountId: platform,
+    provider: {
+      async read(_accountId, _previouslyVerified, options) {
+        requestedRequirements = options.includeRequirements;
+        throw new Error('Synthetic provider outage');
+      },
+    },
+  });
+  const beforeFailure = fingerprint();
+  await assert.rejects(failingRefresh({ userId: id }), ConnectProviderError);
+  assert.ok(
+    requestedRequirements,
+    'Existing refresh requests the safe summary',
+  );
+  assert.equal(
+    fingerprint(),
+    beforeFailure,
+    'Provider failure preserves last successful snapshot',
+  );
+
   assert.equal(
     queryLocal(
       `select count(*) from private.connect_eligible_barbers where barber_id='${id}'::uuid;`,
@@ -115,7 +161,15 @@ async function verify() {
   // statement, after the proposed state and audit writes in the same transaction.
   queryLocal(`insert into private.stripe_webhook_events (platform_account_id,event_id,event_type,stripe_account_id)
   values ('${platform}','${eventId}','v2.core.account.updated','${account}');`);
-  assert.notEqual((await finish(claim.body.token, pending)).status, 200);
+  assert.notEqual(
+    (
+      await finish(claim.body.token, {
+        ...pending,
+        requirementsSummary: { actionDue: ['payout_setup'], underReview: [] },
+      })
+    ).status,
+    200,
+  );
   assert.equal(
     fingerprint(),
     before,
@@ -156,7 +210,38 @@ async function verify() {
     p_event_id: actualEvent,
     p_event_type: 'v2.core.account.updated',
   });
-  assert.equal((await finish(first.body.token, pending)).status, 200);
+  const denied = await finish(first.body.token, {
+    ...pending,
+    requirementsSummary: {
+      actionDue: ['synthetic-raw-field'],
+      underReview: [],
+    },
+  });
+  assert.notEqual(
+    denied.status,
+    200,
+    'Only safe requirement categories can be stored.',
+  );
+  assert.equal(
+    fingerprint(),
+    before,
+    'Rejected snapshot leaves last successful state and audit intact.',
+  );
+  assert.equal(
+    (
+      await finish(first.body.token, {
+        ...pending,
+        requirementsSummary: { actionDue: ['payout_setup'], underReview: [] },
+      })
+    ).status,
+    200,
+  );
+  assertRawBody(
+    JSON.parse(fingerprint()).requirements,
+    { actionDue: ['payout_setup'], underReview: [] },
+    'Verified webhook stores the current normalization',
+  );
+
   assert.equal(
     queryLocal(
       `select count(*) from private.connect_eligible_barbers where barber_id='${id}'::uuid;`,
@@ -177,7 +262,7 @@ async function verify() {
     assert.ok(denied, 'Even privileged SQL cannot rewrite event receipts.');
   }
   console.log(
-    'PASS: busy lease, expired-holder fencing, receipt-conflict transaction rollback, safe restriction exclusion, durable replay receipt and append-only event ledger.',
+    'PASS: busy lease, expired-holder fencing, receipt-conflict transaction rollback, safe restriction exclusion, durable replay receipt, safe requirements snapshots, outage retention and append-only event ledger.',
   );
 }
 try {

@@ -44,6 +44,7 @@ it('keeps server components as the default and documents every client boundary',
     'src/components/admin/confirm-dialog.tsx',
     'src/components/admin/data-table.tsx',
     'src/features/auth/auth-forms.tsx',
+    'src/features/barbers/directory-screen.tsx',
     'src/features/clients/directory-screen.tsx',
   ]);
   for (const file of ['session.ts', 'require-admin.ts', 'provider.ts']) {

@@ -1,9 +1,12 @@
 import type {
+  AvailStatus,
   BookingStatus,
   DisputeStatus,
   EarningStatus,
   PaymentStatus,
   PayoutStatus,
+  ReliabilityLevel,
+  VerificationStatus,
 } from '@quicktrimr/shared';
 
 export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
@@ -69,12 +72,37 @@ const dispute = {
   resolved_operational: { label: 'Resolved: operational', tone: 'neutral' },
   cancelled: { label: 'Cancelled', tone: 'neutral' },
 } as const satisfies Record<DisputeStatus, StatusPresentation>;
+const verification = {
+  not_started: { label: 'Not started', tone: 'neutral' },
+  pending: { label: 'Pending', tone: 'warning' },
+  verified: { label: 'Verified', tone: 'success' },
+  failed: { label: 'Failed', tone: 'danger' },
+  requires_review: { label: 'Requires review', tone: 'warning' },
+} as const satisfies Record<VerificationStatus, StatusPresentation>;
+const reliability = {
+  good_standing: { label: 'Good standing', tone: 'success' },
+  watch: { label: 'Watch', tone: 'info' },
+  limited: { label: 'Limited', tone: 'warning' },
+  restricted: { label: 'Restricted', tone: 'warning' },
+  suspended: { label: 'Suspended', tone: 'danger' },
+} as const satisfies Record<ReliabilityLevel, StatusPresentation>;
+const availability = {
+  active: { label: 'Active', tone: 'success' },
+  busy: { label: 'Busy', tone: 'info' },
+  expired: { label: 'Expired', tone: 'neutral' },
+  manually_disabled: { label: 'Turned off', tone: 'neutral' },
+  auto_disabled: { label: 'Auto-disabled', tone: 'warning' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
+} as const satisfies Record<AvailStatus, StatusPresentation>;
 export const STATUS_PRESENTATION = {
   booking: BOOKING_STATUS_PRESENTATION,
   payment,
   earning,
   payout,
   dispute,
+  verification,
+  reliability,
+  availability,
 };
 export type StatusKind = keyof typeof STATUS_PRESENTATION;
 export const UNKNOWN_BOOKING_STATUS_PRESENTATION = {

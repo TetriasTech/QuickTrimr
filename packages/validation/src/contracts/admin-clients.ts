@@ -15,30 +15,19 @@ import {
 } from '../primitives.ts';
 import { requestObject } from '../request-object.ts';
 
+import {
+  adminCursorIsPaired,
+  adminHistoryRowSchema,
+  adminNextCursorSchema,
+  optionalAdminCursor,
+} from './admin-pagination.ts';
 import { starRatingSchema } from './reviews.ts';
-
-const optionalCursor = {
-  afterAt: timestampSchema.optional(),
-  afterId: postgresUuidSchema.optional(),
-};
-function cursorIsPaired(value: {
-  afterAt?: string | undefined;
-  afterId?: string | undefined;
-}) {
-  return (value.afterAt === undefined) === (value.afterId === undefined);
-}
-const nextCursorSchema = z
-  .strictObject({
-    createdAt: timestampSchema,
-    reference: postgresUuidSchema,
-  })
-  .nullable();
 
 export const adminListClientsRequestSchema = requestObject({
   search: z.string().trim().optional(),
   setup: z.enum(ADMIN_CLIENT_SETUP_FILTERS).optional(),
-  ...optionalCursor,
-}).refine(cursorIsPaired, { path: ['afterId'] });
+  ...optionalAdminCursor,
+}).refine(adminCursorIsPaired, { path: ['afterId'] });
 
 export type AdminListClientsRequest = z.infer<
   typeof adminListClientsRequestSchema
@@ -52,7 +41,7 @@ const customerSchema = z.strictObject({
 });
 export const adminListClientsResponseSchema = z.strictObject({
   rows: z.array(customerSchema),
-  nextCursor: nextCursorSchema,
+  nextCursor: adminNextCursorSchema,
 });
 export type AdminListClientsResponse = z.infer<
   typeof adminListClientsResponseSchema
@@ -61,17 +50,13 @@ export type AdminListClientsResponse = z.infer<
 export const adminReadClientDetailRequestSchema = requestObject({
   clientId: postgresUuidSchema,
   section: z.enum(ADMIN_CLIENT_SECTIONS).optional(),
-  ...optionalCursor,
-}).refine(cursorIsPaired, { path: ['afterId'] });
+  ...optionalAdminCursor,
+}).refine(adminCursorIsPaired, { path: ['afterId'] });
 
 export type AdminReadClientDetailRequest = z.infer<
   typeof adminReadClientDetailRequestSchema
 >;
 
-const historyRow = z.strictObject({
-  reference: postgresUuidSchema,
-  createdAt: timestampSchema,
-});
 function historySection<
   Section extends (typeof ADMIN_CLIENT_SECTIONS)[number],
   Row extends z.ZodType,
@@ -83,7 +68,7 @@ function historySection<
     }),
     section: z.literal(section),
     rows: z.array(row),
-    nextCursor: nextCursorSchema,
+    nextCursor: adminNextCursorSchema,
   });
 }
 export const adminReadClientDetailResponseSchema = z.discriminatedUnion(
@@ -91,7 +76,7 @@ export const adminReadClientDetailResponseSchema = z.discriminatedUnion(
   [
     historySection(
       'addresses',
-      historyRow.extend({
+      adminHistoryRowSchema.extend({
         label: z.string().nullable(),
         street: z.string().nullable(),
         unit: z.string().nullable(),
@@ -103,14 +88,14 @@ export const adminReadClientDetailResponseSchema = z.discriminatedUnion(
     ),
     historySection(
       'bookings',
-      historyRow.extend({
+      adminHistoryRowSchema.extend({
         type: bookingTypeSchema,
         status: bookingStatusSchema,
       }),
     ),
     historySection(
       'payments',
-      historyRow.extend({
+      adminHistoryRowSchema.extend({
         status: paymentStatusSchema,
         grossCents: integerCentsSchema,
         refundedCents: integerCentsSchema,
@@ -118,11 +103,11 @@ export const adminReadClientDetailResponseSchema = z.discriminatedUnion(
     ),
     historySection(
       'disputes',
-      historyRow.extend({ status: disputeStatusSchema }),
+      adminHistoryRowSchema.extend({ status: disputeStatusSchema }),
     ),
     historySection(
       'reviews',
-      historyRow.extend({
+      adminHistoryRowSchema.extend({
         rating: starRatingSchema.nullable(),
         visible: z.boolean(),
       }),

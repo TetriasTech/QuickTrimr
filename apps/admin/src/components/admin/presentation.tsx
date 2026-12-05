@@ -30,3 +30,16 @@ export function StatusBadge({
     </span>
   );
 }
+
+const recordDateTime = new Intl.DateTimeFormat('en-AU', {
+  timeZone: 'Australia/Sydney',
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
+export function RecordDate({ value }: { value: string }) {
+  return <time dateTime={value}>{recordDateTime.format(new Date(value))}</time>;
+}
+
+export const recordLinkClass =
+  'font-medium text-primary underline underline-offset-4';

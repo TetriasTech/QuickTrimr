@@ -74,3 +74,4 @@ export {
 export { developmentPrivacyNoticeVersion } from './privacy-notice.ts';
 export { developmentSignupTermsVersion } from './signup-terms.ts';
 export * from './admin-client-reads.ts';
+export * from './admin-barber-reads.ts';

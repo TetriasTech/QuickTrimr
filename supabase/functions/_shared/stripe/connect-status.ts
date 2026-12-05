@@ -4,6 +4,7 @@ import {
 } from '@quicktrimr/domain';
 import { refreshStripeConnectStatusResponseSchema } from '@quicktrimr/validation';
 
+import { summarizeConnectRequirements } from './connect-requirements.ts';
 import { createSandboxStripe, StripeConfigurationError } from './sandbox.ts';
 
 const accountIdSchema = /^acct_[A-Za-z0-9]+$/;
@@ -20,7 +21,7 @@ export function createConnectStatusProvider(
     async read(
       accountId: string,
       previouslyVerified: boolean,
-      { requireStandardBank = false } = {},
+      { requireStandardBank = false, includeRequirements = false } = {},
     ) {
       if (!accountIdSchema.test(accountId) || accountId === platformAccountId)
         throw new StripeConfigurationError();
@@ -130,12 +131,21 @@ export function createConnectStatusProvider(
           Boolean(projection?.requirements?.pending_verification?.length) ||
           caps.some((cap) => cap?.status === 'pending'),
       };
-      return refreshStripeConnectStatusResponseSchema.parse({
+      const state = refreshStripeConnectStatusResponseSchema.parse({
         accountStatus: connectVerificationStatus(input),
         chargesEnabled,
         payoutsEnabled,
         detailsSubmitted,
       });
+      return includeRequirements
+        ? {
+            ...state,
+            requirementsSummary: summarizeConnectRequirements(
+              requirements,
+              projection?.requirements,
+            ),
+          }
+        : state;
     },
   };
 }

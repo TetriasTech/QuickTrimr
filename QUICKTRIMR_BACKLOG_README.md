@@ -6223,9 +6223,9 @@ owner: Andrew
 phase: 5
 priority: High
 jiraKey: TRIMR-91
-dependsOn: [P0-T17, P1-T02, P1-T09, P1-T11, P3-T12]
+dependsOn: [P0-T17, P1-T02, P1-T06, P1-T09, P1-T11, P2-T01, P2-T04, P3-T11, P3-T12, P5-T02]
 affects: [P5-T13]
-knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-ONBOARD-04, RULE-RELY-01, RULE-RELY-06, ENUM-VERIFICATION-STATUS, ENUM-RELIABILITY-LEVEL]
+knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-ONBOARD-04, RULE-RELY-01, RULE-RELY-06, ENUM-VERIFICATION-STATUS, ENUM-RELIABILITY-LEVEL, ADR-013, RULE-ADMIN-BARBER-DIRECTORY, RULE-ADMIN-BARBER-DETAIL, RULE-ADMIN-BARBER-CONNECT-REQUIREMENTS, CFG-ADMIN-BARBER-READS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin]
 ```
@@ -6236,15 +6236,13 @@ The barber record answers the two questions support actually receives: "why am I
 
 **Scope**
 
-A barber list with server-side search, filter and pagination, filterable by verification status and reliability level.
+Deliver verified dashboard reads using `RULE-ADMIN-BARBER-DIRECTORY`, `RULE-ADMIN-BARBER-DETAIL` and `CFG-ADMIN-BARBER-READS`. The discoverability summary explains all applicable eligibility blockers and restricted-last placement in each booking type. Display the last successful safe Connect requirements snapshot under `RULE-ADMIN-BARBER-CONNECT-REQUIREMENTS`. Reliability events are read-only and append-only. Reliability changes go through `P5-T13`.
 
-Detail: profile, services and prices, Stripe Connect status and outstanding requirements, verification status, reliability level with its event history, Available Now session history, bookings, earnings and payouts.
+**API examples**
 
-**A discoverability summary** distinguishing absent (Connect incomplete, no active services, suspended, or Available Now cooldown) from present-but-demoted (`restricted` outside cooldown). Show each booking type, current offence count, cooldown end, automatic level versus human override, review eligibility and recovery/reinstatement information (`RULE-RELY-06`).
-
-Reliability events in full, since `RULE-RELY-01` makes them append-only and a barber disputing a level needs the history.
-
-Read-only. Reliability changes go through `P5-T13`.
+- `admin-list-barbers` accepts `{"search":"Example","verification":"verified","reliability":"restricted"}` and returns `{"rows":[{"reference":"10000000-0000-4000-8000-000000000001","displayName":"Example Barber","joinedAt":"2026-12-01T00:00:00Z","verificationStatus":"verified","reliabilityLevel":"restricted"}],"nextCursor":null}`. Submit the search using POST.
+- `admin-read-barber-detail` accepts `{"barberId":"10000000-0000-4000-8000-000000000001","section":"reliability"}` and returns the safe profile, Connect snapshot, reliability and discoverability summaries, and one bounded history page. An empty reliability section is `{"section":"reliability","rows":[],"nextCursor":null}` alongside the summaries. A synced Connect summary can contain `{"actionDue":["payout_setup"],"underReview":[]}`; a missing summary is null.
+- Both accept paired `afterAt` and `afterId` cursor fields. Invalid filters, section or cursor return 422. An unknown barber reference returns 404. A caller without an active dashboard admin session receives a safe denial with no data.
 
 **Acceptance criteria**
 
@@ -6254,7 +6252,7 @@ Read-only. Reliability changes go through `P5-T13`.
 - [ ] The full reliability event history is shown, oldest to newest.
 - [ ] The view is read-only; changes go through `P5-T13`.
 - [ ] A non-admin receives no barber data in the response body.
-- [ ] Pagination is server-side.
+- [ ] Pagination is server-side and each successful read is audited.
 - [ ] Loading, error and empty states exist.
 
 **Tests** — non-admin denial on the raw body; discoverability summary for both booking types and each blocking/demotion reason using seed barbers; fourth offence awaiting review versus approved suspension; cooldown versus level recovery; reliability history ordering.
