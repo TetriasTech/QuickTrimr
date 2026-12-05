@@ -82,7 +82,7 @@ Owner ticket: P5-T04. Caller: **user**. Roles: admin.
 
 Rules: `RULE-ADMIN-01`, `RULE-ADMIN-BOOKING-DETAIL`, `CFG-ADMIN-BOOKING-READS`, `ADR-010`.
 
-The authenticated admin_get_booking_detail RPC returns an audited booking summary and one bounded page from history, payments, disputes or refunds. History is oldest first and records system or human attribution. Provider references are limited to the mapped PaymentIntent and refund identifiers. Disputes return reference, status and category.
+The authenticated admin_get_booking_detail RPC returns an audited booking summary and one bounded page from history, payments, disputes or refunds. History is oldest first and records system or human attribution. Provider references are limited to the mapped PaymentIntent and refund identifiers. Disputes return reference, status and category. completionOverrideDue reports whether the saved status, deadline and publication evidence allow attempting completion.
 
 Shared request schema: `adminGetBookingDetailRequestSchema`.
 Shared response schema: `adminGetBookingDetailResponseSchema`.
@@ -111,6 +111,7 @@ Request (decoded envelope only for Stripe):
     "createdAt": "2026-11-02T00:00:00Z",
     "grossCents": 4500
   },
+  "completionOverrideDue": false,
   "request": {
     "requestId": "11111111-1111-4111-8111-111111111111",
     "status": "accepted",
@@ -335,6 +336,50 @@ Request (decoded envelope only for Stripe):
 | 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+
+### admin-override-booking-status
+
+Owner ticket: P5-T05. Caller: **user**. Roles: admin.
+
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-BOOKING-OVERRIDE`, `RULE-EARN-02`, `RULE-EARN-03`, `ADR-013`.
+
+The authenticated admin_override_booking_status RPC requires an active dashboard session and a nonblank reason. It accepts only overdue completion from completed_by_barber or completion_prompt_sent with its matching publication. Rechecks stored eligibility under the completion lock. Completion, earning release, history, audit receipt and notice commit together.
+
+Shared request schema: `adminOverrideBookingStatusRequestSchema`.
+Shared response schema: `adminOverrideBookingStatusResponseSchema`.
+Exports: [packages/validation contracts](../../packages/validation/src/contracts/index.ts). Payload types are z.infer, not parallel interfaces.
+
+Request (decoded envelope only for Stripe):
+
+```json
+{
+  "bookingId": "33333333-3333-4333-8333-333333333333",
+  "toStatus": "completed",
+  "reason": "The completion workflow missed the saved response deadline."
+}
+```
+
+200 response:
+
+```json
+{
+  "bookingId": "33333333-3333-4333-8333-333333333333",
+  "status": "completed",
+  "earningStatus": "available",
+  "auditLogId": "11111111-1111-4111-8111-111111111111"
+}
+```
+
+| Status | Error response | When |
+| --- | --- | --- |
+| 401 | `{"error":"unauthenticated"}` | Missing or invalid verified user JWT. |
+| 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
+| 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
+| 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+| 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
+| 409 | `{"error":"transition_not_allowed"}` | The requested transition is outside the approved matrix or the saved deadline or publication evidence is unmet. |
+| 409 | `{"error":"dispute_open"}` | An open or under-review dispute holds the earning. |
+| 409 | `{"error":"invalid_status_transition"}` | Stored payment or earning evidence does not permit completion. |
 
 ### admin-read-barber-detail
 

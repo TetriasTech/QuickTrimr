@@ -1,6 +1,8 @@
 import {
   ADMIN_BOOKING_SECTIONS,
   BOOKING_CAPTURE_FAILURE_REASONS,
+  BOOKING_STATUS_VALUE,
+  EARNING_STATUS_VALUE,
   MAPPED_STRIPE_REFUND_STATUS,
 } from '@quicktrimr/shared';
 import { z } from 'zod';
@@ -78,6 +80,7 @@ const percent = z.number().finite().nonnegative().max(100);
 const stripePaymentIntentId = z.string().regex(/^pi_[A-Za-z0-9]+$/);
 const base = {
   booking: bookingSummary,
+  completionOverrideDue: z.boolean().default(false),
   request: z.strictObject({
     requestId: postgresUuidSchema,
     status: requestStatusSchema,
@@ -174,4 +177,22 @@ export const adminGetBookingDetailResponseSchema = z.discriminatedUnion(
 );
 export type AdminGetBookingDetailResponse = z.infer<
   typeof adminGetBookingDetailResponseSchema
+>;
+
+export const adminOverrideBookingStatusRequestSchema = requestObject({
+  bookingId: postgresUuidSchema,
+  toStatus: bookingStatusSchema,
+  reason: z.string().trim().min(1),
+});
+export type AdminOverrideBookingStatusRequest = z.infer<
+  typeof adminOverrideBookingStatusRequestSchema
+>;
+export const adminOverrideBookingStatusResponseSchema = z.strictObject({
+  bookingId: postgresUuidSchema,
+  status: z.literal(BOOKING_STATUS_VALUE.COMPLETED),
+  earningStatus: z.literal(EARNING_STATUS_VALUE.AVAILABLE),
+  auditLogId: postgresUuidSchema,
+});
+export type AdminOverrideBookingStatusResponse = z.infer<
+  typeof adminOverrideBookingStatusResponseSchema
 >;

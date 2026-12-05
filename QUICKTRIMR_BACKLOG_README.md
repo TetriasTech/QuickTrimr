@@ -6327,7 +6327,7 @@ priority: High
 jiraKey: TRIMR-93
 dependsOn: [P4-T11, P5-T04]
 affects: []
-knowledgeBase: [ADR-010, ADR-013, RULE-ADMIN-01, RULE-ADMIN-02, RULE-EARN-02, ENUM-BOOKING-STATUS]
+knowledgeBase: [ADR-010, ADR-013, RULE-ADMIN-01, RULE-ADMIN-02, RULE-ADMIN-BOOKING-OVERRIDE, RULE-COMPLETE-04, RULE-COMPLETE-06, RULE-EARN-02, RULE-EARN-03, RULE-PAY-16, ENUM-BOOKING-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin, backend, security]
 ```
@@ -6342,13 +6342,16 @@ The specific thing to prevent: an override that moves a booking to `completed` w
 
 `admin-override-booking-status`.
 
-Admin role verified server-side. A mandatory reason, stored and audit logged.
+Expose the completion action on the admin booking detail screen with a confirmation dialog, the stored earning amount and a required reason. Verify the active dashboard admin on the server.
 
-**A defined allowed-transition matrix.** Not every status to every status — an override is for operational recovery, not arbitrary editing, and the matrix is documented.
+**Allowed transitions** under `RULE-ADMIN-BOOKING-OVERRIDE`:
 
-Financial consequences applied explicitly, never left implicit: moving to `completed` releases the earning through `P3-T04`; moving to `refunded` goes through `P3-T07`'s refund path. The override never writes a financial state directly.
+| Current status | Target status | Required evidence |
+| --- | --- | --- |
+| `completed_by_barber` | `completed` | Saved customer response deadline reached |
+| `completion_prompt_sent` | `completed` | Saved customer response deadline reached and matching final-prompt publication |
 
-**An override cannot release an earning while a dispute is open** (`RULE-EARN-03`). Resolve the dispute first, via `P5-T07`.
+Apply the shared locked completion and earning release operation. Require verified full capture and an eligible pending earning. Reject open and under-review disputes and Stripe payment-review holds. General admin refunds are owned by `P5-T07`.
 
 Status history and audit log recording the admin, the reason, and the before and after.
 
@@ -6357,7 +6360,7 @@ Status history and audit log recording the admin, the reason, and the before and
 ```jsonc
 // request
 { "bookingId": "9a02...", "toStatus": "completed",
-  "reason": "Barber confirmed by phone; client app failed to submit." }
+  "reason": "The completion workflow missed the saved response deadline." }
 
 // 200
 { "bookingId": "9a02...", "status": "completed",
@@ -6371,6 +6374,9 @@ Status history and audit log recording the admin, the reason, and the before and
 
 // 409 — would release an earning with a dispute open
 { "error": "dispute_open" }
+
+// 409 — stored payment or earning is ineligible
+{ "error": "invalid_status_transition" }
 
 // 403
 { "error": "forbidden" }

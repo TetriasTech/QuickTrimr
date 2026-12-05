@@ -827,6 +827,7 @@ Decision confirmed by Andrew for `P0-D08`: a 14-day window, with a fresh window 
 
 - `RULE-ADMIN-01` — Every admin surface and function verifies the admin role server-side. No admin data is fetched before the role is verified.
 - `RULE-ADMIN-02` — An admin booking status override validates the transition, requires a reason, and writes history and an audit log. It never silently bypasses a financial rule.
+- `RULE-ADMIN-BOOKING-OVERRIDE` — Andrew approved both completion override decisions on 2026-12-06. A verified dashboard admin may move `completed_by_barber` or `completion_prompt_sent` to `completed` at or after the saved customer response deadline, using server time (`RULE-COMPLETE-06`). The final-prompt path requires matching durable evidence that the prompt was published (`RULE-COMPLETE-04`). Require a nonblank reason, verified full capture, an eligible pending earning, and clearance of open or under-review disputes and Stripe payment-review holds (`RULE-EARN-03`, `RULE-PAY-16`). Reuse the locked completion and earning release operation. Record the verified admin and reason with prior and resulting status in append-only history and audit. Completion, its notification record and earning availability commit together. All other transitions are outside the override matrix. General admin refunds and their resulting booking state belong to `P5-T07`.
 - `RULE-ADMIN-03` — Refunds are issued only by an admin, calculated server-side, and idempotent against Stripe.
 - `RULE-ADMIN-04` — Admin list views are filtered, paginated and indexed. An unbounded admin query is a defect.
 - `RULE-ADMIN-BOOKING-DIRECTORY` — Andrew approved Option A on 2026-12-05. Search bookings by exact booking reference or linked request reference. Filter by stored booking status, booking type, customer/barber references and optional inclusive Australia/Sydney creation dates. An omitted date leaves that side open. Translate calendar dates to midnight bounds with an exclusive upper bound. Sort by creation time and reference, both descending. Keep a direct filter for `accepted_pending_payment` regardless of age. Return only the safe booking summary of reference, status, type, participant references, scheduled time, creation time and stored gross cents. Use `CFG-ADMIN-BOOKING-READS`. Audit each successful list read with safe actor and action metadata.
@@ -1086,7 +1087,8 @@ earnings / payouts   create-barber-earning  release-barber-earning
 
 reviews              create-review  update-review-admin-visibility  read-client-bookings
 
-admin                admin-list-bookings  admin-get-booking-detail  admin-resolve-dispute
+admin                admin-list-bookings  admin-get-booking-detail
+                     admin-override-booking-status  admin-resolve-dispute
                      admin-issue-refund  admin-update-barber-status
                      admin-update-reliability-state  admin-view-platform-analytics
                      admin-list-clients  admin-read-client-detail
@@ -1175,6 +1177,8 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-ADMIN-BOOKING-OVERRIDE-TRANSITIONS` | **RESOLVED → `RULE-ADMIN-BOOKING-OVERRIDE`** — Andrew approved both overdue completion paths with their existing deadline, publication and earning guards. | `P5-T05` allowed-transition matrix, confirmation and concurrency tests | Andrew |
+| `TBC-ADMIN-BOOKING-OVERRIDE-REFUNDS` | **RESOLVED → `RULE-ADMIN-BOOKING-OVERRIDE`** — Andrew approved a completion-only override. `P5-T07` owns general admin refunds and their resulting booking state. | `P5-T05` refund boundary, backlog scope and tests | Andrew |
 | `TBC-ADMIN-BOOKING-DIRECTORY` | **RESOLVED → `RULE-ADMIN-BOOKING-DIRECTORY`, `CFG-ADMIN-BOOKING-READS`** — Andrew approved Option A on 2026-12-05. | `P5-T04` | Andrew |
 | `TBC-ADMIN-BOOKING-DETAIL` | **RESOLVED → `RULE-ADMIN-BOOKING-DETAIL`, `CFG-ADMIN-BOOKING-READS`** — Andrew approved Option A on 2026-12-05. | `P5-T04` | Andrew |
 | `TBC-ADMIN-BARBER-DIRECTORY` | **RESOLVED → `RULE-ADMIN-BARBER-DIRECTORY`, `CFG-ADMIN-BARBER-READS`** — Andrew approved Option A on 2026-12-05. | `P5-T03` | Andrew |

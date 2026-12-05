@@ -1,5 +1,6 @@
 import {
   ADMIN_BOOKING_SECTIONS,
+  EARNING_STATUS_VALUE,
   PAYMENT_STATUS_VALUE,
   USER_ROLE_VALUE,
 } from '@quicktrimr/shared';
@@ -19,6 +20,7 @@ import {
   BookingFacts,
   bookingTypeLabel,
 } from './booking-presentation';
+import { CompleteBookingAction } from './complete-booking-action';
 
 import type { AdminGetBookingDetailResponse as Detail } from '@quicktrimr/validation';
 import type { ReactNode } from 'react';
@@ -214,7 +216,18 @@ export function BookingDetail({
       <PageHeader
         title="Booking record"
         description={booking.bookingId}
-        actions={<StatusBadge kind="booking" status={booking.status} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge kind="booking" status={booking.status} />
+            {detail.completionOverrideDue &&
+              earning?.status === EARNING_STATUS_VALUE.PENDING && (
+                <CompleteBookingAction
+                  bookingId={booking.bookingId}
+                  barberNetCents={earning.barberNetCents}
+                />
+              )}
+          </div>
+        }
       />
       <DetailPanel title="Booking">
         <BookingFacts

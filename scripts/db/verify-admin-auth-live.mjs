@@ -14,6 +14,10 @@ import {
   verifyAdminBookings,
 } from './admin-booking-checks.mjs';
 import {
+  assertBookingOverrideDenied,
+  verifyBookingOverride,
+} from './admin-booking-override-checks.mjs';
+import {
   assertClientReadsDenied,
   verifyAdminClients,
 } from './admin-client-checks.mjs';
@@ -29,6 +33,9 @@ const withOverview = process.argv.slice(2).includes('--overview');
 const withClients = process.argv.slice(2).includes('--clients');
 const withBarbers = process.argv.slice(2).includes('--barbers');
 const withBookings = process.argv.slice(2).includes('--bookings');
+const withBookingOverride = process.argv
+  .slice(2)
+  .includes('--booking-override');
 const absentCustomer = randomUUID();
 const origin = 'http://127.0.0.1:3102';
 const adminRoot = resolve(import.meta.dirname, '../../apps/admin');
@@ -134,7 +141,8 @@ async function assertDenied(cookie, expected, redirect) {
   const paths = ['/'];
   if (withClients) paths.push('/clients', '/clients/' + absentCustomer);
   if (withBarbers) paths.push('/barbers', '/barbers/' + absentCustomer);
-  if (withBookings) paths.push('/bookings', '/bookings/' + absentCustomer);
+  if (withBookings || withBookingOverride)
+    paths.push('/bookings', '/bookings/' + absentCustomer);
   for (const path of paths)
     await assertPageDenied(path, cookie, expected, redirect);
 }
@@ -267,8 +275,10 @@ try {
   const [client, barber, admin] = await Promise.all(
     ['client', 'barber', 'admin'].map(fixture),
   );
+  const nonAdminTokens = [];
   for (const account of [client, barber]) {
     const session = await providerLogin(account);
+    nonAdminTokens.push(session.token);
     await assertDenied(session.cookie(), 403);
     if (withOverview) await assertOverviewDenied(overview, session.token);
     if (withClients)
@@ -361,7 +371,14 @@ try {
       ),
     'Admin cookies are HttpOnly, Secure and SameSite=Lax.',
   );
-  if (withOverview || withClients || withBarbers || withBookings) {
+  let overrideBookingId = absentCustomer;
+  if (
+    withOverview ||
+    withClients ||
+    withBarbers ||
+    withBookings ||
+    withBookingOverride
+  ) {
     const provider = createServerClient(status.API_URL, status.ANON_KEY, {
       cookieOptions: { name: 'quicktrimr-admin-auth' },
       cookies: {
@@ -408,6 +425,18 @@ try {
         barber,
         admin,
       });
+    if (withBookingOverride)
+      overrideBookingId = await verifyBookingOverride({
+        page,
+        rpc: readRpc,
+        token: data.session.access_token,
+        localSql,
+        client,
+        barber,
+        admin,
+        serviceToken: status.SERVICE_ROLE_KEY,
+        nonAdminTokens,
+      });
   }
   const signedIn = await audit(admin.id);
   assert.equal(signedIn.length, 1);
@@ -448,6 +477,12 @@ try {
       await assertBarberReadsDenied(readRpc, session.token, barber.id);
     if (withBookings)
       await assertBookingReadsDenied(readRpc, session.token, absentCustomer);
+    if (withBookingOverride)
+      await assertBookingOverrideDenied(
+        readRpc,
+        session.token,
+        overrideBookingId,
+      );
     const opened = await Promise.all(
       Array.from({ length: 6 }, () => rpc(session.token, 'open')),
     );
@@ -526,6 +561,8 @@ try {
     await assertBarberReadsDenied(readRpc, ageing.token, barber.id);
   if (withBookings)
     await assertBookingReadsDenied(readRpc, ageing.token, absentCustomer);
+  if (withBookingOverride)
+    await assertBookingOverrideDenied(readRpc, ageing.token, overrideBookingId);
   const newSignIn = await providerLogin(admin);
   assertRawBody(
     (await rpc(newSignIn.token, 'open')).body,
@@ -547,6 +584,12 @@ try {
     await assertBarberReadsDenied(readRpc, newSignIn.token, barber.id);
   if (withBookings)
     await assertBookingReadsDenied(readRpc, newSignIn.token, absentCustomer);
+  if (withBookingOverride)
+    await assertBookingOverrideDenied(
+      readRpc,
+      newSignIn.token,
+      overrideBookingId,
+    );
 
   console.log(
     'Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.',
