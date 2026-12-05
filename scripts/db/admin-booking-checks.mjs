@@ -48,6 +48,15 @@ export async function verifyAdminBookings({
     'utf8',
   );
   const fixture = JSON.parse(localSql(fixtureSQL, params));
+  assert.equal(
+    localSql(`
+      select provolatile = 's'
+        and not has_function_privilege('authenticated', oid, 'execute')
+      from pg_proc where oid = 'private.admin_booking_record(uuid,text,text)'::regprocedure;
+    `),
+    't',
+    'The private detail projection uses one statement snapshot.',
+  );
   const { auto, pending, cancelled, before, after } = fixture.records;
   const directoryAudit = {
     action: 'admin.bookings_listed',

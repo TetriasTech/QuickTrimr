@@ -223,9 +223,11 @@ create function private.admin_booking_refunds(
   from candidates;
 $$;
 
-create function public.admin_get_booking_detail(
-  p_booking_id uuid, p_section text default 'history', p_cursor text default null
-) returns jsonb language plpgsql security definer set search_path = '' as $$
+-- A stable read uses one statement snapshot for the booking summary and all
+-- related facts, even when a worker commits a transition during this request.
+create function private.admin_booking_record(
+  p_booking_id uuid, p_section text, p_cursor text
+) returns jsonb language plpgsql stable set search_path = '' as $$
 declare
   page_size integer;
   after_id uuid;
@@ -236,7 +238,6 @@ declare
   cancellation jsonb;
   page jsonb;
 begin
-  perform private.require_active_dashboard_admin();
   if p_booking_id is null or p_section is null or p_section not in ('history', 'payments', 'disputes', 'refunds') then
     raise sqlstate 'PT422' using message = 'validation_failed', detail = 'section';
   end if;
@@ -282,12 +283,23 @@ begin
     when 'refunds' then private.admin_booking_refunds(p_booking_id, request_ref, after_id, page_size)
   end;
 
+  return jsonb_build_object('booking', booking, 'request', request, 'earning', earning,
+    'cancellation', cancellation, 'section', p_section) || page;
+end
+$$;
+
+create function public.admin_get_booking_detail(
+  p_booking_id uuid, p_section text default 'history', p_cursor text default null
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare record_page jsonb;
+begin
+  perform private.require_active_dashboard_admin();
+  record_page := private.admin_booking_record(p_booking_id, p_section, p_cursor);
+
   insert into public.audit_logs (actor_id, actor_role, action, entity_type, entity_id, metadata)
   values (auth.uid(), 'admin', 'admin.booking_viewed', 'booking_detail', p_booking_id,
     jsonb_build_object('section', p_section));
-
-  return jsonb_build_object('booking', booking, 'request', request, 'earning', earning,
-    'cancellation', cancellation, 'section', p_section) || page;
+  return record_page;
 end
 $$;
 
@@ -297,6 +309,7 @@ revoke all on function private.admin_booking_uuid(text, text),
   private.admin_booking_disputes(uuid, uuid, integer),
   private.admin_booking_payments(uuid, uuid, uuid, integer),
   private.admin_booking_refunds(uuid, uuid, uuid, integer),
+  private.admin_booking_record(uuid, text, text),
   public.admin_list_bookings(text, text, text, text, text, text, text, text, integer),
   public.admin_get_booking_detail(uuid, text, text)
   from public, anon, authenticated, service_role;
