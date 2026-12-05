@@ -1,0 +1,428 @@
+import {
+  ADMIN_BOOKING_SECTIONS,
+  PAYMENT_STATUS_VALUE,
+  USER_ROLE_VALUE,
+} from '@quicktrimr/shared';
+
+import { DetailPanel, PageHeader } from '@/components/admin/layout';
+import {
+  Money,
+  RecordDate,
+  recordLinkClass,
+  StatusBadge,
+} from '@/components/admin/presentation';
+import { EmptyState } from '@/components/admin/states';
+import { ReadOnlyTable } from '@/components/admin/table-surface';
+
+import {
+  BookingDirectoryLink,
+  BookingFacts,
+  bookingTypeLabel,
+} from './booking-presentation';
+
+import type { AdminGetBookingDetailResponse as Detail } from '@quicktrimr/validation';
+import type { ReactNode } from 'react';
+
+const sections = {
+  history: {
+    label: 'Status history',
+    columns: [
+      'Recorded (Sydney)',
+      'From',
+      'To',
+      'Actor',
+      'Reason',
+      'Reference',
+    ],
+  },
+  payments: {
+    label: 'Payments',
+    columns: ['Payment', 'Amounts', 'Stripe references', 'Recovery'],
+  },
+  disputes: {
+    label: 'Disputes',
+    columns: ['Reference', 'Status', 'Category', 'Created (Sydney)'],
+  },
+  refunds: {
+    label: 'Refunds',
+    columns: [
+      'Stripe refund',
+      'Payment reference',
+      'Amount',
+      'Status',
+      'Source',
+    ],
+  },
+} as const;
+
+const actors = {
+  [USER_ROLE_VALUE.CLIENT]: 'Customer',
+  [USER_ROLE_VALUE.BARBER]: 'Barber',
+  [USER_ROLE_VALUE.ADMIN]: 'Admin',
+};
+
+function label(value: string) {
+  const words = value.replaceAll('_', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function reference(value: string | null) {
+  return value ? (
+    <span className="break-all font-mono text-xs">{value}</span>
+  ) : (
+    '—'
+  );
+}
+
+type PaymentRow = Extract<Detail, { section: 'payments' }>['rows'][number];
+function paymentCells(item: PaymentRow): ReactNode[] {
+  return [
+    <div key="record" className="min-w-40 space-y-2">
+      <StatusBadge kind="payment" status={item.status} />
+      <div>{reference(item.reference)}</div>
+      <RecordDate value={item.createdAt} />
+    </div>,
+    <dl
+      key="amounts"
+      className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 whitespace-nowrap"
+    >
+      <dt>Gross</dt>
+      <dd>
+        <Money amount={item.grossCents} />
+      </dd>
+      <dt>Captured</dt>
+      <dd>
+        {item.capturedCents === null ? (
+          'Unavailable'
+        ) : (
+          <Money amount={item.capturedCents} />
+        )}
+      </dd>
+      <dt>Refunded</dt>
+      <dd>
+        <Money amount={item.refundedCents} />
+      </dd>
+    </dl>,
+    <dl key="references" className="min-w-40 space-y-1">
+      <dt>Current PaymentIntent</dt>
+      <dd>{reference(item.stripePaymentIntentId)}</dd>
+      {item.retiredStripePaymentIntentId && (
+        <>
+          <dt>Retired PaymentIntent</dt>
+          <dd>{reference(item.retiredStripePaymentIntentId)}</dd>
+          {item.retiredAt && (
+            <dd>
+              <RecordDate value={item.retiredAt} />
+            </dd>
+          )}
+        </>
+      )}
+    </dl>,
+    <div key="recovery" className="min-w-32 space-y-1">
+      {item.captureFailureReason && (
+        <p>
+          {item.captureFailureReason === PAYMENT_STATUS_VALUE.CAPTURE_FAILED
+            ? 'Capture failed'
+            : 'Authorisation expired'}
+        </p>
+      )}
+      {item.recoveryDeadline && (
+        <p>
+          Recovery deadline <RecordDate value={item.recoveryDeadline} />
+        </p>
+      )}
+      {!item.captureFailureReason && !item.recoveryDeadline && '—'}
+    </div>,
+  ];
+}
+
+function historyRows(detail: Detail) {
+  switch (detail.section) {
+    case 'history':
+      return detail.rows.map((item) => ({
+        key: item.reference,
+        cells: [
+          <RecordDate key="recorded" value={item.createdAt} />,
+          item.fromStatus ? (
+            <StatusBadge key="before" kind="booking" status={item.fromStatus} />
+          ) : (
+            '—'
+          ),
+          <StatusBadge key="after" kind="booking" status={item.toStatus} />,
+          <div key="actor" className="min-w-32 space-y-1">
+            <p className="font-semibold">
+              {item.actorRole ? actors[item.actorRole] : 'System'}
+            </p>
+            {item.actorId && <div>{reference(item.actorId)}</div>}
+          </div>,
+          item.reason,
+          reference(item.reference),
+        ],
+      }));
+    case 'payments':
+      return detail.rows.map((item) => ({
+        key: item.reference,
+        cells: paymentCells(item),
+      }));
+    case 'disputes':
+      return detail.rows.map((item) => ({
+        key: item.reference,
+        cells: [
+          reference(item.reference),
+          <StatusBadge key="status" kind="dispute" status={item.status} />,
+          item.reasonCategory ? label(item.reasonCategory) : 'Unavailable',
+          <RecordDate key="created" value={item.createdAt} />,
+        ],
+      }));
+    case 'refunds':
+      return detail.rows.map((item) => ({
+        key: item.reference,
+        cells: [
+          reference(item.refundId),
+          reference(item.paymentId),
+          <Money key="amount" amount={item.refundCents} />,
+          label(item.status),
+          item.isCancellation ? 'Cancellation' : 'Other refund',
+        ],
+      }));
+  }
+}
+
+function sectionHref(
+  bookingId: string,
+  section: Detail['section'],
+  cursor?: string,
+) {
+  const query = new URLSearchParams({ section });
+  if (cursor) query.set('cursor', cursor);
+  return `/bookings/${bookingId}?${query}#booking-records`;
+}
+
+export function BookingDetail({
+  detail,
+  hasCursor,
+}: {
+  detail: Detail;
+  hasCursor: boolean;
+}) {
+  const { booking, request, earning, cancellation, section, nextCursor } =
+    detail;
+  const selected = sections[section];
+  return (
+    <>
+      <BookingDirectoryLink />
+      <PageHeader
+        title="Booking record"
+        description={booking.bookingId}
+        actions={<StatusBadge kind="booking" status={booking.status} />}
+      />
+      <DetailPanel title="Booking">
+        <BookingFacts
+          rows={[
+            ['Booking type', bookingTypeLabel[booking.bookingType]],
+            [
+              'Created (Sydney)',
+              <RecordDate key="created" value={booking.createdAt} />,
+            ],
+            [
+              'Scheduled (Sydney)',
+              booking.scheduledFor ? (
+                <RecordDate key="scheduled" value={booking.scheduledFor} />
+              ) : (
+                '—'
+              ),
+            ],
+            ['Gross', <Money key="gross" amount={booking.grossCents} />],
+            [
+              'Customer',
+              <a
+                key="customer"
+                className={recordLinkClass}
+                href={`/clients/${booking.clientId}`}
+              >
+                {booking.clientId}
+              </a>,
+            ],
+            [
+              'Barber',
+              <a
+                key="barber"
+                className={recordLinkClass}
+                href={`/barbers/${booking.barberId}`}
+              >
+                {booking.barberId}
+              </a>,
+            ],
+          ]}
+        />
+      </DetailPanel>
+      <DetailPanel title="Request snapshot">
+        <BookingFacts
+          rows={[
+            ['Request reference', reference(request.requestId)],
+            ['Request status', label(request.status)],
+            [
+              'Created (Sydney)',
+              <RecordDate key="requested" value={request.createdAt} />,
+            ],
+            [
+              'Request deadline (Sydney)',
+              request.expiresAt ? (
+                <RecordDate key="expires" value={request.expiresAt} />
+              ) : (
+                '—'
+              ),
+            ],
+            ['Service', request.serviceName ?? 'Unavailable'],
+            [
+              'Service price',
+              <Money key="price" amount={request.servicePriceCents} />,
+            ],
+            [
+              'Platform commission',
+              <>
+                <Money amount={request.commissionCents} /> (
+                {request.commissionPctSnapshot}%)
+              </>,
+            ],
+            [
+              'Barber net at acceptance',
+              <Money key="net" amount={request.barberNetCents} />,
+            ],
+            [
+              'Cancellation refund share',
+              request.cancellationRefundPct === null
+                ? 'Unavailable'
+                : `${request.cancellationRefundPct}%`,
+            ],
+            [
+              'Cancellation inconvenience share',
+              request.cancellationInconveniencePct === null
+                ? 'Unavailable'
+                : `${request.cancellationInconveniencePct}%`,
+            ],
+            [
+              'Late cancellation window',
+              request.lateCancelWindowHours === null
+                ? 'Unavailable'
+                : `${request.lateCancelWindowHours} hours`,
+            ],
+          ]}
+        />
+      </DetailPanel>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <DetailPanel title="Earning">
+          {earning ? (
+            <BookingFacts
+              rows={[
+                ['Reference', reference(earning.earningId)],
+                [
+                  'Status',
+                  <StatusBadge
+                    key="earning-status"
+                    kind="earning"
+                    status={earning.status}
+                  />,
+                ],
+                [
+                  'Barber net',
+                  <Money key="earning-net" amount={earning.barberNetCents} />,
+                ],
+              ]}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No earning recorded.
+            </p>
+          )}
+        </DetailPanel>
+        <DetailPanel title="Cancellation">
+          {cancellation ? (
+            <BookingFacts
+              rows={[
+                ['Applied rule', cancellation.ruleApplied],
+                ['Refund progress', label(cancellation.status)],
+                [
+                  'Confirmed (Sydney)',
+                  <RecordDate
+                    key="cancelled"
+                    value={cancellation.confirmedAt}
+                  />,
+                ],
+                ['Actor reference', reference(cancellation.actorId)],
+                [
+                  'Refund obligation',
+                  <Money key="refund" amount={cancellation.refundCents} />,
+                ],
+                [
+                  'Barber inconvenience amount',
+                  <Money
+                    key="inconvenience"
+                    amount={cancellation.barberInconvenienceCents}
+                  />,
+                ],
+              ]}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No cancellation terms recorded.
+            </p>
+          )}
+        </DetailPanel>
+      </div>
+      <section
+        id="booking-records"
+        className="space-y-4"
+        aria-labelledby="booking-records-title"
+      >
+        <h2 id="booking-records-title" className="text-lg font-semibold">
+          Booking records
+        </h2>
+        <nav
+          className="flex flex-wrap gap-2"
+          aria-label="Booking record sections"
+        >
+          {ADMIN_BOOKING_SECTIONS.map((item) => (
+            <a
+              key={item}
+              href={sectionHref(booking.bookingId, item)}
+              aria-current={item === section ? 'page' : undefined}
+              className="rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+            >
+              {sections[item].label}
+            </a>
+          ))}
+        </nav>
+        {detail.rows.length ? (
+          <ReadOnlyTable
+            caption={selected.label}
+            columns={selected.columns}
+            rows={historyRows(detail)}
+          />
+        ) : (
+          <EmptyState title={`No ${selected.label.toLowerCase()} to display`} />
+        )}
+        {(hasCursor || nextCursor) && (
+          <nav className="flex gap-4" aria-label={`${selected.label} pages`}>
+            {hasCursor && (
+              <a
+                className={recordLinkClass}
+                href={sectionHref(booking.bookingId, section)}
+              >
+                First page
+              </a>
+            )}
+            {nextCursor && (
+              <a
+                className={recordLinkClass}
+                href={sectionHref(booking.bookingId, section, nextCursor)}
+              >
+                Next page
+              </a>
+            )}
+          </nav>
+        )}
+      </section>
+    </>
+  );
+}
