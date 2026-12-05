@@ -22,6 +22,10 @@ import {
   verifyAdminClients,
 } from './admin-client-checks.mjs';
 import {
+  assertDisputeReadsDenied,
+  verifyAdminDisputes,
+} from './admin-dispute-checks.mjs';
+import {
   assertOverviewDenied,
   verifyAdminOverview,
 } from './admin-overview-checks.mjs';
@@ -33,6 +37,7 @@ const withOverview = process.argv.slice(2).includes('--overview');
 const withClients = process.argv.slice(2).includes('--clients');
 const withBarbers = process.argv.slice(2).includes('--barbers');
 const withBookings = process.argv.slice(2).includes('--bookings');
+const withDisputes = process.argv.slice(2).includes('--disputes');
 const withBookingOverride = process.argv
   .slice(2)
   .includes('--booking-override');
@@ -143,6 +148,7 @@ async function assertDenied(cookie, expected, redirect) {
   if (withBarbers) paths.push('/barbers', '/barbers/' + absentCustomer);
   if (withBookings || withBookingOverride)
     paths.push('/bookings', '/bookings/' + absentCustomer);
+  if (withDisputes) paths.push('/disputes', '/disputes/' + absentCustomer);
   for (const path of paths)
     await assertPageDenied(path, cookie, expected, redirect);
 }
@@ -162,7 +168,7 @@ async function assertPageDenied(path, cookie, expected, redirect) {
     );
     assert.ok(
       !unsafeBody.test(body) &&
-        !/Customer directory|Customer history|Barber directory|Barber history|Booking record|Booking directory|displayName|onboardingComplete/.test(
+        !/Customer directory|Customer history|Barber directory|Barber history|Booking record|Booking directory|Dispute record|Dispute queue|displayName|onboardingComplete/.test(
           body,
         ),
       'Denied response contains protected data.',
@@ -372,12 +378,14 @@ try {
     'Admin cookies are HttpOnly, Secure and SameSite=Lax.',
   );
   let overrideBookingId = absentCustomer;
+  let protectedDisputeId = absentCustomer;
   if (
     withOverview ||
     withClients ||
     withBarbers ||
     withBookings ||
-    withBookingOverride
+    withBookingOverride ||
+    withDisputes
   ) {
     const provider = createServerClient(status.API_URL, status.ANON_KEY, {
       cookieOptions: { name: 'quicktrimr-admin-auth' },
@@ -437,6 +445,18 @@ try {
         serviceToken: status.SERVICE_ROLE_KEY,
         nonAdminTokens,
       });
+    if (withDisputes)
+      protectedDisputeId = await verifyAdminDisputes({
+        page,
+        rpc: readRpc,
+        token: data.session.access_token,
+        localSql,
+        client,
+        barber,
+        admin,
+        serviceToken: status.SERVICE_ROLE_KEY,
+        nonAdminTokens,
+      });
   }
   const signedIn = await audit(admin.id);
   assert.equal(signedIn.length, 1);
@@ -477,6 +497,12 @@ try {
       await assertBarberReadsDenied(readRpc, session.token, barber.id);
     if (withBookings)
       await assertBookingReadsDenied(readRpc, session.token, absentCustomer);
+    if (withDisputes)
+      await assertDisputeReadsDenied(
+        readRpc,
+        session.token,
+        protectedDisputeId,
+      );
     if (withBookingOverride)
       await assertBookingOverrideDenied(
         readRpc,
@@ -561,6 +587,8 @@ try {
     await assertBarberReadsDenied(readRpc, ageing.token, barber.id);
   if (withBookings)
     await assertBookingReadsDenied(readRpc, ageing.token, absentCustomer);
+  if (withDisputes)
+    await assertDisputeReadsDenied(readRpc, ageing.token, protectedDisputeId);
   if (withBookingOverride)
     await assertBookingOverrideDenied(readRpc, ageing.token, overrideBookingId);
   const newSignIn = await providerLogin(admin);
@@ -584,6 +612,12 @@ try {
     await assertBarberReadsDenied(readRpc, newSignIn.token, barber.id);
   if (withBookings)
     await assertBookingReadsDenied(readRpc, newSignIn.token, absentCustomer);
+  if (withDisputes)
+    await assertDisputeReadsDenied(
+      readRpc,
+      newSignIn.token,
+      protectedDisputeId,
+    );
   if (withBookingOverride)
     await assertBookingOverrideDenied(
       readRpc,

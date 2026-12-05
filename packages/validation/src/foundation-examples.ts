@@ -1,4 +1,5 @@
 import {
+  ADMIN_DISPUTE_FILTER_VALUE,
   AVAIL_STATUS_VALUE,
   BOOKING_STATUS_VALUE,
   BOOKING_TYPE_VALUE,
@@ -42,6 +43,27 @@ const booking = {
   scheduledFor: null,
   createdAt: AT,
   grossCents: 4_500,
+};
+const bookingRequestSnapshot = {
+  requestId: ID,
+  status: REQUEST_STATUS_VALUE.ACCEPTED,
+  createdAt: AT,
+  expiresAt: LATER,
+  serviceName: 'Haircut',
+  servicePriceCents: 4_500,
+  commissionPctSnapshot: 20,
+  commissionCents: 900,
+  barberNetCents: 3_600,
+  cancellationRefundPct: 50,
+  cancellationInconveniencePct: 50,
+  lateCancelWindowHours: 12,
+};
+const activeDispute = {
+  disputeId: CATEGORY,
+  bookingId: BOOKING,
+  status: DISPUTE_STATUS_VALUE.OPEN,
+  createdAt: AT,
+  heldEarningCents: 3_600,
 };
 
 function side(valid: Readonly<Record<string, unknown>>) {
@@ -388,20 +410,7 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
     {
       booking,
       completionOverrideDue: false,
-      request: {
-        requestId: ID,
-        status: REQUEST_STATUS_VALUE.ACCEPTED,
-        createdAt: AT,
-        expiresAt: LATER,
-        serviceName: 'Haircut',
-        servicePriceCents: 4_500,
-        commissionPctSnapshot: 20,
-        commissionCents: 900,
-        barberNetCents: 3_600,
-        cancellationRefundPct: 50,
-        cancellationInconveniencePct: 50,
-        lateCancelWindowHours: 12,
-      },
+      request: bookingRequestSnapshot,
       section: 'history',
       rows: [
         {
@@ -430,6 +439,47 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
       status: BOOKING_STATUS_VALUE.COMPLETED,
       earningStatus: EARNING_STATUS_VALUE.AVAILABLE,
       auditLogId: ID,
+    },
+  ),
+  'admin-list-disputes': {
+    request: {
+      valid: { statusFilter: ADMIN_DISPUTE_FILTER_VALUE.ACTIVE, limit: 20 },
+      invalid: [
+        { statusFilter: 'unknown-status' },
+        { limit: 0 },
+        { cursor: 'bad' },
+      ],
+    },
+    response: side({
+      results: [activeDispute],
+      evaluatedAt: LATER,
+      nextCursor: null,
+    }),
+  },
+  'admin-get-dispute-detail': example(
+    { disputeId: CATEGORY, section: 'history' },
+    {
+      dispute: {
+        ...activeDispute,
+        reasonCategory: 'service_issue',
+        description: 'The booked service was incomplete.',
+        customer: { reference: ID, displayName: 'Synthetic Customer' },
+        barber: { reference: BARBER, displayName: 'Synthetic Barber' },
+      },
+      bookingRecord: {
+        booking: { ...booking, status: BOOKING_STATUS_VALUE.DISPUTED },
+        request: bookingRequestSnapshot,
+        earning: {
+          earningId: ID,
+          status: EARNING_STATUS_VALUE.PENDING,
+          barberNetCents: 3_600,
+        },
+        cancellation: null,
+        section: 'history',
+        rows: [],
+        nextCursor: null,
+      },
+      latestPayment: null,
     },
   ),
   'admin-resolve-dispute': example(

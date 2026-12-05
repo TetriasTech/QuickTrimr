@@ -40,6 +40,7 @@ const navigation = [
   ['/clients', 'Clients'],
   ['/barbers', 'Barbers'],
   ['/bookings', 'Bookings'],
+  ['/disputes', 'Disputes'],
   ['/payments', 'Payments'],
   ['/payouts', 'Payouts'],
   ['/service-categories', 'Services'],

@@ -78,6 +78,17 @@ export type AdminGetBookingDetailRequest = z.infer<
 
 const percent = z.number().finite().nonnegative().max(100);
 const stripePaymentIntentId = z.string().regex(/^pi_[A-Za-z0-9]+$/);
+export const adminBookingPaymentRowSchema = adminHistoryRowSchema.extend({
+  status: paymentStatusSchema,
+  grossCents: integerCentsSchema,
+  capturedCents: integerCentsSchema.nullable(),
+  refundedCents: integerCentsSchema,
+  stripePaymentIntentId: stripePaymentIntentId.nullable(),
+  retiredStripePaymentIntentId: stripePaymentIntentId.nullable(),
+  retiredAt: timestampSchema.nullable(),
+  captureFailureReason: z.enum(BOOKING_CAPTURE_FAILURE_REASONS).nullable(),
+  recoveryDeadline: timestampSchema.nullable(),
+});
 const base = {
   booking: bookingSummary,
   completionOverrideDue: z.boolean().default(false),
@@ -139,22 +150,7 @@ export const adminGetBookingDetailResponseSchema = z.discriminatedUnion(
         reason: nonEmptyStringSchema,
       }),
     ),
-    detailSection(
-      'payments',
-      adminHistoryRowSchema.extend({
-        status: paymentStatusSchema,
-        grossCents: integerCentsSchema,
-        capturedCents: integerCentsSchema.nullable(),
-        refundedCents: integerCentsSchema,
-        stripePaymentIntentId: stripePaymentIntentId.nullable(),
-        retiredStripePaymentIntentId: stripePaymentIntentId.nullable(),
-        retiredAt: timestampSchema.nullable(),
-        captureFailureReason: z
-          .enum(BOOKING_CAPTURE_FAILURE_REASONS)
-          .nullable(),
-        recoveryDeadline: timestampSchema.nullable(),
-      }),
-    ),
+    detailSection('payments', adminBookingPaymentRowSchema),
     detailSection(
       'disputes',
       adminHistoryRowSchema.extend({

@@ -6409,9 +6409,9 @@ owner: Andrew
 phase: 5
 priority: Highest
 jiraKey: TRIMR-94
-dependsOn: [P0-T17, P1-T02, P4-T12]
+dependsOn: [P0-T17, P1-T02, P4-T12, P5-T04]
 affects: [P5-T08]
-knowledgeBase: [ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-08, RULE-EARN-03, ENUM-DISPUTE-STATUS]
+knowledgeBase: [ROLE-ADMIN, ADR-013, RULE-ADMIN-01, RULE-ADMIN-04, RULE-DISPUTE-01, RULE-DISPUTE-02, RULE-DISPUTE-08, RULE-EARN-03, ENUM-DISPUTE-STATUS, RULE-ADMIN-DISPUTE-QUEUE, RULE-ADMIN-DISPUTE-DETAIL, CFG-ADMIN-DISPUTE-READS, RULE-ADMIN-BOOKING-DETAIL, CFG-ADMIN-BOOKING-READS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin]
 ```
@@ -6424,13 +6424,19 @@ Every open dispute is a barber not being paid and a client waiting. Age is the m
 
 Extend the minimal notice on the admin home from `P4-T12` with the full operational view.
 
-A dispute list with server-side filter and pagination, filterable by status, **ordered oldest-open first**, with the held earning amount shown per row.
+A server-filtered, paginated queue governed by `RULE-ADMIN-DISPUTE-QUEUE`. Default to Active, oldest first. Show case age and the exact persisted amount held for the active dispute.
 
-Detail: the dispute reason and description, the full booking record, the client and barber, payment and earning state, and the booking's status history.
+Detail governed by `RULE-ADMIN-DISPUTE-DETAIL`: the selected dispute's reason and description, customer and barber display names and references, the approved booking record, payment and earning state, and the booking's paginated status history. The booking and financial projection reuses `P5-T04`.
 
 Enough context to decide without leaving the page. An admin who has to open three screens to resolve one dispute will resolve it on partial information.
 
 Read-only. Resolution is `P5-T07` and `P5-T08`.
+
+**API examples**
+
+- `admin-list-disputes` accepts `{"statusFilter":"active","limit":20}` and returns `{"results":[],"nextCursor":null,"evaluatedAt":"2026-12-06T04:00:00Z"}` when no disputes match. A row includes dispute and booking references, status, creation time and nullable held earning cents. Pass the returned cursor with the same filter.
+- `admin-get-dispute-detail` accepts `{"disputeId":"10000000-0000-4000-8000-000000000001","section":"history"}`. It returns the selected dispute, participant display names and references, the recorded held earning and the approved booking record with its selected history page. Payment and refund rows use their own bounded sections.
+- Invalid filters, cursors and bounds are rejected with safe validation errors. Missing detail records return 404. Non-admins and expired dashboard sessions receive no dispute data.
 
 **Acceptance criteria**
 
@@ -6445,6 +6451,8 @@ Read-only. Resolution is `P5-T07` and `P5-T08`.
 **Tests** — non-admin denial on the raw body; ordering by age; the held amount matching the earning row.
 
 **Out of scope** — resolution (`P5-T07`, `P5-T08`).
+
+**Sync notes** — `P4-T12` keeps the minimal home notice. `P5-T08` can extend the dedicated detail with its separately authorised resolution UI. `P5-T04` keeps its existing booking privacy boundary and bounds.
 
 ---
 

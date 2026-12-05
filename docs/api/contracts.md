@@ -152,6 +152,96 @@ Request (decoded envelope only for Stripe):
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 
+### admin-get-dispute-detail
+
+Owner ticket: P5-T06. Caller: **user**. Roles: admin.
+
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-DISPUTE-DETAIL`, `RULE-ADMIN-BOOKING-DETAIL`, `ADR-013`.
+
+The authenticated admin_get_dispute_detail RPC reads the selected dispute report, participant display names and references, the latest payment and a bounded booking record section. It excludes contact, location and raw provider fields and audits only the verified actor, dispute reference and section.
+
+Shared request schema: `adminGetDisputeDetailRequestSchema`.
+Shared response schema: `adminGetDisputeDetailResponseSchema`.
+Exports: [packages/validation contracts](../../packages/validation/src/contracts/index.ts). Payload types are z.infer, not parallel interfaces.
+
+Request (decoded envelope only for Stripe):
+
+```json
+{
+  "disputeId": "55555555-5555-4555-8555-555555555555",
+  "section": "history"
+}
+```
+
+200 response:
+
+```json
+{
+  "dispute": {
+    "disputeId": "55555555-5555-4555-8555-555555555555",
+    "bookingId": "33333333-3333-4333-8333-333333333333",
+    "status": "open",
+    "createdAt": "2026-11-02T00:00:00Z",
+    "heldEarningCents": 3600,
+    "reasonCategory": "service_issue",
+    "description": "The booked service was incomplete.",
+    "customer": {
+      "reference": "11111111-1111-4111-8111-111111111111",
+      "displayName": "Synthetic Customer"
+    },
+    "barber": {
+      "reference": "44444444-4444-4444-8444-444444444444",
+      "displayName": "Synthetic Barber"
+    }
+  },
+  "bookingRecord": {
+    "booking": {
+      "bookingId": "33333333-3333-4333-8333-333333333333",
+      "status": "disputed",
+      "bookingType": "available_now",
+      "clientId": "11111111-1111-4111-8111-111111111111",
+      "barberId": "44444444-4444-4444-8444-444444444444",
+      "scheduledFor": null,
+      "createdAt": "2026-11-02T00:00:00Z",
+      "grossCents": 4500
+    },
+    "completionOverrideDue": false,
+    "request": {
+      "requestId": "11111111-1111-4111-8111-111111111111",
+      "status": "accepted",
+      "createdAt": "2026-11-02T00:00:00Z",
+      "expiresAt": "2026-11-02T01:00:00Z",
+      "serviceName": "Haircut",
+      "servicePriceCents": 4500,
+      "commissionPctSnapshot": 20,
+      "commissionCents": 900,
+      "barberNetCents": 3600,
+      "cancellationRefundPct": 50,
+      "cancellationInconveniencePct": 50,
+      "lateCancelWindowHours": 12
+    },
+    "earning": {
+      "earningId": "11111111-1111-4111-8111-111111111111",
+      "status": "pending",
+      "barberNetCents": 3600
+    },
+    "cancellation": null,
+    "nextCursor": null,
+    "section": "history",
+    "rows": []
+  },
+  "latestPayment": null
+}
+```
+
+| Status | Error response | When |
+| --- | --- | --- |
+| 401 | `{"error":"unauthenticated"}` | Missing or invalid verified user JWT. |
+| 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
+| 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
+| 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+| 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
+
 ### admin-issue-refund
 
 Owner ticket: P5-T07. Caller: **user**. Roles: admin.
@@ -327,6 +417,52 @@ Request (decoded envelope only for Stripe):
     }
   ],
   "nextCursor": null
+}
+```
+
+| Status | Error response | When |
+| --- | --- | --- |
+| 401 | `{"error":"unauthenticated"}` | Missing or invalid verified user JWT. |
+| 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
+| 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
+| 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+
+### admin-list-disputes
+
+Owner ticket: P5-T06. Caller: **user**. Roles: admin.
+
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-DISPUTE-QUEUE`, `CFG-ADMIN-DISPUTE-READS`, `RULE-EARN-03`.
+
+The authenticated admin_list_disputes RPC defaults to active cases oldest first. All lists active cases first, then closed cases newest first. Exact status filters retain their group order. The held amount is the recorded pending, unreleased earning for an active dispute. The server provides the evaluation time for age display. A continuation is scoped to its filter and sort group. Restart from the first page if it becomes stale. Successful reads are audited.
+
+Shared request schema: `adminListDisputesRequestSchema`.
+Shared response schema: `adminListDisputesResponseSchema`.
+Exports: [packages/validation contracts](../../packages/validation/src/contracts/index.ts). Payload types are z.infer, not parallel interfaces.
+
+Request (decoded envelope only for Stripe):
+
+```json
+{
+  "statusFilter": "active",
+  "limit": 20
+}
+```
+
+200 response:
+
+```json
+{
+  "results": [
+    {
+      "disputeId": "55555555-5555-4555-8555-555555555555",
+      "bookingId": "33333333-3333-4333-8333-333333333333",
+      "status": "open",
+      "createdAt": "2026-11-02T00:00:00Z",
+      "heldEarningCents": 3600
+    }
+  ],
+  "nextCursor": null,
+  "evaluatedAt": "2026-11-02T01:00:00Z"
 }
 ```
 

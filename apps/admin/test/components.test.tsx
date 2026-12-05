@@ -108,7 +108,10 @@ it('renders shell, page header, details, loading, error and actionable empty sta
       />
     </AdminShell>,
   );
-  expect(screen.getByRole('navigation').querySelectorAll('a')).toHaveLength(8);
+  expect(screen.getByRole('navigation').querySelectorAll('a')).toHaveLength(9);
+  expect(
+    screen.getByRole('link', { name: 'Disputes' }).getAttribute('href'),
+  ).toBe('/disputes');
   expect(screen.getByText(/verified-fixture-id/)).toBeTruthy();
   expect(screen.getByRole('main')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Bookings' })).toBeTruthy();

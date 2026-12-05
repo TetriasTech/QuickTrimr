@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { Button } from '@/components/ui/button';
+import { DisputeQueue } from '@/features/disputes/dispute-queue';
 
 import ErrorBoundary from '../app/error';
 import { GET as forbiddenResponse } from '../app/forbidden/route';
@@ -19,6 +20,7 @@ vi.mock('@/lib/auth/actions', () => ({
   signInAdmin: vi.fn(),
   signOutAdmin: vi.fn(),
 }));
+vi.mock('@/features/disputes/actions', () => ({ listDisputes: vi.fn() }));
 
 it('renders the public sign-in form with a password input and expiry status', async () => {
   render(
@@ -46,6 +48,28 @@ it('announces loading without rendering private placeholder content', () => {
   expect(screen.getByRole('status').textContent).toBe(
     'Loading admin workspace…',
   );
+});
+
+it('shows an empty dispute queue with its filter still available', () => {
+  render(
+    <DisputeQueue
+      initial={{
+        status: 'ready',
+        statusFilter: 'active',
+        cursor: null,
+        page: {
+          results: [],
+          nextCursor: null,
+          evaluatedAt: '2026-12-06T04:00:00Z',
+        },
+      }}
+    />,
+  );
+  expect(
+    screen.getByRole('heading', { name: 'No disputes found' }),
+  ).toBeTruthy();
+  expect(screen.getByRole('combobox', { name: 'Status' })).toBeTruthy();
+  expect(screen.queryByRole('table')).toBeNull();
 });
 
 it('shows a generic error, hides raw error details, and requests a fresh server response when retrying', () => {
