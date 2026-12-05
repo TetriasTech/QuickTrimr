@@ -80,9 +80,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P5-T04. Caller: **user**. Roles: admin.
 
-Rules: `RULE-ADMIN-01`, `ADR-010`.
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-BOOKING-DETAIL`, `CFG-ADMIN-BOOKING-READS`, `ADR-010`.
 
-Admin verified before data fetch; audited operational detail, minimal safe payment reference, no raw Stripe payload or identity document. This projection deliberately adds no contact/address fields.
+The authenticated admin_get_booking_detail RPC returns an audited booking summary and one bounded page from history, payments, disputes or refunds. History is oldest first and records system or human attribution. Provider references are limited to the mapped PaymentIntent and refund identifiers. Disputes return reference, status and category.
 
 Shared request schema: `adminGetBookingDetailRequestSchema`.
 Shared response schema: `adminGetBookingDetailResponseSchema`.
@@ -92,7 +92,8 @@ Request (decoded envelope only for Stripe):
 
 ```json
 {
-  "bookingId": "33333333-3333-4333-8333-333333333333"
+  "bookingId": "33333333-3333-4333-8333-333333333333",
+  "section": "history"
 }
 ```
 
@@ -112,32 +113,33 @@ Request (decoded envelope only for Stripe):
   },
   "request": {
     "requestId": "11111111-1111-4111-8111-111111111111",
+    "status": "accepted",
+    "createdAt": "2026-11-02T00:00:00Z",
+    "expiresAt": "2026-11-02T01:00:00Z",
+    "serviceName": "Haircut",
     "servicePriceCents": 4500,
     "commissionPctSnapshot": 20,
     "commissionCents": 900,
-    "barberNetCents": 3600
+    "barberNetCents": 3600,
+    "cancellationRefundPct": 50,
+    "cancellationInconveniencePct": 50,
+    "lateCancelWindowHours": 12
   },
-  "statusHistory": [
+  "earning": null,
+  "cancellation": null,
+  "nextCursor": null,
+  "section": "history",
+  "rows": [
     {
+      "reference": "11111111-1111-4111-8111-111111111111",
+      "createdAt": "2026-11-02T00:00:00Z",
       "fromStatus": "accepted_pending_payment",
       "toStatus": "paid_confirmed",
       "actorId": "44444444-4444-4444-8444-444444444444",
       "actorRole": "barber",
-      "reason": "Capture confirmed by server.",
-      "createdAt": "2026-11-02T00:00:00Z"
+      "reason": "Capture confirmed by server."
     }
-  ],
-  "payment": {
-    "paymentId": "11111111-1111-4111-8111-111111111111",
-    "status": "captured",
-    "capturedCents": 4500,
-    "refundedCents": 0,
-    "stripePaymentIntentId": "pi_synthetic_example"
-  },
-  "earning": null,
-  "dispute": null,
-  "refunds": [],
-  "cancellation": null
+  ]
 }
 ```
 
@@ -244,9 +246,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P5-T04. Caller: **user**. Roles: admin.
 
-Rules: `RULE-ADMIN-01`, `RULE-ADMIN-04`.
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-BOOKING-DIRECTORY`, `CFG-ADMIN-BOOKING-READS`.
 
-Admin verified BEFORE query. clientId/barberId are filters, not caller identity. Validate/allowlist/configure pagination bounds server-side; example limit is not a production default or maximum. List contains no address/contact fields.
+The authenticated admin_list_bookings RPC verifies the dashboard session and audits every successful read. Search by exact booking or request reference. Dates filter booking creation with inclusive Sydney calendar boundaries or half-open timestamps. Use the returned cursor with the same filters.
 
 Shared request schema: `adminListBookingsRequestSchema`.
 Shared response schema: `adminListBookingsResponseSchema`.
@@ -257,7 +259,8 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "statusFilter": "paid_confirmed",
-  "cursor": null,
+  "from": "2026-11-02",
+  "to": "2026-11-02",
   "limit": 20
 }
 ```

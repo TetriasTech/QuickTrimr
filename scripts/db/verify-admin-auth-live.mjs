@@ -10,6 +10,10 @@ import {
   verifyAdminBarbers,
 } from './admin-barber-checks.mjs';
 import {
+  assertBookingReadsDenied,
+  verifyAdminBookings,
+} from './admin-booking-checks.mjs';
+import {
   assertClientReadsDenied,
   verifyAdminClients,
 } from './admin-client-checks.mjs';
@@ -24,6 +28,7 @@ const status = localStatus();
 const withOverview = process.argv.slice(2).includes('--overview');
 const withClients = process.argv.slice(2).includes('--clients');
 const withBarbers = process.argv.slice(2).includes('--barbers');
+const withBookings = process.argv.slice(2).includes('--bookings');
 const absentCustomer = randomUUID();
 const origin = 'http://127.0.0.1:3102';
 const adminRoot = resolve(import.meta.dirname, '../../apps/admin');
@@ -129,6 +134,7 @@ async function assertDenied(cookie, expected, redirect) {
   const paths = ['/'];
   if (withClients) paths.push('/clients', '/clients/' + absentCustomer);
   if (withBarbers) paths.push('/barbers', '/barbers/' + absentCustomer);
+  if (withBookings) paths.push('/bookings', '/bookings/' + absentCustomer);
   for (const path of paths)
     await assertPageDenied(path, cookie, expected, redirect);
 }
@@ -148,7 +154,7 @@ async function assertPageDenied(path, cookie, expected, redirect) {
     );
     assert.ok(
       !unsafeBody.test(body) &&
-        !/Customer directory|Customer history|Barber directory|Barber history|displayName|onboardingComplete/.test(
+        !/Customer directory|Customer history|Barber directory|Barber history|Booking record|Booking directory|displayName|onboardingComplete/.test(
           body,
         ),
       'Denied response contains protected data.',
@@ -269,6 +275,8 @@ try {
       await assertClientReadsDenied(readRpc, session.token, client.id);
     if (withBarbers)
       await assertBarberReadsDenied(readRpc, session.token, barber.id);
+    if (withBookings)
+      await assertBookingReadsDenied(readRpc, session.token, absentCustomer);
     for (const operation of ['open', 'check', 'close']) {
       const result = await rpc(session.token, operation);
       assert.equal(result.status, 200);
@@ -308,6 +316,15 @@ try {
     await assertBarberReadsDenied(readRpc, status.SERVICE_ROLE_KEY, barber.id);
   }
 
+  if (withBookings) {
+    await assertBookingReadsDenied(readRpc, undefined, absentCustomer);
+    await assertBookingReadsDenied(
+      readRpc,
+      status.SERVICE_ROLE_KEY,
+      absentCustomer,
+    );
+  }
+
   browser = await chromium.launch();
   const page = await browser.newPage();
   await page.goto(origin + '/login');
@@ -344,7 +361,7 @@ try {
       ),
     'Admin cookies are HttpOnly, Secure and SameSite=Lax.',
   );
-  if (withOverview || withClients || withBarbers) {
+  if (withOverview || withClients || withBarbers || withBookings) {
     const provider = createServerClient(status.API_URL, status.ANON_KEY, {
       cookieOptions: { name: 'quicktrimr-admin-auth' },
       cookies: {
@@ -380,6 +397,16 @@ try {
         barber: withClients ? await fixture('barber') : barber,
         admin,
         serviceToken: status.SERVICE_ROLE_KEY,
+      });
+    if (withBookings)
+      await verifyAdminBookings({
+        page,
+        rpc: readRpc,
+        token: data.session.access_token,
+        localSql,
+        client,
+        barber,
+        admin,
       });
   }
   const signedIn = await audit(admin.id);
@@ -419,6 +446,8 @@ try {
       await assertClientReadsDenied(readRpc, session.token, client.id);
     if (withBarbers)
       await assertBarberReadsDenied(readRpc, session.token, barber.id);
+    if (withBookings)
+      await assertBookingReadsDenied(readRpc, session.token, absentCustomer);
     const opened = await Promise.all(
       Array.from({ length: 6 }, () => rpc(session.token, 'open')),
     );
@@ -495,6 +524,8 @@ try {
     await assertClientReadsDenied(readRpc, ageing.token, client.id);
   if (withBarbers)
     await assertBarberReadsDenied(readRpc, ageing.token, barber.id);
+  if (withBookings)
+    await assertBookingReadsDenied(readRpc, ageing.token, absentCustomer);
   const newSignIn = await providerLogin(admin);
   assertRawBody(
     (await rpc(newSignIn.token, 'open')).body,
@@ -514,6 +545,8 @@ try {
     await assertClientReadsDenied(readRpc, newSignIn.token, client.id);
   if (withBarbers)
     await assertBarberReadsDenied(readRpc, newSignIn.token, barber.id);
+  if (withBookings)
+    await assertBookingReadsDenied(readRpc, newSignIn.token, absentCustomer);
 
   console.log(
     'Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.',
