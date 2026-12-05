@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { errorResponseSchema } from '../error-response.ts';
 
 import * as adminBarbers from './admin-barbers.ts';
+import * as adminBookings from './admin-bookings.ts';
 import * as adminClients from './admin-clients.ts';
 import * as admin from './admin.ts';
 import {
@@ -284,12 +285,12 @@ export const CONTRACTS = {
     readClientBookingsResponseSchema,
   ),
   'admin-list-bookings': contract(
-    admin.adminListBookingsRequestSchema,
-    admin.adminListBookingsResponseSchema,
+    adminBookings.adminListBookingsRequestSchema,
+    adminBookings.adminListBookingsResponseSchema,
   ),
   'admin-get-booking-detail': contract(
-    admin.adminGetBookingDetailRequestSchema,
-    admin.adminGetBookingDetailResponseSchema,
+    adminBookings.adminGetBookingDetailRequestSchema,
+    adminBookings.adminGetBookingDetailResponseSchema,
   ),
   'admin-resolve-dispute': contract(
     admin.adminResolveDisputeRequestSchema,
@@ -342,3 +343,4 @@ export {
 } from './client-booking-views.ts';
 export * from './admin-clients.ts';
 export * from './admin-barbers.ts';
+export * from './admin-bookings.ts';

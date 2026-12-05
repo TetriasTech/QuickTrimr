@@ -371,27 +371,40 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
     { segment: 'past' },
     { page: { items: [], nextCursor: null } },
   ),
-  'admin-list-bookings': example(
-    {
-      limit: 20,
-      statusFilter: BOOKING_STATUS_VALUE.PAID_CONFIRMED,
-      cursor: null,
+  'admin-list-bookings': {
+    request: {
+      valid: {
+        limit: 20,
+        statusFilter: BOOKING_STATUS_VALUE.PAID_CONFIRMED,
+        from: '2026-11-02',
+        to: '2026-11-02',
+      },
+      invalid: [{ limit: 0 }, { reference: 'bad-ref' }, { from: '2026-02-30' }],
     },
-    { results: [booking], nextCursor: null },
-  ),
+    response: side({ results: [booking], nextCursor: null }),
+  },
   'admin-get-booking-detail': example(
-    { bookingId: BOOKING },
+    { bookingId: BOOKING, section: 'history' },
     {
       booking,
       request: {
         requestId: ID,
+        status: REQUEST_STATUS_VALUE.ACCEPTED,
+        createdAt: AT,
+        expiresAt: LATER,
+        serviceName: 'Haircut',
         servicePriceCents: 4_500,
         commissionPctSnapshot: 20,
         commissionCents: 900,
         barberNetCents: 3_600,
+        cancellationRefundPct: 50,
+        cancellationInconveniencePct: 50,
+        lateCancelWindowHours: 12,
       },
-      statusHistory: [
+      section: 'history',
+      rows: [
         {
+          reference: ID,
           fromStatus: BOOKING_STATUS_VALUE.ACCEPTED_PENDING_PAYMENT,
           toStatus: BOOKING_STATUS_VALUE.PAID_CONFIRMED,
           actorId: BARBER,
@@ -400,17 +413,9 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
           createdAt: AT,
         },
       ],
-      payment: {
-        paymentId: ID,
-        status: paymentStatusSchema.enum.captured,
-        capturedCents: 4_500,
-        refundedCents: 0,
-        stripePaymentIntentId: 'pi_synthetic_example',
-      },
       earning: null,
-      dispute: null,
-      refunds: [],
       cancellation: null,
+      nextCursor: null,
     },
   ),
   'admin-resolve-dispute': example(

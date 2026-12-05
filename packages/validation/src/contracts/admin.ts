@@ -7,7 +7,6 @@ import { z } from 'zod';
 
 import {
   bookingStatusSchema,
-  bookingTypeSchema,
   disputeStatusSchema,
   earningStatusSchema,
   integerCentsSchema,
@@ -18,7 +17,6 @@ import {
   postgresUuidSchema,
   reliabilityLevelSchema,
   timestampSchema,
-  userRoleSchema,
 } from '../primitives.ts';
 import { requestObject } from '../request-object.ts';
 
@@ -70,104 +68,6 @@ function orderedRange(
       message: 'Must not precede from',
     });
 }
-export const adminListBookingsRequestSchema = requestObject({
-  statusFilter: bookingStatusSchema.optional(),
-  bookingType: bookingTypeSchema.optional(),
-  clientId: postgresUuidSchema.optional(),
-  barberId: postgresUuidSchema.optional(),
-  from: timestampSchema.optional(),
-  to: timestampSchema.optional(),
-  cursor: nonEmptyStringSchema.nullable().optional(),
-  limit: z.number().int().positive(),
-}).superRefine(orderedRange);
-export type AdminListBookingsRequest = z.infer<
-  typeof adminListBookingsRequestSchema
->;
-const bookingSummarySchema = z.strictObject({
-  bookingId: postgresUuidSchema,
-  status: bookingStatusSchema,
-  bookingType: bookingTypeSchema,
-  clientId: postgresUuidSchema,
-  barberId: postgresUuidSchema,
-  scheduledFor: timestampSchema.nullable(),
-  createdAt: timestampSchema,
-  grossCents: integerCentsSchema,
-});
-export const adminListBookingsResponseSchema = z.strictObject({
-  results: z.array(bookingSummarySchema),
-  nextCursor: nonEmptyStringSchema.nullable(),
-});
-export type AdminListBookingsResponse = z.infer<
-  typeof adminListBookingsResponseSchema
->;
-
-export const adminGetBookingDetailRequestSchema = requestObject({
-  bookingId: postgresUuidSchema,
-});
-export type AdminGetBookingDetailRequest = z.infer<
-  typeof adminGetBookingDetailRequestSchema
->;
-export const adminGetBookingDetailResponseSchema = z.strictObject({
-  booking: bookingSummarySchema,
-  request: z.strictObject({
-    requestId: postgresUuidSchema,
-    servicePriceCents: integerCentsSchema,
-    commissionPctSnapshot: z.number().finite().nonnegative(),
-    commissionCents: integerCentsSchema,
-    barberNetCents: integerCentsSchema,
-  }),
-  statusHistory: z.array(
-    z.strictObject({
-      fromStatus: bookingStatusSchema.nullable(),
-      toStatus: bookingStatusSchema,
-      actorId: postgresUuidSchema.nullable(),
-      actorRole: userRoleSchema.nullable(),
-      reason: nonEmptyStringSchema,
-      createdAt: timestampSchema,
-    }),
-  ),
-  payment: z
-    .strictObject({
-      paymentId: postgresUuidSchema,
-      status: paymentStatusSchema,
-      capturedCents: integerCentsSchema,
-      refundedCents: integerCentsSchema,
-      stripePaymentIntentId: nonEmptyStringSchema,
-    })
-    .nullable(),
-  earning: z
-    .strictObject({
-      earningId: postgresUuidSchema,
-      status: earningStatusSchema,
-      barberNetCents: integerCentsSchema,
-    })
-    .nullable(),
-  dispute: z
-    .strictObject({
-      disputeId: postgresUuidSchema,
-      status: disputeStatusSchema,
-      reasonCategory: nonEmptyStringSchema,
-      description: nonEmptyStringSchema,
-    })
-    .nullable(),
-  refunds: z.array(
-    z.strictObject({
-      refundId: nonEmptyStringSchema,
-      refundCents: integerCentsSchema,
-    }),
-  ),
-  cancellation: z
-    .strictObject({
-      ruleApplied: nonEmptyStringSchema,
-      refundCents: integerCentsSchema,
-      barberInconvenienceCents: integerCentsSchema,
-    })
-    .nullable(),
-});
-export type AdminGetBookingDetailResponse = z.infer<
-  typeof adminGetBookingDetailResponseSchema
->;
-
 // P5-T07 permits a bounded admin-selected refund INTENT, not a trusted amount.
 // Strict parsing rejects other server fields; the server independently checks
 // admin, snapshots, cumulative refunds, remaining capture and deterministic keys.

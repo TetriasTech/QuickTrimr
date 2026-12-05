@@ -789,14 +789,23 @@ export const CONTRACT_DETAILS = {
   'admin-list-bookings': user(
     'P5-T04',
     [a],
-    ['RULE-ADMIN-01', 'RULE-ADMIN-04'],
-    'Admin verified BEFORE query. clientId/barberId are filters, not caller identity. Validate/allowlist/configure pagination bounds server-side; example limit is not a production default or maximum. List contains no address/contact fields.',
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-BOOKING-DIRECTORY',
+      'CFG-ADMIN-BOOKING-READS',
+    ],
+    'The authenticated admin_list_bookings RPC verifies the dashboard session and audits every successful read. Search by exact booking or request reference. Dates filter booking creation with inclusive Sydney calendar boundaries or half-open timestamps. Use the returned cursor with the same filters.',
   ),
   'admin-get-booking-detail': user(
     'P5-T04',
     [a],
-    ['RULE-ADMIN-01', 'ADR-010'],
-    'Admin verified before data fetch; audited operational detail, minimal safe payment reference, no raw Stripe payload or identity document. This projection deliberately adds no contact/address fields.',
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-BOOKING-DETAIL',
+      'CFG-ADMIN-BOOKING-READS',
+      'ADR-010',
+    ],
+    'The authenticated admin_get_booking_detail RPC returns an audited booking summary and one bounded page from history, payments, disputes or refunds. History is oldest first and records system or human attribution. Provider references are limited to the mapped PaymentIntent and refund identifiers. Disputes return reference, status and category.',
     [notFound],
   ),
   'admin-resolve-dispute': user(

@@ -6271,9 +6271,9 @@ owner: Andrew
 phase: 5
 priority: Highest
 jiraKey: TRIMR-92
-dependsOn: [P0-T17, P1-T02, P3-T02, P3-T06, P4-T01, P4-T02, P4-T11]
+dependsOn: [P0-T17, P1-T02, P2-T08, P3-T02, P3-T03, P3-T04, P3-T06, P3-T07, P4-T01, P4-T02, P4-T09, P4-T11, P5-T01]
 affects: [P5-T05]
-knowledgeBase: [ADR-010, ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-PAY-05, ENUM-BOOKING-STATUS, ENUM-PAYMENT-STATUS, ENUM-EARNING-STATUS]
+knowledgeBase: [ADR-010, ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-PAY-05, ENUM-BOOKING-STATUS, ENUM-PAYMENT-STATUS, ENUM-EARNING-STATUS, ADR-013, RULE-ADMIN-BOOKING-DIRECTORY, RULE-ADMIN-BOOKING-DETAIL, CFG-ADMIN-BOOKING-READS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin]
 ```
@@ -6286,15 +6286,13 @@ That last distinction matters. `P4-T11` completes bookings automatically, and "t
 
 **Scope**
 
-A booking list with server-side search and filters: status, booking type, date range, client, barber.
+Use the admin session guard and the list, privacy, paging and audit rules in `RULE-ADMIN-BOOKING-DIRECTORY` and `RULE-ADMIN-BOOKING-DETAIL`. Use the recorded facts for snapshots, payments, earnings, disputes, refunds and cancellations. Display system and human status transitions distinctly. Status changes remain owned by `P5-T05`.
 
-Detail showing: the request and its snapshots, the booking, the full `booking_status_history` with actor and reason, the payment with its Stripe reference, the earning, any dispute, any refund, and any cancellation with the rule applied.
+**API examples**
 
-**Status history marks system-actioned transitions distinctly** from user actions (`ADR-010`).
-
-A filter for the stuck state — bookings at `accepted_pending_payment` — because `RULE-PAY-05` leaves them there and someone has to find them.
-
-Read-only. Overrides go through `P5-T05`.
+- `admin-list-bookings` accepts `{"statusFilter":"accepted_pending_payment","from":"2026-12-01","to":"2026-12-05","limit":20}` and returns `{"results":[],"nextCursor":null}` when no bookings match. Dates refer to booking creation in Sydney. `reference` accepts an exact booking or linked request UUID. A cursor continues the same filters.
+- `admin-get-booking-detail` accepts `{"bookingId":"10000000-0000-4000-8000-000000000001","section":"history"}` and returns the booking, linked request, earning and cancellation summaries plus one history page `{"section":"history","rows":[],"nextCursor":null}`. The `payments`, `disputes` and `refunds` sections return their own bounded pages.
+- Both reject invalid bounds, filters or cursors with a safe validation error. Unknown detail booking IDs return 404. Callers without an active dashboard admin session receive no booking data.
 
 **Acceptance criteria**
 
@@ -6306,14 +6304,14 @@ Read-only. Overrides go through `P5-T05`.
 - [ ] The Stripe payment reference is shown so a record can be reconciled against Stripe.
 - [ ] The view is read-only; overrides go through `P5-T05`.
 - [ ] A non-admin receives no booking data in the response body.
-- [ ] Pagination is server-side; no unbounded query.
+- [ ] Pagination is server-side and every successful list or detail read is audited.
 - [ ] Loading, error and empty states exist.
 
 **Tests** — non-admin denial on the raw body; system-versus-user attribution rendered for an auto-completed booking; the stuck-state filter returning seeded `accepted_pending_payment` rows; pagination bounded.
 
 **Out of scope** — overrides (`P5-T05`); dispute resolution (`P5-T08`); refunds (`P5-T07`).
 
-**Sync notes** — this is the reconciliation surface for every Phase 3 and 4 ticket. A new financial field must appear here or it is invisible to support.
+**Sync notes** — this is the reconciliation surface for every Phase 3 and 4 ticket. Expose the approved reconciliation fields. Further operational disclosures follow the knowledge-base decision process.
 
 ---
 
