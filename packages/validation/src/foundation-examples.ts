@@ -387,6 +387,7 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
     { bookingId: BOOKING, section: 'history' },
     {
       booking,
+      completionOverrideDue: false,
       request: {
         requestId: ID,
         status: REQUEST_STATUS_VALUE.ACCEPTED,
@@ -416,6 +417,19 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
       earning: null,
       cancellation: null,
       nextCursor: null,
+    },
+  ),
+  'admin-override-booking-status': example(
+    {
+      bookingId: BOOKING,
+      toStatus: BOOKING_STATUS_VALUE.COMPLETED,
+      reason: 'The completion workflow missed the saved response deadline.',
+    },
+    {
+      bookingId: BOOKING,
+      status: BOOKING_STATUS_VALUE.COMPLETED,
+      earningStatus: EARNING_STATUS_VALUE.AVAILABLE,
+      auditLogId: ID,
     },
   ),
   'admin-resolve-dispute': example(

@@ -15,6 +15,7 @@ export type ConfirmDialogProps = {
   financialImpact: ReactNode;
   requireReason?: boolean;
   confirmLabel?: string;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: (input: { reason: string }) => Promise<void>;
 };
@@ -27,6 +28,7 @@ function OpenDialog({
   financialImpact,
   requireReason = true,
   confirmLabel = 'Confirm',
+  error,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -130,9 +132,9 @@ function OpenDialog({
           required={requireReason}
           onChange={(event) => setReason(event.target.value)}
         />
-        {failed && (
+        {(error || failed) && (
           <p role="alert" className="mt-3 text-sm">
-            Could not confirm. Please try again.
+            {error ?? 'Could not confirm. Please try again.'}
           </p>
         )}
         <div className="mt-6 flex justify-end gap-3">

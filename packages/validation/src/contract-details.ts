@@ -805,8 +805,38 @@ export const CONTRACT_DETAILS = {
       'CFG-ADMIN-BOOKING-READS',
       'ADR-010',
     ],
-    'The authenticated admin_get_booking_detail RPC returns an audited booking summary and one bounded page from history, payments, disputes or refunds. History is oldest first and records system or human attribution. Provider references are limited to the mapped PaymentIntent and refund identifiers. Disputes return reference, status and category.',
+    'The authenticated admin_get_booking_detail RPC returns an audited booking summary and one bounded page from history, payments, disputes or refunds. History is oldest first and records system or human attribution. Provider references are limited to the mapped PaymentIntent and refund identifiers. Disputes return reference, status and category. completionOverrideDue reports whether the saved status, deadline and publication evidence allow attempting completion.',
     [notFound],
+  ),
+  'admin-override-booking-status': user(
+    'P5-T05',
+    [a],
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-BOOKING-OVERRIDE',
+      'RULE-EARN-02',
+      'RULE-EARN-03',
+      'ADR-013',
+    ],
+    'The authenticated admin_override_booking_status RPC requires an active dashboard session and a nonblank reason. It accepts only overdue completion from completed_by_barber or completion_prompt_sent with its matching publication. Rechecks stored eligibility under the completion lock. Completion, earning release, history, audit receipt and notice commit together.',
+    [
+      notFound,
+      error(
+        409,
+        'transition_not_allowed',
+        'The requested transition is outside the approved matrix or the saved deadline or publication evidence is unmet.',
+      ),
+      error(
+        409,
+        'dispute_open',
+        'An open or under-review dispute holds the earning.',
+      ),
+      error(
+        409,
+        'invalid_status_transition',
+        'Stored payment or earning evidence does not permit completion.',
+      ),
+    ],
   ),
   'admin-resolve-dispute': user(
     'P5-T07',

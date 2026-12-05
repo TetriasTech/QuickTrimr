@@ -1,0 +1,3 @@
+Admin bookings passed: Sydney DST boundaries, stuck-payment filters, exact references, bounded pages, actual worker attribution, safe reconciliation and browser states.
+Admin booking override passed: full transition matrix, typed denials and rollback, deadline and proof, both worker races, one attributed earning release, and live browser confirmation.
+Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.

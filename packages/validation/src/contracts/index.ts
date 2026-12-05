@@ -292,6 +292,10 @@ export const CONTRACTS = {
     adminBookings.adminGetBookingDetailRequestSchema,
     adminBookings.adminGetBookingDetailResponseSchema,
   ),
+  'admin-override-booking-status': contract(
+    adminBookings.adminOverrideBookingStatusRequestSchema,
+    adminBookings.adminOverrideBookingStatusResponseSchema,
+  ),
   'admin-resolve-dispute': contract(
     admin.adminResolveDisputeRequestSchema,
     admin.adminResolveDisputeResponseSchema,
