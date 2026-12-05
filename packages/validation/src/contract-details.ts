@@ -838,6 +838,29 @@ export const CONTRACT_DETAILS = {
       ),
     ],
   ),
+  'admin-list-disputes': user(
+    'P5-T06',
+    [a],
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-DISPUTE-QUEUE',
+      'CFG-ADMIN-DISPUTE-READS',
+      'RULE-EARN-03',
+    ],
+    'The authenticated admin_list_disputes RPC defaults to active cases oldest first. All lists active cases first, then closed cases newest first. Exact status filters retain their group order. The held amount is the recorded pending, unreleased earning for an active dispute. The server provides the evaluation time for age display. A continuation is scoped to its filter and sort group. Restart from the first page if it becomes stale. Successful reads are audited.',
+  ),
+  'admin-get-dispute-detail': user(
+    'P5-T06',
+    [a],
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-DISPUTE-DETAIL',
+      'RULE-ADMIN-BOOKING-DETAIL',
+      'ADR-013',
+    ],
+    'The authenticated admin_get_dispute_detail RPC reads the selected dispute report, participant display names and references, the latest payment and a bounded booking record section. It excludes contact, location and raw provider fields and audits only the verified actor, dispute reference and section.',
+    [notFound],
+  ),
   'admin-resolve-dispute': user(
     'P5-T07',
     [a],

@@ -200,6 +200,35 @@ function sectionHref(
   return `/bookings/${bookingId}?${query}#booking-records`;
 }
 
+export function BookingPaymentSummary({
+  payment,
+}: {
+  payment: PaymentRow | null;
+}) {
+  return (
+    <DetailPanel title="Latest payment record">
+      {payment ? (
+        <div className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          {paymentCells(payment)}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">No payment recorded.</p>
+      )}
+    </DetailPanel>
+  );
+}
+
+function participantLink(href: string, id: string, name?: string | null) {
+  return (
+    <>
+      <a className={recordLinkClass} href={href}>
+        {name ?? id}
+      </a>
+      {name && <div>{reference(id)}</div>}
+    </>
+  );
+}
+
 export function BookingDetail({
   detail,
   hasCursor,
@@ -207,9 +236,7 @@ export function BookingDetail({
   detail: Detail;
   hasCursor: boolean;
 }) {
-  const { booking, request, earning, cancellation, section, nextCursor } =
-    detail;
-  const selected = sections[section];
+  const { booking, earning } = detail;
   return (
     <>
       <BookingDirectoryLink />
@@ -229,6 +256,30 @@ export function BookingDetail({
           </div>
         }
       />
+      <BookingRecordPanels detail={detail} />
+      <BookingRecordSections
+        detail={detail}
+        hasCursor={hasCursor}
+        href={(section, cursor) =>
+          sectionHref(booking.bookingId, section, cursor)
+        }
+      />
+    </>
+  );
+}
+
+export function BookingRecordPanels({
+  detail,
+  customerName,
+  barberName,
+}: {
+  detail: Detail;
+  customerName?: string | null;
+  barberName?: string | null;
+}) {
+  const { booking, request, earning, cancellation } = detail;
+  return (
+    <>
       <DetailPanel title="Booking">
         <BookingFacts
           rows={[
@@ -248,23 +299,19 @@ export function BookingDetail({
             ['Gross', <Money key="gross" amount={booking.grossCents} />],
             [
               'Customer',
-              <a
-                key="customer"
-                className={recordLinkClass}
-                href={`/clients/${booking.clientId}`}
-              >
-                {booking.clientId}
-              </a>,
+              participantLink(
+                `/clients/${booking.clientId}`,
+                booking.clientId,
+                customerName,
+              ),
             ],
             [
               'Barber',
-              <a
-                key="barber"
-                className={recordLinkClass}
-                href={`/barbers/${booking.barberId}`}
-              >
-                {booking.barberId}
-              </a>,
+              participantLink(
+                `/barbers/${booking.barberId}`,
+                booking.barberId,
+                barberName,
+              ),
             ],
           ]}
         />
@@ -383,59 +430,68 @@ export function BookingDetail({
           )}
         </DetailPanel>
       </div>
-      <section
-        id="booking-records"
-        className="space-y-4"
-        aria-labelledby="booking-records-title"
-      >
-        <h2 id="booking-records-title" className="text-lg font-semibold">
-          Booking records
-        </h2>
-        <nav
-          className="flex flex-wrap gap-2"
-          aria-label="Booking record sections"
-        >
-          {ADMIN_BOOKING_SECTIONS.map((item) => (
-            <a
-              key={item}
-              href={sectionHref(booking.bookingId, item)}
-              aria-current={item === section ? 'page' : undefined}
-              className="rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
-            >
-              {sections[item].label}
-            </a>
-          ))}
-        </nav>
-        {detail.rows.length ? (
-          <ReadOnlyTable
-            caption={selected.label}
-            columns={selected.columns}
-            rows={historyRows(detail)}
-          />
-        ) : (
-          <EmptyState title={`No ${selected.label.toLowerCase()} to display`} />
-        )}
-        {(hasCursor || nextCursor) && (
-          <nav className="flex gap-4" aria-label={`${selected.label} pages`}>
-            {hasCursor && (
-              <a
-                className={recordLinkClass}
-                href={sectionHref(booking.bookingId, section)}
-              >
-                First page
-              </a>
-            )}
-            {nextCursor && (
-              <a
-                className={recordLinkClass}
-                href={sectionHref(booking.bookingId, section, nextCursor)}
-              >
-                Next page
-              </a>
-            )}
-          </nav>
-        )}
-      </section>
     </>
+  );
+}
+
+export function BookingRecordSections({
+  detail,
+  hasCursor,
+  href,
+}: {
+  detail: Detail;
+  hasCursor: boolean;
+  href: (section: Detail['section'], cursor?: string) => string;
+}) {
+  const { section, nextCursor } = detail;
+  const selected = sections[section];
+  return (
+    <section
+      id="booking-records"
+      className="space-y-4"
+      aria-labelledby="booking-records-title"
+    >
+      <h2 id="booking-records-title" className="text-lg font-semibold">
+        Booking records
+      </h2>
+      <nav
+        className="flex flex-wrap gap-2"
+        aria-label="Booking record sections"
+      >
+        {ADMIN_BOOKING_SECTIONS.map((item) => (
+          <a
+            key={item}
+            href={href(item)}
+            aria-current={item === section ? 'page' : undefined}
+            className="rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+          >
+            {sections[item].label}
+          </a>
+        ))}
+      </nav>
+      {detail.rows.length ? (
+        <ReadOnlyTable
+          caption={selected.label}
+          columns={selected.columns}
+          rows={historyRows(detail)}
+        />
+      ) : (
+        <EmptyState title={`No ${selected.label.toLowerCase()} to display`} />
+      )}
+      {(hasCursor || nextCursor) && (
+        <nav className="flex gap-4" aria-label={`${selected.label} pages`}>
+          {hasCursor && (
+            <a className={recordLinkClass} href={href(section)}>
+              First page
+            </a>
+          )}
+          {nextCursor && (
+            <a className={recordLinkClass} href={href(section, nextCursor)}>
+              Next page
+            </a>
+          )}
+        </nav>
+      )}
+    </section>
   );
 }

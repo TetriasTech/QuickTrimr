@@ -2,7 +2,7 @@ import { ADMIN_OVERVIEW_ATTENTION_KINDS } from '@quicktrimr/shared';
 import Link from 'next/link';
 
 import { PageHeader } from '@/components/admin/layout';
-import { StatusBadge } from '@/components/admin/presentation';
+import { recordLinkClass, StatusBadge } from '@/components/admin/presentation';
 import { EmptyState, ErrorState } from '@/components/admin/states';
 import { Button } from '@/components/ui/button';
 
@@ -241,9 +241,13 @@ export function OverviewScreen({
               Latest active dispute
             </h3>
             <StatusBadge kind="dispute" status={notice.status} />
-            <span className="font-mono text-xs break-all">
+            <Link
+              prefetch={false}
+              href={`/disputes/${notice.disputeId}`}
+              className={`font-mono text-xs break-all ${recordLinkClass}`}
+            >
               {notice.disputeId}
-            </span>
+            </Link>
           </section>
         ) : (
           <h3 className="text-sm text-muted-foreground">

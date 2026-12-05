@@ -1,0 +1,2 @@
+Admin disputes passed: guarded reads, active and closed ordering, bounded pagination, exact held cents, safe details and audits, and Chromium loading, empty detail and error states.
+Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.

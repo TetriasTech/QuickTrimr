@@ -5,6 +5,7 @@ import { errorResponseSchema } from '../error-response.ts';
 import * as adminBarbers from './admin-barbers.ts';
 import * as adminBookings from './admin-bookings.ts';
 import * as adminClients from './admin-clients.ts';
+import * as adminDisputes from './admin-disputes.ts';
 import * as admin from './admin.ts';
 import {
   startAvailableNowSessionRequestSchema,
@@ -296,6 +297,14 @@ export const CONTRACTS = {
     adminBookings.adminOverrideBookingStatusRequestSchema,
     adminBookings.adminOverrideBookingStatusResponseSchema,
   ),
+  'admin-list-disputes': contract(
+    adminDisputes.adminListDisputesRequestSchema,
+    adminDisputes.adminListDisputesResponseSchema,
+  ),
+  'admin-get-dispute-detail': contract(
+    adminDisputes.adminGetDisputeDetailRequestSchema,
+    adminDisputes.adminGetDisputeDetailResponseSchema,
+  ),
   'admin-resolve-dispute': contract(
     admin.adminResolveDisputeRequestSchema,
     admin.adminResolveDisputeResponseSchema,
@@ -348,3 +357,4 @@ export {
 export * from './admin-clients.ts';
 export * from './admin-barbers.ts';
 export * from './admin-bookings.ts';
+export * from './admin-disputes.ts';

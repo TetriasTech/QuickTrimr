@@ -48,6 +48,7 @@ it('keeps server components as the default and documents every client boundary',
     'src/features/bookings/complete-booking-action.tsx',
     'src/features/bookings/directory-screen.tsx',
     'src/features/clients/directory-screen.tsx',
+    'src/features/disputes/dispute-queue.tsx',
   ]);
   for (const file of ['session.ts', 'require-admin.ts', 'provider.ts']) {
     const source = await readFile(
