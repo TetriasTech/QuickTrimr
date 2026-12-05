@@ -5,20 +5,12 @@ import {
   adminReadClientDetailRequestSchema,
   adminReadClientDetailResponseSchema,
 } from '@quicktrimr/validation';
-import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 
-import { createAdminProvider } from '@/lib/auth/provider';
-import { requireAdmin } from '@/lib/auth/require-admin';
-
-async function customerReader() {
-  await requireAdmin();
-  const store = await cookies();
-  return createAdminProvider({ getAll: () => store.getAll() });
-}
+import { createVerifiedAdminReader } from '@/lib/auth/read-provider';
 
 export async function readClientDirectory(input: unknown) {
-  const provider = await customerReader();
+  const provider = await createVerifiedAdminReader();
   const parsed = adminListClientsRequestSchema.safeParse(input);
   if (!parsed.success) return { status: 'invalid' } as const;
 
@@ -46,7 +38,7 @@ export async function readClientDirectory(input: unknown) {
 export type DirectoryResult = Awaited<ReturnType<typeof readClientDirectory>>;
 
 export async function readClientDetail(input: unknown) {
-  const provider = await customerReader();
+  const provider = await createVerifiedAdminReader();
   const parsed = adminReadClientDetailRequestSchema.safeParse(input);
   if (!parsed.success) return { status: 'invalid' } as const;
 

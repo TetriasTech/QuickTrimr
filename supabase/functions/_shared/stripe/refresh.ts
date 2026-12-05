@@ -89,9 +89,11 @@ export function createConnectRefresher({
     const claim = claimSchema.parse(body);
     const identity = { p_account_id: claim.accountId, p_token: claim.token };
     try {
-      let state: RefreshStripeConnectStatusResponse;
+      let state: Awaited<ReturnType<ConnectStatusProvider['read']>>;
       try {
-        state = await provider.read(claim.accountId, claim.previouslyVerified);
+        state = await provider.read(claim.accountId, claim.previouslyVerified, {
+          includeRequirements: true,
+        });
       } catch {
         throw new ConnectProviderError();
       }

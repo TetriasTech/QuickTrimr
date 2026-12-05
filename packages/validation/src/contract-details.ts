@@ -830,6 +830,24 @@ export const CONTRACT_DETAILS = {
   ),
   'admin-update-barber-status': reliability,
   'admin-update-reliability-state': reliability,
+  'admin-list-barbers': user(
+    'P5-T03',
+    [a],
+    ['RULE-ADMIN-01', 'RULE-ADMIN-BARBER-DIRECTORY', 'CFG-ADMIN-BARBER-READS'],
+    'The authenticated admin_list_barbers RPC rechecks dashboard access, audits successful reads, and returns a bounded page. Search by literal case-insensitive name prefix or exact barber UUID and filter by verification and current effective reliability. Submit search as POST data.',
+  ),
+  'admin-read-barber-detail': user(
+    'P5-T03',
+    [a],
+    [
+      'RULE-ADMIN-01',
+      'RULE-ADMIN-BARBER-DETAIL',
+      'RULE-ADMIN-BARBER-CONNECT-REQUIREMENTS',
+      'CFG-ADMIN-BARBER-READS',
+    ],
+    'The authenticated admin_read_barber_detail RPC returns allowed profile, Connect and discovery summaries plus one audited history page. The default section is services. Reliability events page oldest first. Other sections page newest first. The Connect requirements snapshot is null until a verified sync and never contains raw provider fields.',
+    [notFound],
+  ),
   'admin-list-clients': user(
     'P5-T02',
     [a],

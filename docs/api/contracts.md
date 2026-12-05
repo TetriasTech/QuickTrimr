@@ -194,6 +194,52 @@ Request (decoded envelope only for Stripe):
 | 409 | `{"error":"refund_not_eligible"}` | Persisted booking/payment state does not permit this refund. |
 | 502 | `{"error":"stripe_unavailable"}` | Provider unavailable; do not report a money effect as successful. Reconcile unknown outcomes before retrying. |
 
+### admin-list-barbers
+
+Owner ticket: P5-T03. Caller: **user**. Roles: admin.
+
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-BARBER-DIRECTORY`, `CFG-ADMIN-BARBER-READS`.
+
+The authenticated admin_list_barbers RPC rechecks dashboard access, audits successful reads, and returns a bounded page. Search by literal case-insensitive name prefix or exact barber UUID and filter by verification and current effective reliability. Submit search as POST data.
+
+Shared request schema: `adminListBarbersRequestSchema`.
+Shared response schema: `adminListBarbersResponseSchema`.
+Exports: [packages/validation contracts](../../packages/validation/src/contracts/index.ts). Payload types are z.infer, not parallel interfaces.
+
+Request (decoded envelope only for Stripe):
+
+```json
+{
+  "search": "Example",
+  "verification": "verified",
+  "reliability": "restricted"
+}
+```
+
+200 response:
+
+```json
+{
+  "rows": [
+    {
+      "reference": "44444444-4444-4444-8444-444444444444",
+      "displayName": "Example Barber",
+      "joinedAt": "2026-11-02T00:00:00Z",
+      "verificationStatus": "verified",
+      "reliabilityLevel": "restricted"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+| Status | Error response | When |
+| --- | --- | --- |
+| 401 | `{"error":"unauthenticated"}` | Missing or invalid verified user JWT. |
+| 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
+| 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
+| 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+
 ### admin-list-bookings
 
 Owner ticket: P5-T04. Caller: **user**. Roles: admin.
@@ -286,6 +332,96 @@ Request (decoded envelope only for Stripe):
 | 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+
+### admin-read-barber-detail
+
+Owner ticket: P5-T03. Caller: **user**. Roles: admin.
+
+Rules: `RULE-ADMIN-01`, `RULE-ADMIN-BARBER-DETAIL`, `RULE-ADMIN-BARBER-CONNECT-REQUIREMENTS`, `CFG-ADMIN-BARBER-READS`.
+
+The authenticated admin_read_barber_detail RPC returns allowed profile, Connect and discovery summaries plus one audited history page. The default section is services. Reliability events page oldest first. Other sections page newest first. The Connect requirements snapshot is null until a verified sync and never contains raw provider fields.
+
+Shared request schema: `adminReadBarberDetailRequestSchema`.
+Shared response schema: `adminReadBarberDetailResponseSchema`.
+Exports: [packages/validation contracts](../../packages/validation/src/contracts/index.ts). Payload types are z.infer, not parallel interfaces.
+
+Request (decoded envelope only for Stripe):
+
+```json
+{
+  "barberId": "44444444-4444-4444-8444-444444444444",
+  "section": "reliability"
+}
+```
+
+200 response:
+
+```json
+{
+  "profile": {
+    "reference": "44444444-4444-4444-8444-444444444444",
+    "displayName": "Example Barber",
+    "joinedAt": "2026-11-02T00:00:00Z",
+    "verificationStatus": "requires_review",
+    "onboardingComplete": true,
+    "bio": "Mobile barber",
+    "yearsExperience": 5,
+    "publicArea": "Example Suburb",
+    "scheduledRadiusKm": 12
+  },
+  "connect": {
+    "linked": true,
+    "status": "requires_review",
+    "chargesEnabled": true,
+    "payoutsEnabled": false,
+    "requirements": {
+      "actionDue": [
+        "payout_setup"
+      ],
+      "underReview": []
+    },
+    "requirementsCheckedAt": "2026-11-02T00:00:00Z"
+  },
+  "standing": {
+    "level": "good_standing",
+    "automaticLevel": "good_standing",
+    "overrideLevel": null,
+    "overrideUntil": null,
+    "offenceCount": 0,
+    "cooldownUntil": null,
+    "reviewEligible": false,
+    "recoveryEligibleAt": null,
+    "nextChangeAt": null,
+    "requiresHumanReinstatement": false
+  },
+  "discoverability": {
+    "availableNow": {
+      "blockers": [
+        "connect_incomplete",
+        "no_live_session"
+      ],
+      "demoted": false
+    },
+    "scheduled": {
+      "blockers": [
+        "connect_incomplete"
+      ],
+      "demoted": false
+    }
+  },
+  "nextCursor": null,
+  "section": "reliability",
+  "rows": []
+}
+```
+
+| Status | Error response | When |
+| --- | --- | --- |
+| 401 | `{"error":"unauthenticated"}` | Missing or invalid verified user JWT. |
+| 403 | `{"error":"forbidden"}` | Caller lacks the required role, ownership or internal-service permission. |
+| 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
+| 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
+| 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 
 ### admin-read-client-detail
 

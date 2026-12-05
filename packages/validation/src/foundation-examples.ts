@@ -448,6 +448,74 @@ export const FOUNDATION_CONTRACT_EXAMPLES = {
   ),
   'admin-update-reliability-state': reliability,
   'admin-update-barber-status': reliability,
+  'admin-list-barbers': {
+    request: {
+      valid: {
+        search: 'Example',
+        verification: verificationStatusSchema.enum.verified,
+        reliability: reliabilityLevelSchema.enum.restricted,
+      },
+      invalid: [{ search: 42 }, { verification: 'unknown' }, { afterId: ID }],
+    },
+    response: side({
+      rows: [
+        {
+          reference: BARBER,
+          displayName: 'Example Barber',
+          joinedAt: AT,
+          verificationStatus: verificationStatusSchema.enum.verified,
+          reliabilityLevel: reliabilityLevelSchema.enum.restricted,
+        },
+      ],
+      nextCursor: null,
+    }),
+  },
+  'admin-read-barber-detail': example(
+    { barberId: BARBER, section: 'reliability' },
+    {
+      profile: {
+        reference: BARBER,
+        displayName: 'Example Barber',
+        joinedAt: AT,
+        verificationStatus: verificationStatusSchema.enum.requires_review,
+        onboardingComplete: true,
+        bio: 'Mobile barber',
+        yearsExperience: 5,
+        publicArea: 'Example Suburb',
+        scheduledRadiusKm: 12,
+      },
+      connect: {
+        linked: true,
+        status: verificationStatusSchema.enum.requires_review,
+        chargesEnabled: true,
+        payoutsEnabled: false,
+        requirements: { actionDue: ['payout_setup'], underReview: [] },
+        requirementsCheckedAt: AT,
+      },
+      standing: {
+        level: reliabilityLevelSchema.enum.good_standing,
+        automaticLevel: reliabilityLevelSchema.enum.good_standing,
+        overrideLevel: null,
+        overrideUntil: null,
+        offenceCount: 0,
+        cooldownUntil: null,
+        reviewEligible: false,
+        recoveryEligibleAt: null,
+        nextChangeAt: null,
+        requiresHumanReinstatement: false,
+      },
+      discoverability: {
+        availableNow: {
+          blockers: ['connect_incomplete', 'no_live_session'],
+          demoted: false,
+        },
+        scheduled: { blockers: ['connect_incomplete'], demoted: false },
+      },
+      section: 'reliability',
+      rows: [],
+      nextCursor: null,
+    },
+  ),
   'admin-list-clients': {
     request: {
       valid: { search: 'Example', setup: 'complete' },
