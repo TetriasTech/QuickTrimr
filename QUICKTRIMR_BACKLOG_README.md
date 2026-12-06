@@ -6581,7 +6581,7 @@ priority: High
 jiraKey: TRIMR-96
 dependsOn: [P0-D03, P0-T17, P5-T06, P5-T07]
 affects: []
-knowledgeBase: [ADR-009, RULE-DISPUTE-04, RULE-DISPUTE-05, RULE-ADMIN-03, RULE-ADMIN-DISPUTE-SETTLEMENT, RULE-ADMIN-REFUND-RECONCILIATION, RULE-CANCEL-07, RULE-PAY-11]
+knowledgeBase: [ADR-009, RULE-DISPUTE-04, RULE-DISPUTE-05, RULE-ADMIN-03, RULE-ADMIN-DISPUTE-SETTLEMENT, RULE-ADMIN-REFUND-RECONCILIATION, RULE-ADMIN-DISPUTE-PREVIEW-FEE, RULE-ADMIN-DISPUTE-CANCELLATION-DISPLAY, RULE-CANCEL-07, RULE-PAY-11]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin]
 ```
@@ -6598,13 +6598,19 @@ For an operational closure, collect the explicit financial outcome required by `
 
 **A financial impact summary before confirmation** — client refund, barber receives, platform retains, and what Stripe keeps — from the shared `packages/domain` functions.
 
-Distinguish a service-refund allocation (`RULE-PAY-11`) from the commission-free cancellation allocation (`RULE-CANCEL-07`). Show QuickTrimr's negative post-processing position when applicable, rather than labelling zero retained commission as zero cost; cover this distinction in the displayed-impact tests.
+Wait for verified fee evidence before enabling confirmation (`RULE-ADMIN-DISPUTE-PREVIEW-FEE`). Show a separately labelled, read-only cancellation breakdown on the existing booking detail (`RULE-ADMIN-DISPUTE-CANCELLATION-DISPLAY`). Show QuickTrimr's negative post-processing position when applicable and cover both allocation paths in the displayed-impact tests.
 
 `ConfirmDialog` from `P0-T17` with the impact in the body and the reason required.
 
 The refund input bounded by the captured amount, validated before submission and again at the API.
 
 Result state showing what was actually applied; a Stripe failure states plainly that nothing was changed.
+
+**Contract examples**
+
+- On an active dispute, the guarded resolution context can return `preview: { capturedCents: 4503, commissionCents: 900, refundedCents: 0, stripeFeeCents: 107 }`. A null fee prevents confirmation. A pending operation can be checked using its original stored approval. Only the approving admin can replay it.
+- The guarded booking cancellation read can return `{ status: "succeeded", capturedCents: 4503, commissionCents: 900, refundCents: 3378, stripeFeeCents: 107 }`. The existing detail displays 1125 cents of inconvenience entitlement, zero retained commission and a net platform position of -107 cents.
+- Confirmation sends the reviewed intent to `admin-resolve-dispute`; use the `P5-T07` contract for the verified receipt, pending, failed and conflict results.
 
 **Acceptance criteria**
 
