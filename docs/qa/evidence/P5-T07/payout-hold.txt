@@ -1,0 +1,2 @@
+PASS Private refund storage rejects API reads and writes, and only the service worker can claim or finish work
+PASS Parallel payout attempt acquired booking and payment locks while Stripe was blocked, and the durable refund hold rejected the payout

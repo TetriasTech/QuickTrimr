@@ -1,0 +1,2 @@
+PASS Rollback-only success fact released the original cancellation allocation at zero commission and blocked a stale worker replay
+PASS Failed cancellation refund required explicit approval for the original amount and remained held when Stripe rejected the replacement

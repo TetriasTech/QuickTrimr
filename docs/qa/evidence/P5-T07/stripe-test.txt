@@ -1,0 +1,8 @@
+PASS Stripe asynchronous failure fixture initially settled
+PASS Direct API denies unpermitted roles, malformed reasons, forged fields and stale or excessive amounts
+PASS Six concurrent requests and later replay created exactly one Stripe refund and one resolution
+Synthetic dashboard payment: https://dashboard.stripe.com/test/payments/pi_3UjWnmJHIzfhdSDq1uWrFVUN
+PASS All approved dispute outcomes apply the exact authorised disposition
+PASS Standalone and cumulative cancellation refunds preserve the approved allocation and payment bounds
+PASS Simulated disconnect leaves the dispute, booking, payment and earning unresolved
+PASS Signed replay settled pending work, restored unpaid holds after late failure, preserved a queued earning, and held a Stripe-rejected replacement for review
