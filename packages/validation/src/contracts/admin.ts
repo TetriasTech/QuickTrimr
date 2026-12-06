@@ -1,5 +1,6 @@
 import {
   ADMIN_OVERVIEW_ATTENTION_KINDS,
+  ADMIN_REFUND_OPERATION_STATE,
   DISPUTE_STATUS_VALUE,
   EARNING_STATUS_VALUE,
 } from '@quicktrimr/shared';
@@ -15,6 +16,7 @@ import {
   paymentStatusSchema,
   payoutStatusSchema,
   postgresUuidSchema,
+  postgresIntegerCentsSchema,
   reliabilityLevelSchema,
   timestampSchema,
 } from '../primitives.ts';
@@ -68,66 +70,87 @@ function orderedRange(
       message: 'Must not precede from',
     });
 }
-// P5-T07 permits a bounded admin-selected refund INTENT, not a trusted amount.
-// Strict parsing rejects other server fields; the server independently checks
-// admin, snapshots, cumulative refunds, remaining capture and deterministic keys.
+// The reviewed total is a freshness check, never a source of settled amounts.
+const refundReview = {
+  reason: z.string().trim().min(1),
+  reviewedRefundedCents: postgresIntegerCentsSchema,
+  replacesOperationId: postgresUuidSchema.optional(),
+};
+const positiveRefundCents = postgresIntegerCentsSchema.refine(
+  (cents) => cents > 0,
+);
+const fullOrBarber = z.union([
+  z.literal(DISPUTE_STATUS_VALUE.RESOLVED_CLIENT_REFUND),
+  z.literal(DISPUTE_STATUS_VALUE.RESOLVED_BARBER_PAID),
+]);
+const partial = z.literal(DISPUTE_STATUS_VALUE.RESOLVED_PARTIAL_REFUND);
+const operational = z.literal(DISPUTE_STATUS_VALUE.RESOLVED_OPERATIONAL);
+const disputeIntent = { disputeId: postgresUuidSchema, ...refundReview };
+
 export const adminResolveDisputeRequestSchema = z.discriminatedUnion(
   'outcome',
   [
+    z.strictObject({ ...disputeIntent, outcome: fullOrBarber }),
     z.strictObject({
-      disputeId: postgresUuidSchema,
-      outcome: z.literal(DISPUTE_STATUS_VALUE.RESOLVED_PARTIAL_REFUND),
-      refundCents: integerCentsSchema,
-      reason: reasonSchema,
+      ...disputeIntent,
+      outcome: partial,
+      refundCents: positiveRefundCents,
     }),
-    z.strictObject({
-      disputeId: postgresUuidSchema,
-      outcome: z.union([
-        z.literal(DISPUTE_STATUS_VALUE.RESOLVED_CLIENT_REFUND),
-        z.literal(DISPUTE_STATUS_VALUE.RESOLVED_BARBER_PAID),
-        z.literal(DISPUTE_STATUS_VALUE.RESOLVED_OPERATIONAL),
-      ]),
-      reason: reasonSchema,
-    }),
+    z.discriminatedUnion('financialOutcome', [
+      z.strictObject({
+        ...disputeIntent,
+        outcome: operational,
+        financialOutcome: fullOrBarber,
+      }),
+      z.strictObject({
+        ...disputeIntent,
+        outcome: operational,
+        financialOutcome: partial,
+        refundCents: positiveRefundCents,
+      }),
+    ]),
   ],
 );
 export type AdminResolveDisputeRequest = z.infer<
   typeof adminResolveDisputeRequestSchema
 >;
+const operationAmounts = {
+  operationId: postgresUuidSchema,
+  bookingId: postgresUuidSchema,
+  bookingStatus: bookingStatusSchema,
+  refundCents: integerCentsSchema,
+  refundedCents: integerCentsSchema,
+  capturedCents: integerCentsSchema,
+  barberNetCents: integerCentsSchema,
+  platformRetainedCents: integerCentsSchema,
+  retainedProcessingFeeCents: integerCentsSchema,
+  platformAfterProcessingCents: z.number().int(),
+  earningStatus: earningStatusSchema,
+  auditLogId: postgresUuidSchema,
+};
+const financialOutcomeSchema = z.union([fullOrBarber, partial]);
 export const adminResolveDisputeResponseSchema = z
   .strictObject({
+    ...operationAmounts,
     disputeId: postgresUuidSchema,
-    status: z.union([
-      z.literal(DISPUTE_STATUS_VALUE.RESOLVED_PARTIAL_REFUND),
-      z.literal(DISPUTE_STATUS_VALUE.RESOLVED_CLIENT_REFUND),
-      z.literal(DISPUTE_STATUS_VALUE.RESOLVED_BARBER_PAID),
-      z.literal(DISPUTE_STATUS_VALUE.RESOLVED_OPERATIONAL),
-    ]),
-    refundCents: integerCentsSchema,
-    barberNetCents: integerCentsSchema,
-    platformRetainedCents: integerCentsSchema,
-    capturedCents: integerCentsSchema,
-    earningStatus: earningStatusSchema,
-    auditLogId: postgresUuidSchema,
+    status: z.union([financialOutcomeSchema, operational]),
+    financialOutcome: financialOutcomeSchema,
+    resolvedAt: timestampSchema,
   })
   .superRefine((value, context) => {
+    const expectedEarning =
+      value.financialOutcome === DISPUTE_STATUS_VALUE.RESOLVED_CLIENT_REFUND
+        ? EARNING_STATUS_VALUE.REVERSED
+        : EARNING_STATUS_VALUE.AVAILABLE;
     if (
-      value.status === DISPUTE_STATUS_VALUE.RESOLVED_CLIENT_REFUND &&
-      value.earningStatus !== EARNING_STATUS_VALUE.REVERSED
+      value.earningStatus !== expectedEarning ||
+      (value.status !== DISPUTE_STATUS_VALUE.RESOLVED_OPERATIONAL &&
+        value.status !== value.financialOutcome)
     )
       context.addIssue({
         code: 'custom',
         path: ['earningStatus'],
-        message: 'A full client refund reverses the earning',
-      });
-    if (
-      value.status === DISPUTE_STATUS_VALUE.RESOLVED_BARBER_PAID &&
-      value.earningStatus !== EARNING_STATUS_VALUE.AVAILABLE
-    )
-      context.addIssue({
-        code: 'custom',
-        path: ['earningStatus'],
-        message: 'A barber-paid resolution releases the eligible earning',
+        message: 'Resolution receipt is inconsistent',
       });
   });
 export type AdminResolveDisputeResponse = z.infer<
@@ -136,23 +159,25 @@ export type AdminResolveDisputeResponse = z.infer<
 
 export const adminIssueRefundRequestSchema = z.strictObject({
   bookingId: postgresUuidSchema,
-  refundCents: integerCentsSchema,
-  reason: reasonSchema,
+  refundCents: positiveRefundCents,
+  ...refundReview,
 });
 export type AdminIssueRefundRequest = z.infer<
   typeof adminIssueRefundRequestSchema
 >;
 export const adminIssueRefundResponseSchema = z.strictObject({
-  bookingId: postgresUuidSchema,
-  refundId: nonEmptyStringSchema,
-  refundCents: integerCentsSchema,
-  capturedCents: integerCentsSchema,
+  ...operationAmounts,
+  refundId: z.string().regex(/^re_[A-Za-z0-9]+$/),
   remainingRefundableCents: integerCentsSchema,
-  auditLogId: postgresUuidSchema,
 });
 export type AdminIssueRefundResponse = z.infer<
   typeof adminIssueRefundResponseSchema
 >;
+
+export const adminRefundPendingResponseSchema = z.strictObject({
+  operationId: postgresUuidSchema,
+  refundStatus: z.literal(ADMIN_REFUND_OPERATION_STATE.PENDING),
+});
 
 export const adminUpdateReliabilityStateRequestSchema = requestObject({
   barberId: postgresUuidSchema,

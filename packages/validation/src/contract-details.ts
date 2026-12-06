@@ -864,28 +864,70 @@ export const CONTRACT_DETAILS = {
   'admin-resolve-dispute': user(
     'P5-T07',
     [a],
-    ['RULE-DISPUTE-04', 'RULE-DISPUTE-05', 'RULE-PAY-11', 'RULE-CANCEL-07'],
-    'refundCents is allowed ONLY as bounded admin partial-refund intent, never trusted financial truth. Server validates remaining capture/cumulative refunds/snapshots, calculates allocation, applies state consistently and audits. Full refund reverses earning; failed refund leaves dispute open. Operational outcome still requires the documented eligible resolution; no hidden money defaults.',
+    [
+      'RULE-ADMIN-DISPUTE-SETTLEMENT',
+      'RULE-ADMIN-REFUND-RECONCILIATION',
+      'RULE-PAY-11',
+      'RULE-REVIEW-06',
+    ],
+    'An active admin dashboard session is required. The reviewed refunded total is compared to the saved payment. Operational closure requires financialOutcome. A pending or uncertain refund returns HTTP 202 with operationId and refundStatus pending. Replay the same confirmation to read that operation. Replace a verified failed refund only by explicitly referencing its operationId.',
     [
       error(
         409,
         'dispute_already_resolved',
         'Dispute is already resolved; read authoritative state.',
       ),
+      error(
+        409,
+        'refund_review_changed',
+        'The saved refunded total changed. Review the current booking again.',
+      ),
+      error(
+        409,
+        'refund_not_eligible',
+        'The captured payment or held earning is ineligible.',
+      ),
+      error(
+        409,
+        'refund_requires_review',
+        'The provider outcome or current booking requires manual review.',
+      ),
+      notFound,
       unavailable,
     ],
   ),
   'admin-issue-refund': user(
     'P5-T07',
     [a],
-    ['RULE-ADMIN-03', 'RULE-PAY-11', 'RULE-CANCEL-07'],
-    'Mandatory reason and bounded refund INTENT. Server validates remaining capture/cumulative refunds and selects correct allocation from original snapshots. No new client refund endpoint, client-selected charged amount or key.',
+    [
+      'RULE-ADMIN-03',
+      'RULE-ADMIN-REFUND-ELIGIBILITY',
+      'RULE-ADMIN-REFUND-RECONCILIATION',
+      'RULE-PAY-11',
+      'RULE-CANCEL-07',
+    ],
+    'A verified dashboard admin submits an intent and the reviewed refunded total. The server checks current captures, refund totals, earning eligibility and the allocation basis. Pending or uncertain results return HTTP 202 with operationId and refundStatus pending. An approved failed cancellation replacement references the original cancellation booking ID or the last failed replacement operation.',
     [
       notFound,
       error(
         409,
         'refund_not_eligible',
         'Persisted booking/payment state does not permit this refund.',
+      ),
+      error(
+        409,
+        'refund_review_changed',
+        'The saved refunded total changed. Review the current booking again.',
+      ),
+      error(
+        409,
+        'refund_requires_review',
+        'The provider outcome or current booking requires manual review.',
+      ),
+      error(
+        409,
+        'invalid_status_transition',
+        'Stored capture evidence is unavailable.',
       ),
       unavailable,
     ],

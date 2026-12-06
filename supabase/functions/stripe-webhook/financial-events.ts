@@ -213,6 +213,12 @@ export function createFinancialProvider(key: string, platformId: string) {
             ...(refund.metadata?.quicktrimr_cancellation_id
               ? { cancellation_id: refund.metadata.quicktrimr_cancellation_id }
               : {}),
+            ...(refund.metadata?.quicktrimr_admin_operation_id
+              ? {
+                  admin_operation_id:
+                    refund.metadata.quicktrimr_admin_operation_id,
+                }
+              : {}),
           };
         }),
       };

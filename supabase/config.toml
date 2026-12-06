@@ -172,6 +172,12 @@ verify_jwt = true
 [functions.cancel-booking]
 verify_jwt = true
 
+[functions.admin-resolve-dispute]
+verify_jwt = true
+
+[functions.admin-issue-refund]
+verify_jwt = true
+
 [functions.admin-update-reliability-state]
 verify_jwt = true
 

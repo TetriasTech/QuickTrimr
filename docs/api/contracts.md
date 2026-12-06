@@ -246,9 +246,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P5-T07. Caller: **user**. Roles: admin.
 
-Rules: `RULE-ADMIN-03`, `RULE-PAY-11`, `RULE-CANCEL-07`.
+Rules: `RULE-ADMIN-03`, `RULE-ADMIN-REFUND-ELIGIBILITY`, `RULE-ADMIN-REFUND-RECONCILIATION`, `RULE-PAY-11`, `RULE-CANCEL-07`.
 
-Mandatory reason and bounded refund INTENT. Server validates remaining capture/cumulative refunds and selects correct allocation from original snapshots. No new client refund endpoint, client-selected charged amount or key.
+A verified dashboard admin submits an intent and the reviewed refunded total. The server checks current captures, refund totals, earning eligibility and the allocation basis. Pending or uncertain results return HTTP 202 with operationId and refundStatus pending. An approved failed cancellation replacement references the original cancellation booking ID or the last failed replacement operation.
 
 Shared request schema: `adminIssueRefundRequestSchema`.
 Shared response schema: `adminIssueRefundResponseSchema`.
@@ -260,7 +260,8 @@ Request (decoded envelope only for Stripe):
 {
   "bookingId": "33333333-3333-4333-8333-333333333333",
   "refundCents": 2000,
-  "reason": "Agreed service refund."
+  "reason": "Agreed service refund.",
+  "reviewedRefundedCents": 0
 }
 ```
 
@@ -268,12 +269,20 @@ Request (decoded envelope only for Stripe):
 
 ```json
 {
+  "operationId": "55555555-5555-4555-8555-555555555555",
   "bookingId": "33333333-3333-4333-8333-333333333333",
-  "refundId": "re_synthetic_example",
+  "bookingStatus": "completed",
   "refundCents": 2000,
+  "refundedCents": 2000,
   "capturedCents": 4500,
-  "remainingRefundableCents": 2500,
-  "auditLogId": "11111111-1111-4111-8111-111111111111"
+  "barberNetCents": 2000,
+  "platformRetainedCents": 500,
+  "retainedProcessingFeeCents": 107,
+  "platformAfterProcessingCents": 393,
+  "earningStatus": "available",
+  "auditLogId": "11111111-1111-4111-8111-111111111111",
+  "refundId": "re_synthetic",
+  "remainingRefundableCents": 2500
 }
 ```
 
@@ -285,6 +294,9 @@ Request (decoded envelope only for Stripe):
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
 | 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 | 409 | `{"error":"refund_not_eligible"}` | Persisted booking/payment state does not permit this refund. |
+| 409 | `{"error":"refund_review_changed"}` | The saved refunded total changed. Review the current booking again. |
+| 409 | `{"error":"refund_requires_review"}` | The provider outcome or current booking requires manual review. |
+| 409 | `{"error":"invalid_status_transition"}` | Stored capture evidence is unavailable. |
 | 502 | `{"error":"stripe_unavailable"}` | Provider unavailable; do not report a money effect as successful. Reconcile unknown outcomes before retrying. |
 
 ### admin-list-barbers
@@ -658,9 +670,9 @@ Request (decoded envelope only for Stripe):
 
 Owner ticket: P5-T07. Caller: **user**. Roles: admin.
 
-Rules: `RULE-DISPUTE-04`, `RULE-DISPUTE-05`, `RULE-PAY-11`, `RULE-CANCEL-07`.
+Rules: `RULE-ADMIN-DISPUTE-SETTLEMENT`, `RULE-ADMIN-REFUND-RECONCILIATION`, `RULE-PAY-11`, `RULE-REVIEW-06`.
 
-refundCents is allowed ONLY as bounded admin partial-refund intent, never trusted financial truth. Server validates remaining capture/cumulative refunds/snapshots, calculates allocation, applies state consistently and audits. Full refund reverses earning; failed refund leaves dispute open. Operational outcome still requires the documented eligible resolution; no hidden money defaults.
+An active admin dashboard session is required. The reviewed refunded total is compared to the saved payment. Operational closure requires financialOutcome. A pending or uncertain refund returns HTTP 202 with operationId and refundStatus pending. Replay the same confirmation to read that operation. Replace a verified failed refund only by explicitly referencing its operationId.
 
 Shared request schema: `adminResolveDisputeRequestSchema`.
 Shared response schema: `adminResolveDisputeResponseSchema`.
@@ -671,9 +683,10 @@ Request (decoded envelope only for Stripe):
 ```json
 {
   "disputeId": "11111111-1111-4111-8111-111111111111",
+  "reason": "Service partially delivered; agreed by both parties.",
+  "reviewedRefundedCents": 0,
   "outcome": "resolved_partial_refund",
-  "refundCents": 2000,
-  "reason": "Service partially delivered; agreed by both parties."
+  "refundCents": 2000
 }
 ```
 
@@ -681,14 +694,22 @@ Request (decoded envelope only for Stripe):
 
 ```json
 {
-  "disputeId": "11111111-1111-4111-8111-111111111111",
-  "status": "resolved_partial_refund",
+  "operationId": "55555555-5555-4555-8555-555555555555",
+  "bookingId": "33333333-3333-4333-8333-333333333333",
+  "bookingStatus": "admin_resolved",
   "refundCents": 2000,
+  "refundedCents": 2000,
+  "capturedCents": 4500,
   "barberNetCents": 2000,
   "platformRetainedCents": 500,
-  "capturedCents": 4500,
+  "retainedProcessingFeeCents": 107,
+  "platformAfterProcessingCents": 393,
   "earningStatus": "available",
-  "auditLogId": "11111111-1111-4111-8111-111111111111"
+  "auditLogId": "11111111-1111-4111-8111-111111111111",
+  "disputeId": "11111111-1111-4111-8111-111111111111",
+  "status": "resolved_partial_refund",
+  "financialOutcome": "resolved_partial_refund",
+  "resolvedAt": "2026-11-02T00:00:00Z"
 }
 ```
 
@@ -699,6 +720,10 @@ Request (decoded envelope only for Stripe):
 | 422 | `{"error":"validation_failed","fields":{"_request":"Invalid request or server-side business validation"}}` | Malformed input or server-side business validation failed; fields identifies invalid inputs. |
 | 500 | `{"error":"internal_error"}` | Unexpected failure; safe error only, no internals or provider payload. |
 | 409 | `{"error":"dispute_already_resolved"}` | Dispute is already resolved; read authoritative state. |
+| 409 | `{"error":"refund_review_changed"}` | The saved refunded total changed. Review the current booking again. |
+| 409 | `{"error":"refund_not_eligible"}` | The captured payment or held earning is ineligible. |
+| 409 | `{"error":"refund_requires_review"}` | The provider outcome or current booking requires manual review. |
+| 404 | `{"error":"not_found"}` | Requested entity is missing or not accessible; never expose another user’s record. |
 | 502 | `{"error":"stripe_unavailable"}` | Provider unavailable; do not report a money effect as successful. Reconcile unknown outcomes before retrying. |
 
 ### admin-update-barber-status
