@@ -20,6 +20,7 @@ export default async function BookingDetailPage({
       <BookingDetail
         detail={result.detail}
         hasCursor={Boolean(result.cursor)}
+        cancellationImpact={result.cancellationImpact}
       />
     );
   return (

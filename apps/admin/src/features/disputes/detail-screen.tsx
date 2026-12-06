@@ -12,6 +12,9 @@ import {
   BookingRecordSections,
 } from '@/features/bookings/detail-screen';
 
+import { ResolveDisputeAction } from './resolve-dispute-action';
+
+import type { ResolutionView } from './resolution-context';
 import type { AdminGetDisputeDetailResponse as Detail } from '@quicktrimr/validation';
 
 export function DisputeQueueLink() {
@@ -26,9 +29,11 @@ export function DisputeQueueLink() {
 export function DisputeDetail({
   detail,
   hasCursor,
+  resolution,
 }: {
   detail: Detail;
   hasCursor: boolean;
+  resolution?: ResolutionView | null;
 }) {
   const { dispute, bookingRecord, latestPayment } = detail;
   const category = dispute.reasonCategory?.replaceAll('_', ' ');
@@ -72,6 +77,13 @@ export function DisputeDetail({
           </p>
         </div>
       </DetailPanel>
+      {resolution !== undefined && (
+        <ResolveDisputeAction
+          key={JSON.stringify([dispute.disputeId, resolution])}
+          disputeId={dispute.disputeId}
+          context={resolution}
+        />
+      )}
       <BookingRecordPanels
         detail={bookingRecord}
         customerName={dispute.customer.displayName}

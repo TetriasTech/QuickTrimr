@@ -20,9 +20,13 @@ import {
   BookingFacts,
   bookingTypeLabel,
 } from './booking-presentation';
+import { CancellationBreakdown } from './cancellation-impact';
 import { CompleteBookingAction } from './complete-booking-action';
 
-import type { AdminGetBookingDetailResponse as Detail } from '@quicktrimr/validation';
+import type {
+  AdminCancellationImpact,
+  AdminGetBookingDetailResponse as Detail,
+} from '@quicktrimr/validation';
 import type { ReactNode } from 'react';
 
 const sections = {
@@ -232,9 +236,11 @@ function participantLink(href: string, id: string, name?: string | null) {
 export function BookingDetail({
   detail,
   hasCursor,
+  cancellationImpact,
 }: {
   detail: Detail;
   hasCursor: boolean;
+  cancellationImpact?: AdminCancellationImpact | null | undefined;
 }) {
   const { booking, earning } = detail;
   return (
@@ -256,7 +262,10 @@ export function BookingDetail({
           </div>
         }
       />
-      <BookingRecordPanels detail={detail} />
+      <BookingRecordPanels
+        detail={detail}
+        cancellationImpact={cancellationImpact}
+      />
       <BookingRecordSections
         detail={detail}
         hasCursor={hasCursor}
@@ -272,10 +281,12 @@ export function BookingRecordPanels({
   detail,
   customerName,
   barberName,
+  cancellationImpact,
 }: {
   detail: Detail;
   customerName?: string | null;
   barberName?: string | null;
+  cancellationImpact?: AdminCancellationImpact | null | undefined;
 }) {
   const { booking, request, earning, cancellation } = detail;
   return (
@@ -426,6 +437,15 @@ export function BookingRecordPanels({
           ) : (
             <p className="text-sm text-muted-foreground">
               No cancellation terms recorded.
+            </p>
+          )}
+          {cancellationImpact && (
+            <CancellationBreakdown impact={cancellationImpact} />
+          )}
+          {cancellationImpact === null && (
+            <p role="alert" className="mt-4 text-sm text-muted-foreground">
+              The cancellation financial breakdown is unavailable. Refresh the
+              booking to try again.
             </p>
           )}
         </DetailPanel>

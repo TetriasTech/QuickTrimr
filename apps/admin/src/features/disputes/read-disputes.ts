@@ -10,6 +10,8 @@ import { notFound, redirect } from 'next/navigation';
 
 import { createVerifiedAdminReader } from '@/lib/auth/read-provider';
 
+import { readResolutionContext } from './resolution-context';
+
 export async function readDisputeQueue(input: unknown) {
   const provider = await createVerifiedAdminReader();
   const parsed = adminListDisputesRequestSchema.safeParse(input);
@@ -53,5 +55,11 @@ export async function readDisputeDetail(input: unknown) {
 
   const detail = adminGetDisputeDetailResponseSchema.safeParse(result.data);
   if (!detail.success) return { status: 'unavailable' } as const;
-  return { status: 'ready', detail: detail.data, cursor } as const;
+  const context = await readResolutionContext(provider, disputeId);
+  const resolution = context && {
+    disputeStatus: context.disputeStatus,
+    preview: context.preview,
+    operation: context.operation,
+  };
+  return { status: 'ready', detail: detail.data, cursor, resolution } as const;
 }
