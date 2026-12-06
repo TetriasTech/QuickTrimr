@@ -419,9 +419,13 @@ test('refund outcomes and monetary responses reject invalid cents/statuses', () 
   const fullRefund = {
     ...resolution,
     status: DISPUTE_STATUS_VALUE.RESOLVED_CLIENT_REFUND,
+    financialOutcome: DISPUTE_STATUS_VALUE.RESOLVED_CLIENT_REFUND,
+    bookingStatus: BOOKING_STATUS_VALUE.REFUNDED,
     refundCents: 4500,
+    refundedCents: 4500,
     barberNetCents: 0,
     platformRetainedCents: 0,
+    platformAfterProcessingCents: -107,
   };
   assert.equal(accept('admin-resolve-dispute', 'response', fullRefund), false);
   assert.equal(

@@ -71,3 +71,34 @@ test('rejects fractional or impossible cents and preserves unknown fees', () => 
   );
   assert.equal(earningAllocation(snapshot).platformAfterProcessingCents, null);
 });
+
+test('admin follow-ups allocate cumulative service and cancellation refunds', () => {
+  const snapshot = {
+    grossCents: 4503,
+    originalCommissionCents: 900,
+    retainedProcessingFeeCents: 188,
+  };
+  const service = earningAllocation({
+    ...snapshot,
+    refundedCents: 2001 + 501,
+    cancellation: false,
+  });
+  assert.equal(service.commissionCents, 399);
+  assert.equal(service.barberNetCents, 1602);
+  assert.equal(
+    service.refundedCents +
+      service.barberNetCents +
+      service.platformAfterProcessingCents +
+      188,
+    4503,
+  );
+
+  const cancellation = earningAllocation({
+    ...snapshot,
+    refundedCents: cancellationRefundCents(4503, 75) + 500,
+    cancellation: true,
+  });
+  assert.equal(cancellation.commissionCents, 0);
+  assert.equal(cancellation.barberNetCents, 625);
+  assert.equal(cancellation.platformAfterProcessingCents, -188);
+});

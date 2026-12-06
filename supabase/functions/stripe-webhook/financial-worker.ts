@@ -20,12 +20,14 @@ export function createFinancialWorker({
   supabaseUrl,
   serviceRoleKey,
   provider,
+  sweepAdminRefunds,
   fetcher = fetch,
   log = console,
 }: {
   supabaseUrl: string;
   serviceRoleKey: string;
   provider: FinancialProvider;
+  sweepAdminRefunds?: (authorization: string) => Promise<number>;
   fetcher?: typeof fetch;
   log?: Pick<Console, 'error'>;
 }) {
@@ -73,7 +75,10 @@ export function createFinancialWorker({
         return json({ error: 'forbidden' }, 403);
       if (!result.ok) throw new Error('Unable to claim webhook sweep.');
       const batch = sweepSchema.nullable().parse(await result.json());
-      if (!batch) return json({ processed: 0 }, 200);
+      if (!batch) {
+        await sweepAdminRefunds?.(authorization);
+        return json({ processed: 0 }, 200);
+      }
       let processed = 0;
       for (
         let offset = 0;
@@ -122,6 +127,7 @@ export function createFinancialWorker({
         p_lease: batch.lease,
       });
       if (!released.ok) throw new Error('Unable to finish webhook sweep.');
+      await sweepAdminRefunds?.(authorization);
       return json({ processed }, 200);
     } catch {
       log.error('stripe_webhook.sweep_failed');

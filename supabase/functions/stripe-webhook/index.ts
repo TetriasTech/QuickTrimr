@@ -1,3 +1,5 @@
+import { createAdminFinancialWorkflow } from '../_shared/stripe/admin-financial-handler.ts';
+import { createAdminRefundProvider } from '../_shared/stripe/admin-refund.ts';
 import { createConnectStatusProvider } from '../_shared/stripe/connect-status.ts';
 import { createConnectRefresher } from '../_shared/stripe/refresh.ts';
 
@@ -14,6 +16,12 @@ const supabaseUrl = requiredEnv('SUPABASE_URL');
 const platformAccountId = requiredEnv('STRIPE_CONNECT_SANDBOX_ACCOUNT_ID');
 const serviceRoleKey = requiredEnv('SUPABASE_SERVICE_ROLE_KEY');
 const stripeKey = requiredEnv('STRIPE_SECRET_KEY');
+const adminFinancial = createAdminFinancialWorkflow({
+  supabaseUrl,
+  serviceRoleKey,
+  anonKey: requiredEnv('SUPABASE_ANON_KEY'),
+  provider: createAdminRefundProvider(stripeKey, platformAccountId),
+});
 const refresh = createConnectRefresher({
   supabaseUrl,
   serviceRoleKey,
@@ -29,6 +37,7 @@ Deno.serve(
       supabaseUrl,
       serviceRoleKey,
       provider: createFinancialProvider(stripeKey, platformAccountId),
+      sweepAdminRefunds: adminFinancial.sweep,
     }),
     secrets: [
       requiredEnv('STRIPE_WEBHOOK_SECRET'),

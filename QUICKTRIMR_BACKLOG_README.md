@@ -6468,7 +6468,7 @@ priority: Highest
 jiraKey: TRIMR-95
 dependsOn: [P0-D02, P0-D03, P0-D08, P3-T07, P4-T12, P5-T06]
 affects: [P5-T08]
-knowledgeBase: [ADR-009, ADR-013, RULE-ADMIN-01, RULE-ADMIN-03, RULE-DISPUTE-04, RULE-DISPUTE-05, RULE-DISPUTE-06, RULE-CANCEL-05, RULE-CANCEL-07, RULE-EARN-02, RULE-EARN-03, RULE-PAY-04, RULE-PAY-11, RULE-REVIEW-06, ENUM-DISPUTE-STATUS, ENUM-EARNING-STATUS]
+knowledgeBase: [ADR-009, ADR-010, ADR-013, RULE-ADMIN-01, RULE-ADMIN-03, RULE-ADMIN-DISPUTE-SETTLEMENT, RULE-ADMIN-REFUND-ELIGIBILITY, RULE-ADMIN-REFUND-RECONCILIATION, RULE-DISPUTE-04, RULE-DISPUTE-05, RULE-DISPUTE-06, RULE-CANCEL-05, RULE-CANCEL-07, RULE-CANCEL-09, RULE-EARN-02, RULE-EARN-03, RULE-PAY-04, RULE-PAY-06, RULE-PAY-09, RULE-PAY-11, RULE-PAY-16, RULE-REVIEW-06, ENUM-DISPUTE-STATUS, ENUM-EARNING-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin, backend, stripe, security]
 ```
@@ -6481,15 +6481,17 @@ The admin path that resolves a disputed earning or refunds a captured payment; o
 
 **Scope**
 
-`admin-resolve-dispute` supporting the outcomes in `ENUM-DISPUTE-STATUS`: full client refund, partial client refund, barber paid, and a recorded operational outcome.
+`admin-resolve-dispute` supports full client refund, partial client refund, barber paid, and operational closure with an explicit financial decision under `RULE-ADMIN-DISPUTE-SETTLEMENT`.
+
+`admin-issue-refund` accepts a verified admin's standalone refund intent on an eligible captured booking under `RULE-ADMIN-REFUND-ELIGIBILITY`.
 
 Admin role verified server-side; a mandatory reason (`RULE-DISPUTE-04`).
 
 Refund amounts calculated server-side from the booking snapshot (`RULE-CANCEL-05`), using the same `packages/domain` functions as `P3-T07`. **An admin-supplied amount is bounded** by what was actually captured — an admin cannot refund more than was taken. For service refunds, apply `RULE-PAY-11`'s proportional commission reversal from original snapshots and cumulative refunds; barber-paid retains the normal split. Cancellation/inconvenience allocations instead follow `RULE-CANCEL-07`: zero commission and only the adjusted inconvenience entitlement, never an additional service earning. QuickTrimr absorbs retained processing fees in both cases. Further refunds must account for amounts already refunded and the existing adjusted entitlement, not recompute from today's config or pay the original service net again.
 
-**All state changes in one transaction**, with the Stripe call outside any lock (`RULE-PAY-09`) and the result applied conditionally. If the Stripe refund fails, nothing is marked resolved.
+Persist the authorised operation and payout hold before contacting Stripe. Commit the verified result and related state in one transaction under `RULE-ADMIN-REFUND-RECONCILIATION`. Leave the case active while Stripe is pending or uncertain. Apply the approved correction if Stripe later reverses a reported success.
 
-Idempotent on a server-derived key from the dispute id (`RULE-PAY-04`).
+Idempotent on the server-reserved operation (`RULE-PAY-04`). Reuse the same operation on duplicate calls. A new refund intent must match the reviewed cumulative refunded total. A replacement must explicitly reference its verified failed predecessor.
 
 Earning updated: `reversed` on a full refund, adjusted on a partial, `available` when the barber is paid.
 
@@ -6502,12 +6504,18 @@ For a first 2000-cent service refund on a 4500-cent capture with 900-cent origin
 ```jsonc
 // request
 { "disputeId": "f77c...", "outcome": "resolved_partial_refund",
-  "refundCents": 2000, "reason": "Service partially delivered; agreed by both parties." }
+  "refundCents": 2000, "reviewedRefundedCents": 0, "reason": "Agreed partial service refund." }
 
 // 200
-{ "disputeId": "f77c...", "status": "resolved_partial_refund",
-  "refundCents": 2000, "barberNetCents": 2000, "platformRetainedCents": 500,
-  "capturedCents": 4500, "earningStatus": "available", "auditLogId": "al99..." }
+{ "operationId": "ab12...", "disputeId": "f77c...", "bookingId": "9a02...",
+  "status": "resolved_partial_refund", "financialOutcome": "resolved_partial_refund",
+  "bookingStatus": "admin_resolved", "refundCents": 2000, "refundedCents": 2000,
+  "barberNetCents": 2000, "platformRetainedCents": 500, "retainedProcessingFeeCents": 107,
+  "platformAfterProcessingCents": 393, "capturedCents": 4500, "earningStatus": "available",
+  "resolvedAt": "2026-12-06T04:00:00Z", "auditLogId": "al99..." }
+
+// 202 — reconciling the same authorised Stripe operation
+{ "operationId": "ab12...", "refundStatus": "pending" }
 
 // 422 — refund exceeds what was captured
 { "error": "validation_failed",
@@ -6517,7 +6525,25 @@ For a first 2000-cent service refund on a 4500-cent capture with 900-cent origin
 { "error": "dispute_already_resolved" }
 
 // 502 — Stripe failed; nothing was marked resolved
-{ "error": "stripe_unavailable" }
+{ "error": "stripe_unavailable", "fields": { "operationId": "ab12..." } }
+```
+
+**Contract example** — `admin-issue-refund`
+
+```jsonc
+// request — the amount is an intent validated against remaining capture
+{ "bookingId": "33333333-3333-4333-8333-333333333333", "refundCents": 2000, "reviewedRefundedCents": 0,
+  "reason": "Agreed service refund." }
+
+// 200 — verified settlement of the first refund on a 4500-cent capture
+{ "bookingId": "33333333-3333-4333-8333-333333333333", "operationId": "ab12...",
+  "refundId": "re_synthetic", "bookingStatus": "completed", "earningStatus": "available",
+  "refundCents": 2000, "refundedCents": 2000, "capturedCents": 4500, "remainingRefundableCents": 2500,
+  "barberNetCents": 2000, "platformRetainedCents": 500, "retainedProcessingFeeCents": 107,
+  "platformAfterProcessingCents": 393, "auditLogId": "11111111-1111-4111-8111-111111111111" }
+
+// 409 — the stored booking or payment is ineligible
+{ "error": "refund_not_eligible" }
 ```
 
 **Acceptance criteria**
@@ -6539,7 +6565,7 @@ For a first 2000-cent service refund on a 4500-cent capture with 900-cent origin
 
 **Out of scope** — the UI (`P5-T08`); Stripe-initiated chargebacks, which arrive via `P3-T03`.
 
-**Sync notes** — shares refund maths with `P3-T07`. Both must use the same domain functions or an admin refund and a client cancellation will compute different numbers from the same booking.
+**Sync notes** — reuse the domain allocation and existing cancellation obligations from `P3-T07`. `P3-T03` reconciles provider changes and `P3-T10` and `P3-T11` enforce payout holds and preserve payout history. `P4-T14` and `P4-T15` consume the durable resolution and its server time. `P5-T08` and `P5-T09` consume the verified receipt, pending state and review result.
 
 ---
 
@@ -6555,7 +6581,7 @@ priority: High
 jiraKey: TRIMR-96
 dependsOn: [P0-D03, P0-T17, P5-T06, P5-T07]
 affects: []
-knowledgeBase: [ADR-009, RULE-DISPUTE-04, RULE-DISPUTE-05, RULE-ADMIN-03, RULE-CANCEL-07, RULE-PAY-11]
+knowledgeBase: [ADR-009, RULE-DISPUTE-04, RULE-DISPUTE-05, RULE-ADMIN-03, RULE-ADMIN-DISPUTE-SETTLEMENT, RULE-ADMIN-REFUND-RECONCILIATION, RULE-CANCEL-07, RULE-PAY-11]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin]
 ```
@@ -6567,6 +6593,8 @@ An admin resolving a dispute is moving real money in a way that cannot be undone
 **Scope**
 
 A resolution action on the dispute detail: outcome selection, a refund amount for the partial case, and a mandatory reason.
+
+For an operational closure, collect the explicit financial outcome required by `RULE-ADMIN-DISPUTE-SETTLEMENT`. Pass the reviewed refunded total. An HTTP 202 receipt is an in-progress operation. Show that state and reuse the original confirmation when checking the result. A later correction uses the current case and payment state.
 
 **A financial impact summary before confirmation** — client refund, barber receives, platform retains, and what Stripe keeps — from the shared `packages/domain` functions.
 
