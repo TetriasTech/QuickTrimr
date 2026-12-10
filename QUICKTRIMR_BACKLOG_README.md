@@ -6706,7 +6706,7 @@ priority: Medium
 jiraKey: TRIMR-98
 dependsOn: [P0-D05, P0-T17, P3-T10, P3-T11, P5-T09]
 affects: []
-knowledgeBase: [ADR-009, ROLE-ADMIN, RULE-ADMIN-01, RULE-EARN-05, RULE-EARN-06, RULE-EARN-07, RULE-PAY-10, ENUM-PAYOUT-STATUS, ENUM-EARNING-STATUS]
+knowledgeBase: [ADR-009, ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-PAYOUT-READS, RULE-ADMIN-PAYOUT-ATTENTION, CFG-ADMIN-OVERVIEW, RULE-EARN-05, RULE-EARN-06, RULE-EARN-07, RULE-PAY-10, ENUM-PAYOUT-STATUS, ENUM-EARNING-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin, stripe]
 ```
@@ -6730,6 +6730,12 @@ Batch totals reconciling against item totals, shown together so a discrepancy is
 Read-only. Retry behaviour follows `P0-D05` and is owned by `P3-T11`; no manual transfer is triggered from this screen.
 
 No bank account details or Stripe secrets — safe transfer/payout references and corrective guidance are enough. Bank-detail correction stays in the secure Stripe flow; this screen never edits a payout destination.
+
+**Contract examples**
+
+- `admin_list_payout_batches` with `{p_status: "failed", p_from: "2026-12-01", p_to: "2026-12-11"}` returns `{rows, from, to, nextCursor}`. Each row carries the batch reference, scheduled cutoff when recorded, current status and recorded queued total when available.
+- `admin_list_payout_attention` returns separately paged `items` and `holds` with the relevant processing evidence and server evaluation time. The holds page uses barber references and exposes no fabricated batch or provider identifier.
+- `admin_get_payout_record` with `{p_kind: "batch", p_reference: "10000000-0000-4000-8000-000000000001"}` returns the batch summary, queue and item totals and a bounded item page. `item` reads expose the selected obligation's independently paged earnings, attempts or history. `hold` reads link the selected barber's unqueued balance to currently qualifying earnings. Every read requires the verified dashboard session.
 
 **Acceptance criteria**
 
