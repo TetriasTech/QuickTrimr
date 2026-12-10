@@ -1,0 +1,17 @@
+$ node scripts/db/verify-admin-auth-live.mjs --payouts
+PASS Payout admin list, attention and detail APIs deny non-admin, anonymous and service calls without payout data
+PASS Batch history uses Sydney dates, bounded pages, exact statuses and safe legacy cut-off fallback
+PASS Entitlement and recorded batch totals reconcile visibly; fees stay separate and funded pending payout is not labelled paid
+PASS Cross-batch late failure, unresolved attempt and first account hold remain visible with age, deadlines, notices and conditional retry guidance
+PASS Signed-in dashboard shows reconciled totals, saved payout corrections, booking and earning links, loading, empty and error states
+Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.
+
+Additional checks completed successfully:
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm format:check
+pnpm check:client-env
+node scripts/api/contracts.mjs --check
+node scripts/jira/generate-indexes.mjs --check
+git diff --check

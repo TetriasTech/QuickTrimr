@@ -33,6 +33,10 @@ import {
   assertOverviewDenied,
   verifyAdminOverview,
 } from './admin-overview-checks.mjs';
+import {
+  assertPayoutAdminDenied,
+  verifyAdminPayouts,
+} from './admin-payout-checks.mjs';
 import { apiJson, assertRawBody } from './api-test-helpers.mjs';
 import { localStatus } from './local-api.mjs';
 
@@ -42,6 +46,7 @@ const withClients = process.argv.slice(2).includes('--clients');
 const withBarbers = process.argv.slice(2).includes('--barbers');
 const withBookings = process.argv.slice(2).includes('--bookings');
 const withFinancial = process.argv.slice(2).includes('--financial');
+const withPayouts = process.argv.slice(2).includes('--payouts');
 const withDisputes = process.argv.slice(2).includes('--disputes');
 const withBookingOverride = process.argv
   .slice(2)
@@ -160,6 +165,14 @@ async function assertDenied(cookie, expected, redirect) {
       '/payments/earnings',
       '/payments/earnings/' + absentCustomer,
     );
+  if (withPayouts)
+    paths.push(
+      '/payouts',
+      '/payouts/attention',
+      '/payouts/batches/' + absentCustomer,
+      '/payouts/items/' + absentCustomer,
+      '/payouts/holds/' + absentCustomer,
+    );
   if (withDisputes) paths.push('/disputes', '/disputes/' + absentCustomer);
   for (const path of paths)
     await assertPageDenied(path, cookie, expected, redirect);
@@ -180,7 +193,7 @@ async function assertPageDenied(path, cookie, expected, redirect) {
     );
     assert.ok(
       !unsafeBody.test(body) &&
-        !/Customer directory|Customer history|Barber directory|Barber history|Booking record|Booking directory|Dispute record|Dispute queue|Payment record|Earning record|Totals for all matching records|displayName|onboardingComplete/.test(
+        !/Customer directory|Customer history|Barber directory|Barber history|Booking record|Booking directory|Dispute record|Dispute queue|Payment record|Earning record|Totals for all matching records|Payout batches|Payouts needing attention|displayName|onboardingComplete/.test(
           body,
         ),
       'Denied response contains protected data.',
@@ -334,6 +347,14 @@ try {
     await assertOverviewDenied(overview, status.SERVICE_ROLE_KEY);
   }
 
+  if (withPayouts) {
+    for (const token of [...nonAdminTokens, undefined, status.SERVICE_ROLE_KEY])
+      await assertPayoutAdminDenied(readRpc, token, absentCustomer);
+    console.log(
+      'PASS Payout admin list, attention and detail APIs deny non-admin, anonymous and service calls without payout data',
+    );
+  }
+
   if (withFinancial) {
     for (const token of [...nonAdminTokens, undefined, status.SERVICE_ROLE_KEY])
       await assertFinancialReadsDenied(readRpc, token, absentCustomer);
@@ -400,12 +421,14 @@ try {
   let overrideBookingId = absentCustomer;
   let protectedDisputeId = absentCustomer;
   let financialId = absentCustomer;
+  let payoutId = absentCustomer;
   if (
     withOverview ||
     withClients ||
     withBarbers ||
     withBookings ||
     withFinancial ||
+    withPayouts ||
     withBookingOverride ||
     withDisputes
   ) {
@@ -477,6 +500,17 @@ try {
         barber,
         admin,
       });
+    if (withPayouts)
+      payoutId = await verifyAdminPayouts({
+        page,
+        rpc: readRpc,
+        token: data.session.access_token,
+        localSql,
+        client,
+        barber,
+        admin,
+        newBarber: () => fixture('barber'),
+      });
     if (withDisputes)
       protectedDisputeId = await verifyAdminDisputes({
         page,
@@ -506,6 +540,12 @@ try {
       readRpc,
       (await providerLogin(admin)).token,
       financialId,
+    );
+  if (withPayouts)
+    await assertPayoutAdminDenied(
+      readRpc,
+      (await providerLogin(admin)).token,
+      payoutId,
     );
   const signedOut = await audit(admin.id);
   assertRawBody(
