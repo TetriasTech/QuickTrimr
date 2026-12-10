@@ -866,4 +866,22 @@ async function verifyPayoutHold() {
 if (process.argv.includes('--cancellation-replacement'))
   await verifyCancellationReplacement();
 else if (process.argv.includes('--payout-hold')) await verifyPayoutHold();
-else await verifyResolutions();
+else if (process.argv.includes('--dashboard')) {
+  const { verifyAdminResolutionDashboard } =
+    await import('./admin-resolution-ui-check.mjs');
+  await verifyAdminResolutionDashboard({
+    stack,
+    users,
+    tokens,
+    chargeFixture,
+    observation,
+    state,
+    sql,
+    rpc,
+    resolveDispute,
+    provider,
+    stripe,
+    waitProvider,
+    artifacts: process.argv[process.argv.indexOf('--dashboard') + 1],
+  });
+} else await verifyResolutions();

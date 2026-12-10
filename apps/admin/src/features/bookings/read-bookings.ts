@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  adminCancellationImpactSchema,
   adminGetBookingDetailRequestSchema,
   adminGetBookingDetailResponseSchema,
   adminListBookingsRequestSchema,
@@ -79,5 +80,20 @@ export async function readBookingDetail(input: unknown) {
 
   const detail = adminGetBookingDetailResponseSchema.safeParse(result.data);
   if (!detail.success) return { status: 'unavailable' } as const;
-  return { status: 'ready', detail: detail.data, cursor } as const;
+  let cancellationImpact;
+  if (detail.data.cancellation) {
+    const response = await provider.rpc('admin_booking_cancellation_impact', {
+      p_booking_id: bookingId,
+    });
+    if (response.status === 401 || response.error?.code === '42501')
+      redirect('/login?reason=expired');
+    const impact = adminCancellationImpactSchema.safeParse(response.data);
+    cancellationImpact = impact.success && !response.error ? impact.data : null;
+  }
+  return {
+    status: 'ready',
+    detail: detail.data,
+    cursor,
+    cancellationImpact,
+  } as const;
 }

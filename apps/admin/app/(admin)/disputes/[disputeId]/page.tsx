@@ -22,6 +22,7 @@ export default async function DisputeDetailPage({
       <DisputeDetail
         detail={result.detail}
         hasCursor={Boolean(result.cursor)}
+        resolution={result.resolution}
       />
     );
   }
