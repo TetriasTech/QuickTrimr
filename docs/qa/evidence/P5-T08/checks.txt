@@ -1,0 +1,7 @@
+PASS Direct API denies customer, barber, anonymous and service calls; normal financial read omits the saved approval reason
+PASS An unverified fee blocks confirmation and the UI offers a refresh
+PASS All four outcomes show exact preview and receipt amounts; reason and bounds enforced; two clicks created at most one Stripe refund each
+Synthetic duplicate-check payment: https://dashboard.stripe.com/test/payments/pi_3Ul77SJHIzfhdSDq016MIMT0
+PASS A resolved-case conflict exposes the existing receipt on refresh
+PASS The booking detail displays the real cancellation allocation, zero commission and a negative net platform amount
+PASS Pending approval survived reload and settled once; confirmed Stripe failure left the case open and amounts unchanged

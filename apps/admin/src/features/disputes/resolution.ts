@@ -59,4 +59,3 @@ export function resolutionImpact(
     platformNetCents: allocation.platformAfterProcessingCents,
   };
 }
-export type FinancialImpact = NonNullable<ReturnType<typeof resolutionImpact>>;
