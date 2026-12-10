@@ -7676,18 +7676,40 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `ADR-007` | `P0-T01`, `P0-T02`, `P0-T04`, `P0-T06`, `P0-T07`, `P0-T08`, `P0-T13`, `P0-T14`, `P0-T16`, `P0-T17`, `P6-T10` |
 | `ADR-008` | `P0-D06`, `P0-T03`, `P0-T09`, `P0-T10`, `P0-T12`, `P0-T20`, `P1-T05`, `P1-T06`, `P2-T01`, `P2-T04`, `P2-T07`, `P2-T08`, `P2-T10`, `P4-T05` |
 | `ADR-009` | `P0-D02`, `P0-D03`, `P0-T10`, `P0-T12`, `P0-T17`, `P1-T11`, `P2-T08`, `P2-T12`, `P3-T01`, `P3-T02`, `P3-T04`, `P3-T07`, `P3-T10`, `P5-T07`, `P5-T08`, `P5-T09`, `P5-T10` |
-| `ADR-010` | `P0-T06`, `P0-T10`, `P0-T12`, `P2-T12`, `P3-T02`, `P3-T06`, `P4-T01`, `P4-T02`, `P4-T03`, `P4-T04`, `P4-T07`, `P4-T09`, `P4-T12`, `P5-T04`, `P5-T05` |
-| `ADR-011` | `P0-D07`, `P0-T08`, `P2-T03`, `P2-T15`, `P3-T02`, `P3-T03`, `P3-T11`, `P3-T12`, `P4-T05`, `P4-T11`, `P6-T02` |
+| `ADR-010` | `P0-T06`, `P0-T10`, `P0-T12`, `P2-T12`, `P3-T02`, `P3-T06`, `P4-T01`, `P4-T02`, `P4-T03`, `P4-T04`, `P4-T07`, `P4-T09`, `P4-T12`, `P5-T04`, `P5-T05`, `P5-T07` |
+| `ADR-011` | `P0-D07`, `P0-T08`, `P2-T03`, `P2-T15`, `P3-T02`, `P3-T03`, `P3-T11`, `P3-T12`, `P4-T05`, `P4-T07`, `P4-T11`, `P6-T02` |
 | `ADR-012` | `P0-T05` |
-| `ADR-013` | `P0-T05`, `P0-T10`, `P0-T11`, `P0-T12`, `P0-T17`, `P1-T02`, `P1-T03`, `P1-T07`, `P1-T09`, `P1-T10`, `P1-T11`, `P2-T03`, `P2-T08`, `P2-T12`, `P2-T13`, `P2-T15`, `P3-T01`, `P3-T02`, `P3-T03`, `P3-T04`, `P3-T07`, `P3-T10`, `P3-T11`, `P3-T12`, `P4-T03`, `P4-T04`, `P4-T07`, `P4-T09`, `P4-T11`, `P4-T12`, `P4-T14`, `P5-T02`, `P5-T05`, `P5-T07`, `P5-T11`, `P5-T12`, `P5-T13`, `P6-T05`, `P6-T11` |
+| `ADR-013` | `P0-T05`, `P0-T10`, `P0-T11`, `P0-T12`, `P0-T17`, `P1-T02`, `P1-T03`, `P1-T07`, `P1-T09`, `P1-T10`, `P1-T11`, `P2-T03`, `P2-T08`, `P2-T12`, `P2-T13`, `P2-T15`, `P3-T01`, `P3-T02`, `P3-T03`, `P3-T04`, `P3-T07`, `P3-T10`, `P3-T11`, `P3-T12`, `P4-T03`, `P4-T04`, `P4-T07`, `P4-T09`, `P4-T11`, `P4-T12`, `P4-T14`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T05`, `P5-T06`, `P5-T07`, `P5-T11`, `P5-T12`, `P5-T13`, `P6-T05`, `P6-T11` |
 | `ADR-014` | `P0-T19` |
 | `RULE-ADDRESS-01` | `P1-T05` |
 | `RULE-ADDRESS-02` | `P1-T05`, `P2-T08` |
-| `RULE-ADMIN-01` | `P0-T05`, `P0-T07`, `P0-T08`, `P0-T11`, `P0-T16`, `P0-T17`, `P1-T02`, `P1-T10`, `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T05`, `P5-T06`, `P5-T07`, `P5-T09`, `P5-T10`, `P5-T11`, `P5-T12`, `P5-T13`, `P6-T06`, `P6-T07`, `P6-T08`, `P6-T11`, `P7-T02` |
+| `RULE-ADMIN-01` | `P0-T05`, `P0-T07`, `P0-T08`, `P0-T11`, `P0-T16`, `P0-T17`, `P1-T02`, `P1-T10`, `P4-T12`, `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T05`, `P5-T06`, `P5-T07`, `P5-T09`, `P5-T10`, `P5-T11`, `P5-T12`, `P5-T13`, `P6-T06`, `P6-T07`, `P6-T08`, `P6-T11`, `P7-T02` |
 | `RULE-ADMIN-02` | `P5-T05`, `P6-T08` |
 | `RULE-ADMIN-03` | `P5-T07`, `P5-T08` |
-| `RULE-ADMIN-04` | `P0-T08`, `P0-T17`, `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T06`, `P5-T09` |
+| `RULE-ADMIN-04` | `P0-T08`, `P0-T17`, `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T06`, `P5-T09`, `P5-T11` |
+| `RULE-ADMIN-BARBER-CONNECT-REQUIREMENTS` | `P5-T03` |
+| `RULE-ADMIN-BARBER-DETAIL` | `P5-T03` |
+| `RULE-ADMIN-BARBER-DIRECTORY` | `P5-T03` |
 | `RULE-ADMIN-BARBER-STATUS-ALIAS` | `P0-T08`, `P5-T13` |
+| `RULE-ADMIN-BOOKING-DETAIL` | `P5-T04`, `P5-T06` |
+| `RULE-ADMIN-BOOKING-DIRECTORY` | `P5-T04` |
+| `RULE-ADMIN-BOOKING-OVERRIDE` | `P5-T05` |
+| `RULE-ADMIN-CLIENT-DETAIL` | `P5-T02` |
+| `RULE-ADMIN-CLIENT-DIRECTORY` | `P5-T02` |
+| `RULE-ADMIN-DISPUTE-CANCELLATION-DISPLAY` | `P5-T08` |
+| `RULE-ADMIN-DISPUTE-DETAIL` | `P5-T06` |
+| `RULE-ADMIN-DISPUTE-PREVIEW-FEE` | `P5-T08` |
+| `RULE-ADMIN-DISPUTE-QUEUE` | `P5-T06` |
+| `RULE-ADMIN-DISPUTE-SETTLEMENT` | `P5-T07`, `P5-T08` |
+| `RULE-ADMIN-FINANCIAL-INCOMPLETE-TOTALS` | `P5-T09` |
+| `RULE-ADMIN-FINANCIAL-LIST-BOUNDS` | `P5-T09` |
+| `RULE-ADMIN-OVERVIEW-01` | `P5-T01` |
+| `RULE-ADMIN-OVERVIEW-02` | `P5-T01` |
+| `RULE-ADMIN-PAYOUT-ATTENTION` | `P5-T10` |
+| `RULE-ADMIN-PAYOUT-READS` | `P5-T10` |
+| `RULE-ADMIN-REFUND-ELIGIBILITY` | `P5-T07` |
+| `RULE-ADMIN-REFUND-RECONCILIATION` | `P5-T07`, `P5-T08` |
+| `RULE-ADMIN-SERVICE-CATEGORY-READS` | `P5-T11` |
 | `RULE-API-CONTRACT-FOUNDATION` | `P0-T08` |
 | `RULE-AVAIL-01` | `P0-T10`, `P2-T01`, `P2-T02` |
 | `RULE-AVAIL-02` | `P2-T01`, `P2-T02` |
@@ -7700,9 +7722,11 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-AVAIL-09` | `P2-T11`, `P2-T12` |
 | `RULE-BARBER-BOOKING-DETAILS-01` | `P4-T02`, `P4-T04` |
 | `RULE-BARBER-BOOKING-VIEWS-01` | `P4-T02` |
+| `RULE-BARBER-GALLERY-01` | `P1-T06`, `P1-T12` |
 | `RULE-BARBER-INBOX-01` | `P2-T10`, `P2-T11` |
 | `RULE-BARBER-PHOTO-01` | `P1-T06`, `P1-T12` |
 | `RULE-BARBER-SERVICE-AREA-01` | `P1-T06` |
+| `RULE-BARBER-SERVICE-PHOTO-01` | `P1-T11`, `P1-T12` |
 | `RULE-CANCEL-01` | `P0-D03`, `P3-T07`, `P3-T08` |
 | `RULE-CANCEL-02` | `P0-D03`, `P3-T07`, `P3-T08`, `P3-T09` |
 | `RULE-CANCEL-03` | `P0-D03`, `P3-T07`, `P3-T08` |
@@ -7711,14 +7735,19 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-CANCEL-06` | `P3-T08`, `P3-T09` |
 | `RULE-CANCEL-07` | `P0-D03`, `P2-T08`, `P2-T09`, `P3-T04`, `P3-T05`, `P3-T07`, `P3-T08`, `P3-T09`, `P3-T10`, `P5-T07`, `P5-T08`, `P5-T09`, `P6-T06`, `P6-T07` |
 | `RULE-CANCEL-08` | `P3-T07`, `P3-T08`, `P3-T09`, `P4-T01`, `P4-T02` |
-| `RULE-CANCEL-09` | `P3-T07`, `P3-T08`, `P3-T09` |
+| `RULE-CANCEL-09` | `P3-T07`, `P3-T08`, `P3-T09`, `P5-T07` |
 | `RULE-CANCEL-10` | `P3-T09`, `P4-T02` |
 | `RULE-CLIENT-BOOKING-VIEWS-01` | `P4-T01` |
 | `RULE-COMPLETE-01` | `P4-T07` |
 | `RULE-COMPLETE-02` | `P4-T07`, `P4-T08`, `P4-T09`, `P4-T10`, `P4-T11` |
 | `RULE-COMPLETE-03` | `P4-T09`, `P4-T10` |
-| `RULE-COMPLETE-04` | `P4-T10`, `P4-T11`, `P6-T06`, `P6-T07` |
+| `RULE-COMPLETE-04` | `P4-T09`, `P4-T10`, `P4-T11`, `P5-T05`, `P6-T06`, `P6-T07` |
 | `RULE-COMPLETE-05` | `P4-T11` |
+| `RULE-COMPLETE-06` | `P4-T09`, `P4-T10`, `P4-T11`, `P4-T12`, `P5-T05` |
+| `RULE-COMPLETE-07` | `P4-T09`, `P4-T11`, `P4-T12` |
+| `RULE-COMPLETE-08` | `P4-T10`, `P4-T13` |
+| `RULE-COMPLETE-09` | `P4-T11` |
+| `RULE-COMPLETE-10` | `P4-T11`, `P6-T02` |
 | `RULE-CONNECT-STATUS-01` | `P1-T08`, `P1-T09` |
 | `RULE-COPY-01` | `P1-T08`, `P2-T02`, `P2-T09`, `P2-T14`, `P3-T02`, `P3-T05`, `P3-T08`, `P3-T09`, `P4-T01`, `P4-T02`, `P4-T04`, `P4-T06`, `P4-T08`, `P4-T10`, `P4-T13`, `P6-T02`, `P6-T04`, `P6-T11`, `P7-T01`, `P7-T02` |
 | `RULE-DEV-CI` | `P0-T04` |
@@ -7731,23 +7760,27 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-DISCOVERY-05` | `P0-D06`, `P1-T06`, `P1-T12`, `P2-T01`, `P2-T04`, `P2-T06`, `P2-T07`, `P4-T05`, `P4-T06` |
 | `RULE-DISCOVERY-06` | `P2-T04`, `P2-T05`, `P2-T06`, `P2-T07`, `P2-T09` |
 | `RULE-DISCOVERY-07` | `P2-T07` |
+| `RULE-DISCOVERY-08` | `P1-T12`, `P2-T04` |
 | `RULE-DISPUTE-01` | `P4-T09`, `P4-T12`, `P4-T13`, `P5-T06` |
 | `RULE-DISPUTE-02` | `P4-T09`, `P4-T12`, `P5-T06` |
-| `RULE-DISPUTE-03` | `P4-T12`, `P4-T13` |
-| `RULE-DISPUTE-04` | `P5-T07`, `P5-T08`, `P6-T08` |
+| `RULE-DISPUTE-03` | `P4-T09`, `P4-T12`, `P4-T13` |
+| `RULE-DISPUTE-04` | `P4-T13`, `P5-T07`, `P5-T08`, `P6-T08` |
 | `RULE-DISPUTE-05` | `P5-T07`, `P5-T08` |
-| `RULE-DISPUTE-06` | `P4-T12`, `P5-T07` |
+| `RULE-DISPUTE-06` | `P4-T09`, `P4-T12`, `P5-T07` |
+| `RULE-DISPUTE-07` | `P4-T12` |
+| `RULE-DISPUTE-08` | `P4-T12`, `P5-T01`, `P5-T06`, `P6-T02` |
+| `RULE-DISPUTE-09` | `P4-T13` |
 | `RULE-EARN-01` | `P0-D02`, `P0-T10`, `P3-T04`, `P3-T07` |
-| `RULE-EARN-02` | `P0-D03`, `P3-T04`, `P3-T05`, `P3-T07`, `P3-T10`, `P3-T11`, `P4-T07`, `P4-T08`, `P4-T09`, `P4-T11`, `P5-T05`, `P5-T07` |
-| `RULE-EARN-03` | `P0-D03`, `P3-T04`, `P3-T07`, `P3-T10`, `P3-T11`, `P4-T09`, `P4-T11`, `P4-T12`, `P5-T06`, `P5-T07`, `P6-T07` |
-| `RULE-EARN-04` | `P0-D05`, `P3-T05`, `P3-T10`, `P3-T11`, `P4-T08`, `P6-T02`, `P6-T06`, `P7-T01` |
+| `RULE-EARN-02` | `P0-D03`, `P3-T04`, `P3-T05`, `P3-T07`, `P3-T10`, `P3-T11`, `P4-T07`, `P4-T08`, `P4-T09`, `P4-T10`, `P4-T11`, `P5-T05`, `P5-T07` |
+| `RULE-EARN-03` | `P0-D03`, `P3-T04`, `P3-T07`, `P3-T10`, `P3-T11`, `P4-T07`, `P4-T09`, `P4-T11`, `P4-T12`, `P5-T05`, `P5-T06`, `P5-T07`, `P6-T07` |
+| `RULE-EARN-04` | `P0-D05`, `P3-T05`, `P3-T10`, `P3-T11`, `P4-T08`, `P4-T10`, `P6-T02`, `P6-T06`, `P7-T01` |
 | `RULE-EARN-05` | `P0-D05`, `P0-T18`, `P3-T03`, `P3-T05`, `P3-T10`, `P3-T11`, `P5-T10` |
 | `RULE-EARN-06` | `P0-D05`, `P3-T03`, `P3-T10`, `P3-T11`, `P5-T10`, `P6-T07` |
 | `RULE-EARN-07` | `P0-D05`, `P0-T10`, `P0-T18`, `P1-T07`, `P3-T03`, `P3-T05`, `P3-T10`, `P3-T11`, `P5-T10`, `P6-T02` |
 | `RULE-ETA-01` | `P4-T04` |
 | `RULE-ETA-02` | `P0-D06`, `P0-T03`, `P0-T20`, `P4-T05`, `P6-T09`, `P6-T10`, `P6-T11` |
 | `RULE-ETA-03` | `P0-D06`, `P4-T05`, `P4-T06` |
-| `RULE-ETA-04` | `P0-D06`, `P4-T05`, `P4-T06` |
+| `RULE-ETA-04` | `P0-D06`, `P4-T05`, `P4-T06`, `P4-T07` |
 | `RULE-ETA-05` | `P4-T04`, `P4-T05`, `P4-T06` |
 | `RULE-ETA-06` | `P4-T03`, `P4-T04`, `P6-T02` |
 | `RULE-ETA-07` | `P4-T03`, `P4-T04`, `P4-T05` |
@@ -7755,14 +7788,17 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-ETA-09` | `P4-T05`, `P4-T06` |
 | `RULE-ETA-10` | `P4-T05`, `P4-T06` |
 | `RULE-NOTIF-01` | `P3-T11`, `P6-T02` |
-| `RULE-NOTIF-02` | `P3-T02`, `P4-T03`, `P6-T01`, `P6-T02`, `P6-T03`, `P6-T04`, `P6-T05` |
-| `RULE-NOTIF-03` | `P3-T11`, `P6-T01`, `P6-T02` |
+| `RULE-NOTIF-02` | `P3-T02`, `P4-T03`, `P4-T12`, `P6-T01`, `P6-T02`, `P6-T03`, `P6-T04`, `P6-T05` |
+| `RULE-NOTIF-03` | `P3-T11`, `P4-T07`, `P4-T12`, `P6-T01`, `P6-T02` |
 | `RULE-NOTIF-04` | `P6-T02` |
+| `RULE-NOTIF-05` | `P6-T02` |
 | `RULE-ONBOARD-01` | `P0-T11`, `P1-T01`, `P1-T03` |
 | `RULE-ONBOARD-02` | `P1-T04`, `P1-T05` |
-| `RULE-ONBOARD-03` | `P1-T06` |
+| `RULE-ONBOARD-03` | `P1-T06`, `P1-T08` |
 | `RULE-ONBOARD-04` | `P0-T18`, `P1-T07`, `P1-T08`, `P1-T09`, `P1-T11`, `P1-T12`, `P2-T02`, `P2-T04`, `P2-T08`, `P3-T11`, `P5-T03`, `P7-T01` |
 | `RULE-ONBOARD-05` | `P0-T11`, `P1-T06`, `P1-T12`, `P2-T06` |
+| `RULE-ONBOARD-PRIVACY` | `P1-T01`, `P6-T10` |
+| `RULE-ONBOARD-TERMS` | `P1-T01`, `P1-T03` |
 | `RULE-OPS-AVAIL-WORKER-TEST` | `P2-T03` |
 | `RULE-OPS-DEV-PLACEHOLDERS` | `P0-T18`, `P0-T20` |
 | `RULE-OPS-GOOGLE-DEV-DEFERRAL` | `P0-T18`, `P0-T20`, `P2-T07`, `P4-T05`, `P6-T09`, `P6-T11` |
@@ -7775,17 +7811,17 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-PAY-03` | `P3-T02`, `P3-T06` |
 | `RULE-PAY-04` | `P3-T01`, `P3-T02`, `P3-T11`, `P5-T07`, `P6-T07` |
 | `RULE-PAY-05` | `P3-T02`, `P3-T06`, `P5-T04`, `P6-T07` |
-| `RULE-PAY-06` | `P3-T01`, `P3-T02`, `P3-T03`, `P3-T11` |
+| `RULE-PAY-06` | `P3-T01`, `P3-T02`, `P3-T03`, `P3-T11`, `P5-T07` |
 | `RULE-PAY-07` | `P0-T08`, `P0-T18`, `P1-T09`, `P3-T03`, `P6-T09`, `P6-T11` |
 | `RULE-PAY-08` | `P0-D02`, `P3-T01`, `P3-T04`, `P5-T09` |
-| `RULE-PAY-09` | `P3-T01`, `P3-T02`, `P3-T11` |
+| `RULE-PAY-09` | `P3-T01`, `P3-T02`, `P3-T11`, `P5-T07` |
 | `RULE-PAY-10` | `P0-T03`, `P0-T18`, `P1-T07`, `P1-T09`, `P3-T01`, `P3-T03`, `P5-T09`, `P5-T10`, `P6-T03`, `P6-T05`, `P6-T09`, `P6-T10`, `P6-T11` |
 | `RULE-PAY-11` | `P0-D02`, `P0-D03`, `P0-T12`, `P2-T08`, `P3-T01`, `P3-T02`, `P3-T04`, `P3-T07`, `P5-T07`, `P5-T08`, `P5-T09` |
 | `RULE-PAY-12` | `P0-T18`, `P3-T01`, `P3-T02` |
 | `RULE-PAY-13` | `P0-T18`, `P3-T02`, `P6-T06`, `P6-T07` |
 | `RULE-PAY-14` | `P3-T01`, `P3-T06` |
 | `RULE-PAY-15` | `P3-T02`, `P3-T06`, `P6-T02` |
-| `RULE-PAY-16` | `P3-T03`, `P3-T04`, `P3-T07`, `P3-T10`, `P3-T11`, `P5-T09` |
+| `RULE-PAY-16` | `P3-T03`, `P3-T04`, `P3-T07`, `P3-T10`, `P3-T11`, `P4-T09`, `P5-T05`, `P5-T07`, `P5-T09` |
 | `RULE-PAY-17` | `P3-T06`, `P4-T01` |
 | `RULE-RELY-01` | `P0-D04`, `P0-T10`, `P3-T09`, `P3-T12`, `P5-T03`, `P5-T13` |
 | `RULE-RELY-02` | `P0-D04`, `P3-T09`, `P3-T12`, `P5-T13` |
@@ -7805,8 +7841,12 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-REVIEW-02` | `P0-D08`, `P0-T10`, `P4-T14`, `P4-T15` |
 | `RULE-REVIEW-03` | `P4-T14`, `P4-T15` |
 | `RULE-REVIEW-04` | `P1-T12`, `P4-T14`, `P5-T12` |
-| `RULE-REVIEW-05` | `P4-T14`, `P5-T12` |
+| `RULE-REVIEW-05` | `P4-T14`, `P4-T15`, `P5-T12` |
 | `RULE-REVIEW-06` | `P0-D08`, `P4-T14`, `P4-T15`, `P5-T07` |
+| `RULE-REVIEW-07` | `P4-T14`, `P4-T15` |
+| `RULE-REVIEW-08` | `P4-T15` |
+| `RULE-REVIEW-09` | `P4-T14`, `P4-T15` |
+| `RULE-REVIEW-10` | `P4-T14`, `P4-T15` |
 | `RULE-SCHED-01` | `P0-D08`, `P2-T08` |
 | `RULE-SCHED-02` | `P0-D08`, `P2-T09`, `P2-T11`, `P2-T15` |
 | `RULE-SCHED-03` | `P2-T08` |
@@ -7818,7 +7858,13 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-SERVICE-05` | `P0-D01`, `P0-T12`, `P1-T10`, `P1-T11`, `P2-T04`, `P2-T08`, `P5-T11` |
 | `RULE-SERVICE-06` | `P1-T10`, `P1-T11`, `P2-T04`, `P2-T08`, `P5-T11` |
 | `CFG-ACCEPTED-PAYMENT-RECOVERY-WINDOW` | `P3-T06` |
+| `CFG-ADMIN-BARBER-READS` | `P5-T03` |
+| `CFG-ADMIN-BOOKING-READS` | `P5-T04`, `P5-T06` |
+| `CFG-ADMIN-CLIENT-READS` | `P5-T02` |
+| `CFG-ADMIN-DISPUTE-READS` | `P5-T06` |
+| `CFG-ADMIN-OVERVIEW` | `P5-T01`, `P5-T09`, `P5-T10`, `P5-T11` |
 | `CFG-ADMIN-SESSION-HOURS` | `P1-T02` |
+| `CFG-AUTO-COMPLETION-WORKER-OPERATIONS` | `P4-T11` |
 | `CFG-AVAIL-EXPIRY-MIN` | `P0-T18`, `P2-T08`, `P2-T09`, `P2-T15` |
 | `CFG-AVAIL-SESSION-MAX-HOURS` | `P2-T01`, `P2-T02` |
 | `CFG-AVAIL-SESSION-RADIUS-KM` | `P2-T01`, `P2-T02` |
@@ -7829,11 +7875,13 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `CFG-BARBER-BOOKING-DETAILS-LEAD-MIN` | `P4-T02`, `P4-T03` |
 | `CFG-BARBER-BOOKING-PAGE-SIZE` | `P4-T02` |
 | `CFG-BARBER-EARNINGS-PAGE-SIZE` | `P3-T05` |
+| `CFG-BARBER-GALLERY-MAX-PHOTOS` | `P1-T06` |
 | `CFG-BARBER-INBOX-PAGE-SIZE` | `P2-T10` |
 | `CFG-BARBER-PHOTO-LIMITS` | `P1-T06`, `P1-T12` |
 | `CFG-BARBER-SERVICE-RADIUS-KM` | `P1-T06` |
 | `CFG-CANCEL-REFUND-PCT` | `P0-D03`, `P2-T08`, `P3-T07`, `P3-T08` |
 | `CFG-CLIENT-BOOKING-PAGE-SIZE` | `P4-T01` |
+| `CFG-CLIENT-DISPUTE-DESCRIPTION-LENGTH` | `P4-T13` |
 | `CFG-COMMISSION-PCT` | `P0-D02`, `P2-T08`, `P3-T01`, `P3-T04` |
 | `CFG-COMPLETION-RESPONSE-MIN` | `P4-T07`, `P4-T10`, `P4-T11` |
 | `CFG-DEV-MOBILE-IDENTIFIERS` | `P0-T20` |
@@ -7856,6 +7904,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `CFG-PAYOUT-MIN-CENTS` | `P0-D05`, `P3-T10` |
 | `CFG-PAYOUT-SCHEDULE` | `P0-D05`, `P3-T10`, `P3-T11` |
 | `CFG-PAYOUT-WORKER-OPERATIONS` | `P3-T11` |
+| `CFG-PROFILE-REVIEW-PAGE-SIZE` | `P4-T15` |
 | `CFG-RELIABILITY-COOLDOWN-MIN` | `P0-D04`, `P3-T12` |
 | `CFG-RELIABILITY-RECOVERY-WORKER-OPERATIONS` | `P3-T12` |
 | `CFG-RELIABILITY-RESET-DAYS` | `P0-D04`, `P3-T12` |
@@ -7864,6 +7913,8 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `CFG-RELIABILITY-WINDOW-DAYS` | `P0-D04`, `P3-T12`, `P5-T13` |
 | `CFG-REQUEST-EXPIRY-WORKER-OPERATIONS` | `P2-T15` |
 | `CFG-REVIEW-DEADLINE-DAYS` | `P0-D08`, `P4-T14`, `P4-T15` |
+| `CFG-REVIEW-MAX-PHOTOS` | `P4-T14`, `P4-T15` |
+| `CFG-REVIEW-TEXT-MAX-CHARS` | `P4-T14`, `P4-T15` |
 | `CFG-SCHED-EXPIRY-HOURS` | `P0-T18`, `P2-T08`, `P2-T09`, `P2-T15` |
 | `CFG-SCHED-MAX-HORIZON-DAYS` | `P0-D08`, `P2-T05`, `P2-T08`, `P2-T09` |
 | `CFG-SCHED-MIN-LEAD-MIN` | `P0-D08`, `P2-T05`, `P2-T08`, `P2-T09` |
@@ -7872,9 +7923,9 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `ENUM-BOOKING-STATUS` | `P0-T06`, `P0-T10`, `P0-T12`, `P0-T14`, `P0-T17`, `P2-T12`, `P2-T14`, `P3-T02`, `P3-T06`, `P3-T07`, `P4-T01`, `P4-T02`, `P4-T03`, `P4-T07`, `P4-T09`, `P4-T11`, `P4-T12`, `P5-T01`, `P5-T04`, `P5-T05` |
 | `ENUM-BOOKING-TYPE` | `P0-T06`, `P0-T10`, `P0-T12`, `P2-T05`, `P2-T08` |
 | `ENUM-DISPUTE-STATUS` | `P0-D08`, `P0-T06`, `P0-T10`, `P0-T12`, `P0-T17`, `P4-T12`, `P5-T01`, `P5-T06`, `P5-T07` |
-| `ENUM-EARNING-STATUS` | `P0-T06`, `P0-T10`, `P0-T12`, `P0-T17`, `P3-T04`, `P3-T05`, `P3-T10`, `P3-T11`, `P5-T04`, `P5-T07`, `P5-T09`, `P5-T10` |
+| `ENUM-EARNING-STATUS` | `P0-T06`, `P0-T10`, `P0-T12`, `P0-T17`, `P3-T04`, `P3-T05`, `P3-T10`, `P3-T11`, `P5-T01`, `P5-T04`, `P5-T07`, `P5-T09`, `P5-T10` |
 | `ENUM-PAYMENT-STATUS` | `P0-T06`, `P0-T10`, `P0-T12`, `P0-T17`, `P3-T01`, `P3-T02`, `P3-T03`, `P3-T06`, `P3-T07`, `P5-T01`, `P5-T04`, `P5-T09` |
-| `ENUM-PAYOUT-STATUS` | `P0-T06`, `P0-T10`, `P0-T12`, `P0-T17`, `P3-T10`, `P3-T11`, `P5-T10` |
+| `ENUM-PAYOUT-STATUS` | `P0-T06`, `P0-T10`, `P0-T12`, `P0-T17`, `P3-T10`, `P3-T11`, `P5-T01`, `P5-T10` |
 | `ENUM-RELIABILITY-LEVEL` | `P0-D04`, `P0-T06`, `P0-T10`, `P0-T12`, `P3-T12`, `P5-T03`, `P5-T13` |
 | `ENUM-REQUEST-STATUS` | `P0-T06`, `P0-T10`, `P0-T12`, `P2-T08`, `P2-T09`, `P2-T10`, `P2-T11`, `P2-T12`, `P2-T13`, `P2-T14`, `P2-T15` |
 | `ENUM-USER-ROLE` | `P0-T06`, `P0-T10`, `P0-T12`, `P1-T03` |
@@ -7886,7 +7937,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 **Defined in the knowledge base but not cited by any ticket** — either the rule is not
 implemented, or a ticket is missing its citation. Both are worth knowing:
 
-`RULE-BRAND-01`, `RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`
+`CFG-SIGNUP-TERMS-VERSION`, `RULE-BRAND-01`, `RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`, `RULE-DEV-PHASE5-OWNERSHIP`
 
 ---
 
@@ -7931,25 +7982,25 @@ that is what rotted `canRunInParallelWith` in the previous backlog (§3.1).
 | `P0-T19` | `P0-T01` | — |
 | `P0-T20` | `P2-T07`, `P4-T05`, `P6-T09`, `P6-T11` | `P0-T03`, `P0-T18` |
 | `P1-T01` | `P6-T01` | `P0-T11`, `P0-T13`, `P1-T03` |
-| `P1-T02` | `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T06`, `P5-T09`, `P5-T11`, `P5-T12`, `P5-T13` | `P0-T11`, `P0-T16` |
+| `P1-T02` | `P4-T12`, `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T06`, `P5-T09`, `P5-T11`, `P5-T12`, `P5-T13` | `P0-T11`, `P0-T16` |
 | `P1-T03` | `P1-T01`, `P1-T04`, `P1-T06`, `P1-T07` | `P0-T06`, `P0-T07`, `P0-T08`, `P0-T10`, `P0-T11` |
 | `P1-T04` | `P1-T05`, `P2-T08`, `P5-T02` | `P0-T08`, `P0-T14`, `P1-T01`, `P1-T03` |
 | `P1-T05` | `P1-T06`, `P2-T05`, `P2-T08`, `P4-T03`, `P5-T02` | `P1-T04`, `P2-T02` |
-| `P1-T06` | `P1-T08`, `P1-T11`, `P2-T01` | `P0-D06`, `P0-T08`, `P0-T14`, `P1-T01`, `P1-T03`, `P2-T02` |
+| `P1-T06` | `P1-T08`, `P1-T11`, `P2-T01`, `P5-T03` | `P0-D06`, `P0-T08`, `P0-T14`, `P1-T01`, `P1-T03`, `P2-T02` |
 | `P1-T07` | `P1-T08`, `P1-T09`, `P3-T11` | `P0-D05`, `P0-T03`, `P0-T08`, `P0-T18` |
 | `P1-T08` | `P3-T05` | `P0-T08`, `P1-T07`, `P1-T09` |
 | `P1-T09` | `P1-T08`, `P2-T04`, `P3-T03`, `P5-T03` | `P0-T08`, `P0-T18`, `P1-T07` |
 | `P1-T10` | `P1-T11`, `P1-T12`, `P5-T11` | `P0-D01`, `P0-T08` |
 | `P1-T11` | `P1-T12`, `P2-T04`, `P2-T08`, `P5-T03` | `P0-D01`, `P0-T08`, `P1-T06`, `P1-T08`, `P1-T10` |
-| `P1-T12` | `P2-T06`, `P2-T09`, `P4-T15` | `P0-D01`, `P1-T06`, `P1-T10`, `P1-T11` |
-| `P2-T01` | `P2-T02`, `P2-T03`, `P2-T04`, `P2-T08`, `P2-T12`, `P3-T12` | `P0-D04`, `P0-D06`, `P0-T06`, `P0-T08`, `P0-T10`, `P1-T06`, `P3-T12` |
+| `P1-T12` | `P2-T06`, `P2-T09`, `P4-T15` | `P0-D01`, `P1-T06`, `P1-T10`, `P1-T11`, `P4-T14`, `P4-T15` |
+| `P2-T01` | `P2-T02`, `P2-T03`, `P2-T04`, `P2-T08`, `P2-T12`, `P3-T12`, `P5-T03` | `P0-D04`, `P0-D06`, `P0-T06`, `P0-T08`, `P0-T10`, `P1-T06`, `P3-T12` |
 | `P2-T02` | `P2-T11`, `P3-T12` | `P0-D04`, `P2-T01`, `P2-T03`, `P3-T12` |
 | `P2-T03` | `P2-T08`, `P2-T12`, `P2-T13`, `P2-T15` | `P0-D04`, `P0-D07`, `P0-T08`, `P2-T01` |
-| `P2-T04` | `P2-T05`, `P2-T06`, `P2-T07`, `P3-T12` | `P0-D01`, `P0-D04`, `P0-D06`, `P0-T08`, `P1-T06`, `P1-T09`, `P1-T10`, `P1-T11`, `P2-T01`, `P3-T12` |
+| `P2-T04` | `P2-T05`, `P2-T06`, `P2-T07`, `P3-T12`, `P5-T03` | `P0-D01`, `P0-D04`, `P0-D06`, `P0-T08`, `P1-T06`, `P1-T09`, `P1-T10`, `P1-T11`, `P2-T01`, `P3-T12`, `P4-T14`, `P4-T15` |
 | `P2-T05` | `P2-T06`, `P2-T07`, `P2-T09` | `P0-D08`, `P0-T14`, `P0-T15`, `P1-T05`, `P2-T04` |
-| `P2-T06` | `P2-T07` | `P0-D06`, `P0-T15`, `P1-T12`, `P2-T04`, `P2-T05` |
+| `P2-T06` | `P2-T07` | `P0-D06`, `P0-T15`, `P1-T12`, `P2-T04`, `P2-T05`, `P4-T14`, `P4-T15` |
 | `P2-T07` | — | `P0-D06`, `P0-T20`, `P2-T04`, `P2-T05` |
-| `P2-T08` | `P2-T09`, `P2-T10`, `P2-T12`, `P2-T13`, `P2-T15`, `P3-T01`, `P3-T06`, `P6-T02` | `P0-D01`, `P0-D02`, `P0-D03`, `P0-D04`, `P0-D08`, `P0-T06`, `P0-T07`, `P0-T08`, `P0-T10`, `P1-T04`, `P1-T05`, `P1-T11`, `P2-T01`, `P2-T03`, `P3-T12` |
+| `P2-T08` | `P2-T09`, `P2-T10`, `P2-T12`, `P2-T13`, `P2-T15`, `P3-T01`, `P3-T06`, `P5-T04`, `P6-T02` | `P0-D01`, `P0-D02`, `P0-D03`, `P0-D04`, `P0-D08`, `P0-T06`, `P0-T07`, `P0-T08`, `P0-T10`, `P1-T04`, `P1-T05`, `P1-T11`, `P2-T01`, `P2-T03`, `P3-T12` |
 | `P2-T09` | `P3-T06`, `P3-T08`, `P4-T01` | `P0-D03`, `P0-D08`, `P0-T08`, `P0-T14`, `P0-T15`, `P1-T12`, `P2-T04`, `P2-T05`, `P2-T06`, `P2-T08` |
 | `P2-T10` | `P2-T11`, `P2-T12`, `P2-T13` | `P0-T11`, `P2-T08` |
 | `P2-T11` | `P2-T12`, `P2-T14` | `P0-T14`, `P2-T02`, `P2-T10` |
@@ -7957,48 +8008,48 @@ that is what rotted `canRunInParallelWith` in the previous backlog (§3.1).
 | `P2-T13` | `P2-T14`, `P3-T06` | `P0-T08`, `P2-T03`, `P2-T08`, `P2-T10` |
 | `P2-T14` | `P4-T02` | `P0-D04`, `P0-T08`, `P2-T11`, `P2-T12`, `P2-T13`, `P3-T12` |
 | `P2-T15` | `P3-T06`, `P4-T01` | `P0-D07`, `P0-T08`, `P2-T03`, `P2-T08`, `P2-T13` |
-| `P3-T01` | `P3-T02`, `P3-T03`, `P3-T06` | `P0-D02`, `P0-T06`, `P0-T07`, `P0-T08`, `P0-T10`, `P0-T18`, `P2-T08` |
+| `P3-T01` | `P3-T02`, `P3-T03`, `P3-T06`, `P5-T02` | `P0-D02`, `P0-T06`, `P0-T07`, `P0-T08`, `P0-T10`, `P0-T18`, `P2-T08` |
 | `P3-T02` | `P3-T03`, `P3-T04`, `P3-T06`, `P3-T07`, `P5-T04`, `P6-T07` | `P0-D02`, `P0-T08`, `P2-T12`, `P3-T01` |
-| `P3-T03` | `P3-T04`, `P3-T07`, `P3-T11`, `P5-T09` | `P0-D05`, `P0-T08`, `P0-T18`, `P1-T09`, `P3-T01` |
-| `P3-T04` | `P3-T05`, `P3-T07`, `P3-T10`, `P4-T07`, `P4-T09`, `P4-T11`, `P4-T12`, `P5-T09` | `P0-D02`, `P0-D03`, `P0-T06`, `P0-T08`, `P0-T10`, `P3-T02`, `P3-T03` |
+| `P3-T03` | `P3-T04`, `P3-T07`, `P3-T11`, `P5-T04`, `P5-T09` | `P0-D05`, `P0-T08`, `P0-T18`, `P1-T09`, `P3-T01` |
+| `P3-T04` | `P3-T05`, `P3-T07`, `P3-T10`, `P4-T07`, `P4-T09`, `P4-T11`, `P4-T12`, `P5-T04`, `P5-T09` | `P0-D02`, `P0-D03`, `P0-T06`, `P0-T08`, `P0-T10`, `P3-T02`, `P3-T03` |
 | `P3-T05` | — | `P0-D03`, `P0-D05`, `P0-T14`, `P1-T08`, `P3-T04`, `P3-T11` |
 | `P3-T06` | `P3-T07`, `P4-T01`, `P4-T02`, `P5-T04`, `P6-T02` | `P0-T08`, `P2-T08`, `P2-T12`, `P2-T13`, `P2-T15`, `P3-T01`, `P3-T02` |
-| `P3-T07` | `P3-T08`, `P3-T09`, `P3-T10`, `P3-T12`, `P5-T07`, `P6-T06`, `P6-T07` | `P0-D02`, `P0-D03`, `P0-D04`, `P0-T08`, `P3-T01`, `P3-T03`, `P3-T04` |
+| `P3-T07` | `P3-T08`, `P3-T09`, `P3-T10`, `P3-T12`, `P5-T04`, `P5-T07`, `P6-T06`, `P6-T07` | `P0-D02`, `P0-D03`, `P0-D04`, `P0-T08`, `P3-T01`, `P3-T03`, `P3-T04` |
 | `P3-T08` | `P4-T01` | `P0-D03`, `P0-T08`, `P2-T09`, `P3-T07` |
 | `P3-T09` | `P4-T02` | `P0-D03`, `P0-D04`, `P3-T07`, `P3-T12` |
 | `P3-T10` | `P3-T11`, `P5-T10` | `P0-D02`, `P0-D03`, `P0-D05`, `P0-T08`, `P3-T03`, `P3-T04` |
-| `P3-T11` | `P3-T05`, `P5-T10`, `P6-T02`, `P6-T07` | `P0-D05`, `P0-D07`, `P0-T08`, `P0-T18`, `P1-T07`, `P1-T09`, `P3-T03`, `P3-T10` |
+| `P3-T11` | `P3-T05`, `P5-T03`, `P5-T10`, `P6-T02`, `P6-T07` | `P0-D05`, `P0-D07`, `P0-T08`, `P0-T18`, `P1-T07`, `P1-T09`, `P3-T03`, `P3-T10` |
 | `P3-T12` | `P3-T09`, `P5-T03`, `P5-T13` | `P0-D04`, `P0-D07`, `P2-T01`, `P2-T03`, `P3-T07` |
-| `P4-T01` | `P4-T06`, `P4-T10`, `P4-T15`, `P5-T04` | `P0-T11`, `P0-T14`, `P0-T15`, `P2-T08`, `P2-T09`, `P2-T12`, `P2-T15`, `P3-T06` |
+| `P4-T01` | `P4-T06`, `P4-T10`, `P4-T15`, `P5-T04` | `P0-T11`, `P0-T14`, `P0-T15`, `P2-T08`, `P2-T09`, `P2-T12`, `P2-T15`, `P3-T06`, `P4-T14`, `P4-T15` |
 | `P4-T02` | `P4-T03`, `P4-T04`, `P4-T07`, `P4-T08`, `P5-T04` | `P0-T11`, `P2-T12`, `P2-T14`, `P3-T06` |
 | `P4-T03` | `P4-T04`, `P4-T05`, `P6-T02` | `P0-T08`, `P1-T05`, `P4-T02` |
 | `P4-T04` | `P4-T05` | `P0-T08`, `P4-T02`, `P4-T03` |
-| `P4-T05` | `P4-T06` | `P0-D06`, `P0-D07`, `P0-T03`, `P0-T08`, `P0-T20`, `P4-T03`, `P4-T04` |
+| `P4-T05` | `P4-T06`, `P4-T07` | `P0-D06`, `P0-D07`, `P0-T03`, `P0-T08`, `P0-T20`, `P4-T03`, `P4-T04` |
 | `P4-T06` | — | `P0-D06`, `P0-T15`, `P4-T01`, `P4-T03`, `P4-T05` |
 | `P4-T07` | `P4-T08`, `P4-T09`, `P4-T11` | `P0-T06`, `P0-T07`, `P0-T08`, `P4-T04` |
 | `P4-T08` | — | `P4-T02`, `P4-T07` |
-| `P4-T09` | `P4-T10`, `P4-T11`, `P4-T12`, `P4-T14` | `P0-T07`, `P0-T08`, `P3-T04`, `P4-T07` |
+| `P4-T09` | `P4-T10`, `P4-T11`, `P4-T12`, `P4-T14`, `P5-T04` | `P0-T07`, `P0-T08`, `P3-T04`, `P4-T07` |
 | `P4-T10` | `P4-T13` | `P0-T08`, `P0-T14`, `P4-T01`, `P4-T09` |
 | `P4-T11` | `P5-T04`, `P5-T05`, `P6-T02`, `P6-T06`, `P6-T07` | `P0-D07`, `P0-T08`, `P3-T04`, `P4-T07`, `P4-T09` |
-| `P4-T12` | `P4-T13`, `P5-T06`, `P5-T07` | `P0-T08`, `P0-T10`, `P4-T09` |
+| `P4-T12` | `P4-T13`, `P5-T01`, `P5-T06`, `P5-T07`, `P6-T02` | `P0-T08`, `P0-T10`, `P4-T09` |
 | `P4-T13` | — | `P4-T10`, `P4-T12` |
-| `P4-T14` | `P4-T15`, `P5-T12` | `P0-D08`, `P0-T07`, `P0-T08`, `P0-T10`, `P4-T09` |
+| `P4-T14` | `P4-T15`, `P5-T02`, `P5-T12` | `P0-D08`, `P0-T07`, `P0-T08`, `P0-T10`, `P4-T09` |
 | `P4-T15` | — | `P0-D08`, `P1-T12`, `P4-T01`, `P4-T14` |
-| `P5-T01` | — | `P0-T08`, `P0-T12`, `P0-T16`, `P0-T17`, `P1-T02` |
-| `P5-T02` | — | `P0-T11`, `P0-T17`, `P1-T02`, `P1-T03`, `P1-T04`, `P1-T05` |
+| `P5-T01` | `P5-T04` | `P0-T08`, `P0-T12`, `P0-T16`, `P0-T17`, `P1-T02` |
+| `P5-T02` | `P5-T03` | `P0-T11`, `P0-T17`, `P1-T02`, `P1-T03`, `P1-T04`, `P1-T05` |
 | `P5-T03` | `P5-T13` | `P0-D04`, `P0-T17`, `P1-T02`, `P1-T03`, `P1-T06`, `P1-T07`, `P1-T09`, `P1-T11`, `P3-T12` |
-| `P5-T04` | `P5-T05`, `P6-T08` | `P0-T08`, `P0-T12`, `P0-T17`, `P1-T02`, `P3-T02`, `P3-T06`, `P4-T11` |
+| `P5-T04` | `P5-T05`, `P5-T06`, `P6-T08` | `P0-T08`, `P0-T12`, `P0-T17`, `P1-T02`, `P3-T02`, `P3-T06`, `P4-T11` |
 | `P5-T05` | — | `P0-T08`, `P5-T04` |
 | `P5-T06` | `P5-T07`, `P5-T08`, `P6-T08` | `P0-T17`, `P1-T02`, `P4-T12` |
-| `P5-T07` | `P5-T08`, `P6-T06`, `P6-T07` | `P0-D02`, `P0-D03`, `P0-D08`, `P0-T08`, `P3-T07`, `P4-T12` |
+| `P5-T07` | `P5-T08`, `P6-T06`, `P6-T07` | `P0-D02`, `P0-D03`, `P0-D08`, `P0-T08`, `P3-T07`, `P4-T12`, `P4-T14` |
 | `P5-T08` | `P6-T08` | `P0-D03`, `P0-T08`, `P5-T06`, `P5-T07` |
 | `P5-T09` | `P5-T10` | `P0-D02`, `P0-D03`, `P0-T17`, `P1-T02`, `P3-T02`, `P3-T03`, `P3-T04`, `P3-T07` |
 | `P5-T10` | — | `P0-D05`, `P3-T10`, `P3-T11`, `P5-T09` |
 | `P5-T11` | — | `P0-D01`, `P0-T17`, `P1-T02`, `P1-T10` |
-| `P5-T12` | — | `P0-T08`, `P0-T17`, `P1-T02`, `P4-T14` |
+| `P5-T12` | — | `P0-T08`, `P0-T17`, `P1-T02`, `P4-T14`, `P4-T15` |
 | `P5-T13` | — | `P0-D04`, `P0-T08`, `P1-T02`, `P3-T12`, `P5-T03` |
 | `P6-T01` | `P6-T02` | `P0-T13`, `P1-T01` |
-| `P6-T02` | — | `P0-D05`, `P0-D07`, `P2-T12`, `P3-T02`, `P3-T11`, `P4-T03`, `P6-T01` |
+| `P6-T02` | — | `P0-D05`, `P0-D07`, `P2-T12`, `P3-T02`, `P3-T11`, `P4-T03`, `P4-T09`, `P4-T11`, `P4-T12`, `P6-T01` |
 | `P6-T03` | — | `P0-T03` |
 | `P6-T04` | — | `P0-T03` |
 | `P6-T05` | `P6-T07` | — |
