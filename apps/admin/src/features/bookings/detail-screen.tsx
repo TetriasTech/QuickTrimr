@@ -14,6 +14,7 @@ import {
 } from '@/components/admin/presentation';
 import { EmptyState } from '@/components/admin/states';
 import { ReadOnlyTable } from '@/components/admin/table-surface';
+import { FinancialReference } from '@/features/financial/presentation';
 
 import {
   BookingDirectoryLink,
@@ -85,7 +86,12 @@ function paymentCells(item: PaymentRow): ReactNode[] {
   return [
     <div key="record" className="min-w-40 space-y-2">
       <StatusBadge kind="payment" status={item.status} />
-      <div>{reference(item.reference)}</div>
+      <div>
+        <FinancialReference
+          reference={item.reference}
+          href={`/payments/${item.reference}`}
+        />
+      </div>
       <RecordDate value={item.createdAt} />
     </div>,
     <dl
@@ -184,8 +190,16 @@ function historyRows(detail: Detail) {
       return detail.rows.map((item) => ({
         key: item.reference,
         cells: [
-          reference(item.refundId),
-          reference(item.paymentId),
+          <FinancialReference
+            key="refund"
+            reference={item.refundId}
+            href={`/payments/${item.paymentId}?refund=${item.reference}`}
+          />,
+          <FinancialReference
+            key="payment"
+            reference={item.paymentId}
+            href={`/payments/${item.paymentId}`}
+          />,
           <Money key="amount" amount={item.refundCents} />,
           label(item.status),
           item.isCancellation ? 'Cancellation' : 'Other refund',
@@ -386,7 +400,14 @@ export function BookingRecordPanels({
           {earning ? (
             <BookingFacts
               rows={[
-                ['Reference', reference(earning.earningId)],
+                [
+                  'Reference',
+                  <FinancialReference
+                    key="earning-ref"
+                    reference={earning.earningId}
+                    href={`/payments/earnings/${earning.earningId}`}
+                  />,
+                ],
                 [
                   'Status',
                   <StatusBadge

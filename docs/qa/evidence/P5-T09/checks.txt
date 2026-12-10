@@ -1,0 +1,7 @@
+PASS Financial APIs deny non-admin, missing and service sessions with safe raw bodies
+PASS Sydney DST date bounds, exact filters, reference ordering, 20-row keyset pages, Stripe intent and full-filter capture/refund totals
+PASS Missing fee and provider discrepancy withheld affected totals; cancellation and full-refund cases retained zero commission and a negative net
+PASS Earning status, date and barber filters retain separate original and adjusted values with filtered exact-cent totals
+PASS Strict read projections, matched refund ownership, separate provider review records and indexed date bounds
+PASS Signed-in dashboard filtering, pagination, bidirectional booking/payment/earning/refund links, provider review, loading, empty and error states
+Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.

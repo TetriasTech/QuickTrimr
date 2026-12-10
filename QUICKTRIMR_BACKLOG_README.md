@@ -6642,7 +6642,7 @@ priority: High
 jiraKey: TRIMR-97
 dependsOn: [P0-D02, P0-T17, P1-T02, P3-T03, P3-T04]
 affects: [P5-T10]
-knowledgeBase: [ADR-009, ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-PAY-08, RULE-PAY-10, RULE-PAY-11, RULE-PAY-16, RULE-CANCEL-07, ENUM-PAYMENT-STATUS, ENUM-EARNING-STATUS]
+knowledgeBase: [ADR-009, ROLE-ADMIN, RULE-ADMIN-01, RULE-ADMIN-04, RULE-ADMIN-FINANCIAL-LIST-BOUNDS, RULE-ADMIN-FINANCIAL-INCOMPLETE-TOTALS, CFG-ADMIN-OVERVIEW, RULE-PAY-08, RULE-PAY-10, RULE-PAY-11, RULE-PAY-16, RULE-CANCEL-07, ENUM-PAYMENT-STATUS, ENUM-EARNING-STATUS]
 blockedByTbc: []
 labels: [quicktrimr, phase-5, admin, security]
 ```
@@ -6667,7 +6667,14 @@ Detail linking a payment to its booking, its earning and any refund, so the full
 
 Totals derived from the filtered set and clearly scoped to the filter — a total that silently means something other than what is on screen is a reconciliation trap.
 
+Use `RULE-ADMIN-FINANCIAL-LIST-BOUNDS` for date limits, ordering and pagination. Flag incomplete evidence per `RULE-ADMIN-FINANCIAL-INCOMPLETE-TOTALS` and withhold the affected fee or net total while keeping confirmed capture and refund totals available.
+
 **No card data, no payment method detail, no Stripe secret.** The reference is enough to look it up in Stripe.
+
+**Contract examples**
+
+- `admin_list_financial_records` with `p_kind: "payments", p_query: { status: "captured", from: "2026-12-01", to: "2026-12-11", minGrossCents: 1000, limit: 20 }` returns `{ rows, totals, nextCursor, from, to }`. Each payment row carries its safe PaymentIntent reference when assigned. `totals` covers the entire requested filter on every page. Use `p_kind: "earnings"` for earnings with gross, original and adjusted commission and net cents. A cursor is valid only within its original filters.
+- `admin_get_financial_record` with `p_kind: "payments", p_reference: "10000000-0000-4000-8000-000000000001"` returns the matched payment, booking and earning references, plus bounded refund and review sections. An earnings lookup links to its payment and booking. A refund lookup opens that payment's matching refund and validates the relationship. Deny inactive and non-admin sessions before reading any referenced record.
 
 **Acceptance criteria**
 
