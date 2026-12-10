@@ -1,0 +1,28 @@
+$ node scripts/db/verify-admin-auth-live.mjs --reliability
+PASS Reliability context and both mutation names deny unauthorized callers
+PASS Approved rolling booking volume, suspension eligibility, reason enforcement and private notice access
+PASS Dashboard suspension, human reinstatement, override and correction; reasoned append-only audit; historical suspension and financial snapshots preserved
+PASS Simultaneous correction attempts append one event; private notices track effective level or active cooldown changes only
+Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.
+
+$ QUICKTRIMR_RELIABILITY_TEST_DIR=<disposable-dir> node scripts/reliability/verify.mjs
+PASS Both admin routes reject unauthenticated clients, barbers and unprofiled users; reason and suspension threshold enforced.
+PASS Five concurrent calls across four cancellations yield one offence each. Early Scheduled and client cancellations add no offence.
+PASS Reasoned correction, direct override, audited suspension, human reinstatement and unchanged existing booking/earnings.
+PASS Cross-barber event API denial, forged admin RPC denial and immutable SQL event history.
+PASS Read-side eligibility recovers at the exact microsecond boundary without the scheduler.
+PASS Three parallel restriction-versus-acceptance races serialize on the parent; no booking is created by a blocked acceptance.
+PASS Live activation and booking request denials, Scheduled availability during cooldown, and restricted-last pagination in both search types.
+
+PASS iPhone 17 (iOS 26.5), Expo Go: signed in as a synthetic local barber and saw Reliability update, Good standing → Watch. Signed out and returned to Welcome.
+PASS Native notice component tests cover content, empty state and recovery after a read failure.
+
+Additional checks completed successfully:
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm format:check
+pnpm check:client-env
+node scripts/api/contracts.mjs --check
+node scripts/jira/generate-indexes.mjs --check
+git diff --check

@@ -38,6 +38,11 @@ import {
   verifyAdminPayouts,
 } from './admin-payout-checks.mjs';
 import {
+  assertReliabilityContextDenied,
+  assertReliabilityMutationDenied,
+  verifyAdminReliability,
+} from './admin-reliability-checks.mjs';
+import {
   assertReviewModerationDenied,
   verifyReviewModeration,
 } from './admin-review-checks.mjs';
@@ -58,6 +63,7 @@ const withFinancial = process.argv.slice(2).includes('--financial');
 const withPayouts = process.argv.slice(2).includes('--payouts');
 const withCategories = process.argv.slice(2).includes('--categories');
 const withReviews = process.argv.slice(2).includes('--reviews');
+const withReliability = process.argv.slice(2).includes('--reliability');
 const withDisputes = process.argv.slice(2).includes('--disputes');
 const withBookingOverride = process.argv
   .slice(2)
@@ -155,6 +161,12 @@ const categoryEdge = (operation, token, body) =>
     body,
   });
 
+const reliabilityEdge = (operation, token, body) =>
+  apiJson(status, '/functions/v1/' + operation, token, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+
 async function audit(actorId) {
   const result = await apiJson(
     status,
@@ -173,6 +185,8 @@ async function assertDenied(cookie, expected, redirect) {
   const paths = ['/'];
   if (withClients) paths.push('/clients', '/clients/' + absentCustomer);
   if (withBarbers) paths.push('/barbers', '/barbers/' + absentCustomer);
+  if (withReliability)
+    paths.push('/barbers/' + absentCustomer + '?section=reliability');
   if (withBookings || withBookingOverride)
     paths.push('/bookings', '/bookings/' + absentCustomer);
   if (withFinancial)
@@ -379,6 +393,16 @@ try {
     );
   }
 
+  if (withReliability) {
+    for (const token of [...nonAdminTokens, undefined, status.SERVICE_ROLE_KEY])
+      await assertReliabilityContextDenied(readRpc, token, barber.id);
+    for (const token of nonAdminTokens)
+      await assertReliabilityMutationDenied(reliabilityEdge, token, barber.id);
+    console.log(
+      'PASS Reliability context and both mutation names deny unauthorized callers',
+    );
+  }
+
   if (withReviews) {
     for (const token of [...nonAdminTokens, undefined, status.SERVICE_ROLE_KEY])
       await assertReviewModerationDenied(readRpc, token, absentCustomer);
@@ -475,6 +499,7 @@ try {
     withFinancial ||
     withPayouts ||
     withCategories ||
+    withReliability ||
     withReviews ||
     withBookingOverride ||
     withDisputes
@@ -581,6 +606,28 @@ try {
         admin,
         newProfile: fixture,
       });
+    if (withReliability) {
+      const subject = withBarbers ? await fixture('barber') : barber;
+      const other = await fixture('barber');
+      await verifyAdminReliability({
+        page,
+        rpc: readRpc,
+        edge: reliabilityEdge,
+        token: data.session.access_token,
+        localSql,
+        client,
+        barber: subject,
+        admin,
+        barberToken: withBarbers
+          ? (await providerLogin(subject)).token
+          : nonAdminTokens[1],
+        otherBarber: other,
+        otherToken: (await providerLogin(other)).token,
+        clientToken: nonAdminTokens[0],
+        request: (path, token, options) =>
+          apiJson(status, path, token, options),
+      });
+    }
     if (withDisputes)
       protectedDisputeId = await verifyAdminDisputes({
         page,
@@ -628,6 +675,12 @@ try {
       readRpc,
       (await providerLogin(admin)).token,
       reviewId,
+    );
+  if (withReliability)
+    await assertReliabilityContextDenied(
+      readRpc,
+      (await providerLogin(admin)).token,
+      barber.id,
     );
   const signedOut = await audit(admin.id);
   assertRawBody(

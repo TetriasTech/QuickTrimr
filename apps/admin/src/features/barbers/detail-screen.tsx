@@ -154,7 +154,17 @@ function historyRows(detail: Detail) {
           ) : (
             '—'
           ),
-          <EventEvidence key="evidence" event={item} />,
+          <div key="evidence" className="space-y-2">
+            <EventEvidence event={item} />
+            {item.offence && (
+              <a
+                className={recordLinkClass}
+                href={`/barbers/${detail.profile.reference}?section=reliability&correction=${item.reference}#reliability-actions`}
+              >
+                Select offence for correction
+              </a>
+            )}
+          </div>,
         ),
       );
     case 'sessions':
@@ -218,17 +228,30 @@ export function BarberDirectoryLink() {
 export function BarberDetail({
   detail,
   hasCursor,
+  reliabilityActions,
 }: {
   detail: Detail;
   hasCursor: boolean;
+  reliabilityActions?: ReactNode;
 }) {
   const { profile, section, nextCursor } = detail;
   const selected = sections[section];
   return (
     <>
       <BarberDirectoryLink />
-      <PageHeader title={profile.displayName ?? 'Unnamed barber'} />
+      <PageHeader
+        title={profile.displayName ?? 'Unnamed barber'}
+        actions={
+          <a
+            href={`/barbers/${profile.reference}?section=reliability#reliability-actions`}
+            className={recordLinkClass}
+          >
+            Manage reliability
+          </a>
+        }
+      />
       <BarberDetailSummary detail={detail} />
+      {reliabilityActions}
       <section
         className="space-y-4"
         id="barber-history"

@@ -19,6 +19,8 @@ import { useMobileSession } from '@/features/session/session-provider';
 import { localTime } from '@/lib/presentation/calendar-sections';
 import { queryKeys } from '@/lib/query/query-keys';
 
+import { ReliabilityNotice, useReliabilityNotice } from './reliability-notice';
+
 export function BarberHomeScreen() {
   const { brand, colors, typography } = useTheme();
   const { supabase, userId } = useMobileSession();
@@ -32,6 +34,7 @@ export function BarberHomeScreen() {
     enabled: Boolean(userId && focused),
     queryFn: ({ signal }) => api.read(signal),
   });
+  const notice = useReliabilityNotice(focused);
   const { data, refetch, dataUpdatedAt } = availability;
   const session = data?.session;
   const isActive = Boolean(
@@ -79,9 +82,9 @@ export function BarberHomeScreen() {
       scroll
       refreshControl={
         <RefreshControl
-          refreshing={availability.isRefetching}
+          refreshing={availability.isRefetching || notice.isRefetching}
           onRefresh={() => {
-            refetch().catch(() => undefined);
+            Promise.all([refetch(), notice.refetch()]).catch(() => undefined);
           }}
           tintColor={colors.accent}
         />
@@ -91,6 +94,7 @@ export function BarberHomeScreen() {
       <Text accessibilityRole="header" style={typography.title}>
         Your workday
       </Text>
+      <ReliabilityNotice query={notice} />
       <View
         style={{
           backgroundColor: colors.surface,
