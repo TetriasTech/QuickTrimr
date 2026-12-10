@@ -50,6 +50,7 @@ it('keeps server components as the default and documents every client boundary',
     'src/features/clients/directory-screen.tsx',
     'src/features/disputes/dispute-queue.tsx',
     'src/features/disputes/resolve-dispute-action.tsx',
+    'src/features/reviews/moderation-confirmation.tsx',
     'src/features/service-categories/category-editor.tsx',
   ]);
   for (const file of ['session.ts', 'require-admin.ts', 'provider.ts']) {
