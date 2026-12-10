@@ -14,6 +14,7 @@ export type ConfirmDialogProps = {
   consequence: string;
   financialImpact: ReactNode;
   requireReason?: boolean;
+  showReason?: boolean;
   confirmLabel?: string;
   error?: string | null;
   onCancel: () => void;
@@ -27,6 +28,7 @@ function OpenDialog({
   consequence,
   financialImpact,
   requireReason = true,
+  showReason = true,
   confirmLabel = 'Confirm',
   error,
   onCancel,
@@ -118,20 +120,24 @@ function OpenDialog({
         <div className="mt-4 rounded-lg bg-muted p-4 text-sm">
           {financialImpact}
         </div>
-        <label
-          className="mt-5 block text-sm font-semibold"
-          htmlFor={`${id}-reason`}
-        >
-          Reason{requireReason ? ' (required)' : ' (optional)'}
-        </label>
-        <textarea
-          id={`${id}-reason`}
-          className="mt-2 min-h-24 w-full rounded-md border p-3 text-sm focus-visible:outline-ring"
-          value={reason}
-          disabled={pending}
-          required={requireReason}
-          onChange={(event) => setReason(event.target.value)}
-        />
+        {(requireReason || showReason) && (
+          <>
+            <label
+              className="mt-5 block text-sm font-semibold"
+              htmlFor={`${id}-reason`}
+            >
+              Reason{requireReason ? ' (required)' : ' (optional)'}
+            </label>
+            <textarea
+              id={`${id}-reason`}
+              className="mt-2 min-h-24 w-full rounded-md border p-3 text-sm focus-visible:outline-ring"
+              value={reason}
+              disabled={pending}
+              required={requireReason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </>
+        )}
         {(error || failed) && (
           <p role="alert" className="mt-3 text-sm">
             {error ?? 'Could not confirm. Please try again.'}

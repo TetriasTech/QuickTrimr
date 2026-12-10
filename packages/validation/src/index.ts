@@ -12,3 +12,4 @@ export * from './contracts/client-dispute-form.ts';
 export * from './contracts/admin-resolution-display.ts';
 export * from './contracts/admin-financial-records.ts';
 export * from './contracts/admin-payouts.ts';
+export * from './contracts/admin-service-categories.ts';

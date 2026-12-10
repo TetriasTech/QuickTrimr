@@ -37,6 +37,11 @@ import {
   assertPayoutAdminDenied,
   verifyAdminPayouts,
 } from './admin-payout-checks.mjs';
+import {
+  assertCategoryReadsDenied,
+  assertCategoryWritesDenied,
+  verifyCategoryDashboard,
+} from './admin-service-category-checks.mjs';
 import { apiJson, assertRawBody } from './api-test-helpers.mjs';
 import { localStatus } from './local-api.mjs';
 
@@ -47,6 +52,7 @@ const withBarbers = process.argv.slice(2).includes('--barbers');
 const withBookings = process.argv.slice(2).includes('--bookings');
 const withFinancial = process.argv.slice(2).includes('--financial');
 const withPayouts = process.argv.slice(2).includes('--payouts');
+const withCategories = process.argv.slice(2).includes('--categories');
 const withDisputes = process.argv.slice(2).includes('--disputes');
 const withBookingOverride = process.argv
   .slice(2)
@@ -138,6 +144,12 @@ const readRpc = (operation, token, input) =>
     body: JSON.stringify(input),
   });
 
+const categoryEdge = (operation, token, body) =>
+  apiJson(status, '/functions/v1/' + operation + '-service-category', token, {
+    method: 'POST',
+    body,
+  });
+
 async function audit(actorId) {
   const result = await apiJson(
     status,
@@ -174,6 +186,12 @@ async function assertDenied(cookie, expected, redirect) {
       '/payouts/holds/' + absentCustomer,
     );
   if (withDisputes) paths.push('/disputes', '/disputes/' + absentCustomer);
+  if (withCategories)
+    paths.push(
+      '/service-categories',
+      '/service-categories/new',
+      '/service-categories/' + absentCustomer,
+    );
   for (const path of paths)
     await assertPageDenied(path, cookie, expected, redirect);
 }
@@ -355,6 +373,17 @@ try {
     );
   }
 
+  if (withCategories) {
+    for (const token of [...nonAdminTokens, undefined, status.SERVICE_ROLE_KEY])
+      await assertCategoryReadsDenied(readRpc, token, absentCustomer);
+    for (const token of nonAdminTokens)
+      await assertCategoryWritesDenied(categoryEdge, token, 403);
+    await assertCategoryWritesDenied(categoryEdge, undefined, 401);
+    console.log(
+      'PASS Direct admin reads and category mutation APIs deny unpermitted roles without category data',
+    );
+  }
+
   if (withFinancial) {
     for (const token of [...nonAdminTokens, undefined, status.SERVICE_ROLE_KEY])
       await assertFinancialReadsDenied(readRpc, token, absentCustomer);
@@ -422,6 +451,7 @@ try {
   let protectedDisputeId = absentCustomer;
   let financialId = absentCustomer;
   let payoutId = absentCustomer;
+  let categoryId = absentCustomer;
   if (
     withOverview ||
     withClients ||
@@ -429,6 +459,7 @@ try {
     withBookings ||
     withFinancial ||
     withPayouts ||
+    withCategories ||
     withBookingOverride ||
     withDisputes
   ) {
@@ -511,6 +542,17 @@ try {
         admin,
         newBarber: () => fixture('barber'),
       });
+    if (withCategories)
+      categoryId = await verifyCategoryDashboard({
+        page,
+        rpc: readRpc,
+        edge: categoryEdge,
+        token: data.session.access_token,
+        localSql,
+        barber,
+        admin,
+        newBarber: () => fixture('barber'),
+      });
     if (withDisputes)
       protectedDisputeId = await verifyAdminDisputes({
         page,
@@ -546,6 +588,12 @@ try {
       readRpc,
       (await providerLogin(admin)).token,
       payoutId,
+    );
+  if (withCategories)
+    await assertCategoryReadsDenied(
+      readRpc,
+      (await providerLogin(admin)).token,
+      categoryId,
     );
   const signedOut = await audit(admin.id);
   assertRawBody(
