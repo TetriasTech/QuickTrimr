@@ -1,0 +1,16 @@
+$ node scripts/db/verify-admin-auth-live.mjs --reviews
+PASS Direct review directory, preview and confirmation reject non-admin, anonymous and service callers without review data
+PASS Exact barber, customer, half-star and visibility filters, stable 20/2 results, strict response fields and blank-reason rejection
+PASS Browser filters, booking link, reasoned hide and restore, stale re-confirmation, public rating and media eligibility
+PASS Three real overlapping confirmations produce exactly one mutation and audit per round; last hide results in an unrated barber
+Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.
+
+Additional checks completed successfully:
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm format:check
+pnpm check:client-env
+node scripts/api/contracts.mjs --check
+node scripts/jira/generate-indexes.mjs --check
+git diff --check

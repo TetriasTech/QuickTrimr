@@ -38,6 +38,10 @@ import {
   verifyAdminPayouts,
 } from './admin-payout-checks.mjs';
 import {
+  assertReviewModerationDenied,
+  verifyReviewModeration,
+} from './admin-review-checks.mjs';
+import {
   assertCategoryReadsDenied,
   assertCategoryWritesDenied,
   verifyCategoryDashboard,
@@ -53,6 +57,7 @@ const withBookings = process.argv.slice(2).includes('--bookings');
 const withFinancial = process.argv.slice(2).includes('--financial');
 const withPayouts = process.argv.slice(2).includes('--payouts');
 const withCategories = process.argv.slice(2).includes('--categories');
+const withReviews = process.argv.slice(2).includes('--reviews');
 const withDisputes = process.argv.slice(2).includes('--disputes');
 const withBookingOverride = process.argv
   .slice(2)
@@ -186,6 +191,7 @@ async function assertDenied(cookie, expected, redirect) {
       '/payouts/holds/' + absentCustomer,
     );
   if (withDisputes) paths.push('/disputes', '/disputes/' + absentCustomer);
+  if (withReviews) paths.push('/reviews', '/reviews/' + absentCustomer);
   if (withCategories)
     paths.push(
       '/service-categories',
@@ -373,6 +379,14 @@ try {
     );
   }
 
+  if (withReviews) {
+    for (const token of [...nonAdminTokens, undefined, status.SERVICE_ROLE_KEY])
+      await assertReviewModerationDenied(readRpc, token, absentCustomer);
+    console.log(
+      'PASS Direct review directory, preview and confirmation reject non-admin, anonymous and service callers without review data',
+    );
+  }
+
   if (withCategories) {
     for (const token of [...nonAdminTokens, undefined, status.SERVICE_ROLE_KEY])
       await assertCategoryReadsDenied(readRpc, token, absentCustomer);
@@ -452,6 +466,7 @@ try {
   let financialId = absentCustomer;
   let payoutId = absentCustomer;
   let categoryId = absentCustomer;
+  let reviewId = absentCustomer;
   if (
     withOverview ||
     withClients ||
@@ -460,6 +475,7 @@ try {
     withFinancial ||
     withPayouts ||
     withCategories ||
+    withReviews ||
     withBookingOverride ||
     withDisputes
   ) {
@@ -553,6 +569,18 @@ try {
         admin,
         newBarber: () => fixture('barber'),
       });
+    if (withReviews)
+      reviewId = await verifyReviewModeration({
+        page,
+        rpc: readRpc,
+        token: data.session.access_token,
+        serviceToken: status.SERVICE_ROLE_KEY,
+        localSql,
+        client,
+        barber,
+        admin,
+        newProfile: fixture,
+      });
     if (withDisputes)
       protectedDisputeId = await verifyAdminDisputes({
         page,
@@ -594,6 +622,12 @@ try {
       readRpc,
       (await providerLogin(admin)).token,
       categoryId,
+    );
+  if (withReviews)
+    await assertReviewModerationDenied(
+      readRpc,
+      (await providerLogin(admin)).token,
+      reviewId,
     );
   const signedOut = await audit(admin.id);
   assertRawBody(

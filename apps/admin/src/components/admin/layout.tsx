@@ -44,6 +44,7 @@ const navigation = [
   ['/payments', 'Payments'],
   ['/payouts', 'Payouts'],
   ['/service-categories', 'Services'],
+  ['/reviews', 'Reviews'],
   ['/audit-logs', 'Audit logs'],
 ] as const;
 // Presentation, NOT an auth boundary. Server layouts await requireAdmin before

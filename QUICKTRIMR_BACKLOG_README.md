@@ -6832,8 +6832,8 @@ priority: Low
 jiraKey: TRIMR-100
 dependsOn: [P0-T17, P1-T02, P4-T14]
 affects: []
-knowledgeBase: [ADR-013, RULE-REVIEW-04, RULE-REVIEW-05, RULE-ADMIN-01]
-blockedByTbc: []
+knowledgeBase: [ADR-013, RULE-REVIEW-03, RULE-REVIEW-04, RULE-REVIEW-05, RULE-REVIEW-07, RULE-REVIEW-08, RULE-REVIEW-09, RULE-REVIEW-10, RULE-ADMIN-01, RULE-ADMIN-04, RULE-ADMIN-REVIEW-DIRECTORY, RULE-ADMIN-REVIEW-CONFIRMATION, CFG-ADMIN-OVERVIEW]
+blockedByTbc: [TBC-ADMIN-REVIEW-DIRECTORY, TBC-ADMIN-REVIEW-CONFIRMATION]
 labels: [quicktrimr, phase-5, admin]
 ```
 
@@ -6850,6 +6850,14 @@ Hide and unhide with a mandatory reason, audit logged.
 **The barber's rating before and after** shown before confirming — hiding a one-star review measurably moves a rating, and an admin should see by how much.
 
 The linked booking, so a review can be checked against what actually happened.
+
+Use the existing moderation write through a verified dashboard confirmation that rechecks the projected aggregate under the barber's rating lock. If the preview is stale, leave visibility and aggregate unchanged and require a fresh confirmation.
+
+**Contract examples**
+
+- `admin_list_reviews({p_barber_id, p_rating: 4.5, p_visible: true})` returns `{rows, nextCursor}` with exact filters, ordered newest first. Each row includes review, booking, barber and customer references, rating, text, time and visibility.
+- `admin_preview_review_visibility({p_review_id})` returns `{review, reviewId, visible, before: {rating: 3, count: 2}, after: {rating: 5, count: 1}}` for hiding a one-star review when the only other review has five stars. The confirmation compares the impact fields, omitting the review content.
+- `admin_confirm_review_visibility({p_review_id, p_visible: false, p_reason: "Duplicate content", p_expected: <preview>})` returns `{reviewId, visible, auditLogId}`. A changed preview returns `409 review_preview_stale` and a blank reason returns 422. A non-admin receives 401 or 403 without review data.
 
 **Acceptance criteria**
 
