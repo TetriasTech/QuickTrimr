@@ -1,0 +1,27 @@
+$ node scripts/db/verify-admin-auth-live.mjs --categories
+PASS Direct admin reads and category mutation APIs deny unpermitted roles without category data
+PASS Categories are paged server-side, cursor scope is enforced, and Chromium renders loading, empty and error states
+PASS Browser creates, validates price bounds, edits and reorders; raw APIs block a crafted slug change and conflicting bounds
+PASS Archive preview matches seeded active barbers, cancel preserves the category, confirm archives and retains the audited before/after values
+Admin Auth passed: browser sign-in and sign-out, raw HTML and RSC denials, signed metadata ignored, current database role, audited concurrent opens/closes, and expiry after token refresh.
+
+$ node scripts/db/verify-barber-services.mjs
+PASS
+All auth/role denials precede parsing; six parallel identical creates produce one ID/row/audit
+Both bounds and adjacent cents; fractional/negative/overflow rejection; 45.50 stored as 4550 integer cents; exact repricing audit; pre-existing booking unchanged
+Cross-barber/client raw reads denied; foreign archive 404; forged owner cannot redirect writes; joined catalogue contains only own service
+25 direct POST/PATCH/DELETE/PUT/upsert denials; client RPC denied; privileged delete/truncate/owner-reassignment guarded
+Four parallel archives have one timestamp/audit; historical rows retained; re-enable keeps ID; enabled=false archives; snapshots unchanged
+Injected audit failure rolls back price and audit together
+Six observed overlapping API races, three of each winner: current bounds enforced and all booking snapshots unchanged
+Unknown/archived categories reject upsert; own archive still works; database role revocation applies to existing JWT
+
+Additional checks completed successfully:
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm format:check
+pnpm check:client-env
+node scripts/api/contracts.mjs --check
+node scripts/jira/generate-indexes.mjs --check
+git diff --check

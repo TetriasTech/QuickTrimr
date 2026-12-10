@@ -6767,8 +6767,8 @@ priority: Medium
 jiraKey: TRIMR-99
 dependsOn: [P0-T17, P1-T02, P1-T10]
 affects: []
-knowledgeBase: [ADR-013, RULE-SERVICE-01, RULE-SERVICE-03, RULE-SERVICE-05, RULE-ADMIN-01, RULE-SERVICE-06]
-blockedByTbc: []
+knowledgeBase: [ADR-013, RULE-SERVICE-01, RULE-SERVICE-03, RULE-SERVICE-05, RULE-SERVICE-06, RULE-ADMIN-01, RULE-ADMIN-04, RULE-ADMIN-SERVICE-CATEGORY-READS, CFG-ADMIN-OVERVIEW]
+blockedByTbc: [TBC-ADMIN-SERVICE-CATEGORY-READS]
 labels: [quicktrimr, phase-5, admin]
 ```
 
@@ -6794,6 +6794,15 @@ The slug shown but not editable after creation.
 
 Audit logs written by the backend, and visible in the detail view.
 
+Use dashboard-guarded, server-paged reads for Active and Archived categories and the selected category's audit history. Show point-in-time impact counts and reuse the existing verified category writes and shared validators.
+
+**Contract examples**
+
+- `admin_list_service_categories({p_archived: false})` returns `{rows, nextCursor}`. The cursor is the last row's reference and is scoped to the archive filter.
+- `admin_get_service_category({p_id: "10000000-0000-4000-8000-000000000001"})` returns `{category, events, nextCursor}` with newest-first catalogue audit evidence.
+- `admin_service_category_impact({p_id, p_min_cents: 2000, p_max_cents: 4000})` returns `{affectedCount: 2}` for two active out-of-range services. Omitting both bounds returns the active offering-barber count. An inverted range returns 422 and a caller without a dashboard session receives 401 or 403.
+- Create, update (including numeric reordering) and archive use the `P1-T10` requests and error responses. A submitted slug in an update receives `409 slug_immutable`.
+
 **Acceptance criteria**
 
 - [ ] An admin can create, edit, archive and reorder categories.
@@ -6807,7 +6816,7 @@ Audit logs written by the backend, and visible in the detail view.
 
 **Tests** — the archive impact count matching seed data; the price-bound impact count; slug immutability in the form and at the API; role denial at the API.
 
-**Out of scope** — the backend (`P1-T10`); barber pricing (`P1-T11`).
+**Out of scope** — changing the category mutation rules (`P1-T10`); barber pricing (`P1-T11`).
 
 ---
 

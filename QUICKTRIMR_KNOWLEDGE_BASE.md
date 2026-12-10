@@ -525,6 +525,7 @@ Every admin action is server-side authorised and audit logged (`ADR-013`). Hidin
 | 5 | `skin_fade_beard` | Skin Fade + Beard | 3,500 | 22,500 |
 
 - `RULE-SERVICE-06` — Andrew approved Option A on 2026-11-19: reject a category price-bound update if any active (not archived) barber service would have a price below the new minimum or above the new maximum. Exact boundary prices remain valid. Archived barber services do not block the update. The category change never reprices or archives a barber service and never changes existing booking snapshots. Enforce the check atomically with concurrent service-price, category and archive changes, so a conflicting active price cannot slip through. An admin must resolve the affected active prices before narrowing the category range.
+- `RULE-ADMIN-SERVICE-CATEGORY-READS` — Andrew approved Option A for `P5-T11`. Verified dashboard admins can page Active (default) or Archived categories in display order with slug as the tie-break, and page the selected category's catalogue audit events newest first with a reference tie-break. Reuse the page size in `CFG-ADMIN-OVERVIEW`. Show the actor reference, time, action and approved catalogue fields from the recorded before/after values. Show aggregate counts only in archive and narrowed-bound previews. Archive counts the distinct barbers offering non-archived services in the selected active category. A bounds preview counts non-archived services outside the proposed inclusive range. Counts reflect the database at preview time. The existing category mutation and audit paths enforce rules at write time and preserve booking snapshots.
 
 ### Discovery
 
@@ -1190,6 +1191,7 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-ADMIN-SERVICE-CATEGORY-READS` | **RESOLVED → `RULE-ADMIN-SERVICE-CATEGORY-READS`** — Andrew approved Option A. | `P5-T11` scope, read contracts and evidence | Andrew |
 | `TBC-ADMIN-FINANCIAL-LIST-BOUNDS` | **RESOLVED → `RULE-ADMIN-FINANCIAL-LIST-BOUNDS`** — Andrew approved Option A for `P5-T09`. | `P5-T09` filter contract, bounded reads and filtered totals | Andrew |
 | `TBC-ADMIN-FINANCIAL-INCOMPLETE-TOTALS` | **RESOLVED → `RULE-ADMIN-FINANCIAL-INCOMPLETE-TOTALS`** — Andrew approved Option A for `P5-T09`. | `P5-T09` reconciliation contract and totals evidence | Andrew |
 | `TBC-ADMIN-DISPUTE-PREVIEW-FEE` | **RESOLVED → `RULE-ADMIN-DISPUTE-PREVIEW-FEE`** — Andrew approved Option A on 2026-12-06. | `P5-T08` confirmation and result display | Andrew |

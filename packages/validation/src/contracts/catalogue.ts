@@ -34,12 +34,18 @@ export const createServiceCategoryRequestSchema = requestObject({
 export type CreateServiceCategoryRequest = z.infer<
   typeof createServiceCategoryRequestSchema
 >;
+const storedCategoryFields = {
+  ...categoryFields,
+  archivedAt: timestampSchema.nullable(),
+};
+export const serviceCategoryAuditValueSchema = z
+  .strictObject(storedCategoryFields)
+  .superRefine(priceRange);
 export const createServiceCategoryResponseSchema = z
   .strictObject({
     id: postgresUuidSchema,
     slug: nonEmptyStringSchema,
-    ...categoryFields,
-    archivedAt: timestampSchema.nullable(),
+    ...storedCategoryFields,
   })
   .superRefine(priceRange);
 export type CreateServiceCategoryResponse = z.infer<
