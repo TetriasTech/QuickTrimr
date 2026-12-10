@@ -7694,7 +7694,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-ADMIN-01` | `P0-T05`, `P0-T07`, `P0-T08`, `P0-T11`, `P0-T16`, `P0-T17`, `P1-T02`, `P1-T10`, `P4-T12`, `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T05`, `P5-T06`, `P5-T07`, `P5-T09`, `P5-T10`, `P5-T11`, `P5-T12`, `P5-T13`, `P6-T06`, `P6-T07`, `P6-T08`, `P6-T11`, `P7-T02` |
 | `RULE-ADMIN-02` | `P5-T05`, `P6-T08` |
 | `RULE-ADMIN-03` | `P5-T07`, `P5-T08` |
-| `RULE-ADMIN-04` | `P0-T08`, `P0-T17`, `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T06`, `P5-T09`, `P5-T11` |
+| `RULE-ADMIN-04` | `P0-T08`, `P0-T17`, `P5-T01`, `P5-T02`, `P5-T03`, `P5-T04`, `P5-T06`, `P5-T09`, `P5-T11`, `P5-T12` |
 | `RULE-ADMIN-BARBER-CONNECT-REQUIREMENTS` | `P5-T03` |
 | `RULE-ADMIN-BARBER-DETAIL` | `P5-T03` |
 | `RULE-ADMIN-BARBER-DIRECTORY` | `P5-T03` |
@@ -7717,6 +7717,8 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-ADMIN-PAYOUT-READS` | `P5-T10` |
 | `RULE-ADMIN-REFUND-ELIGIBILITY` | `P5-T07` |
 | `RULE-ADMIN-REFUND-RECONCILIATION` | `P5-T07`, `P5-T08` |
+| `RULE-ADMIN-REVIEW-CONFIRMATION` | `P5-T12` |
+| `RULE-ADMIN-REVIEW-DIRECTORY` | `P5-T12` |
 | `RULE-ADMIN-SERVICE-CATEGORY-READS` | `P5-T11` |
 | `RULE-API-CONTRACT-FOUNDATION` | `P0-T08` |
 | `RULE-AVAIL-01` | `P0-T10`, `P2-T01`, `P2-T02` |
@@ -7847,14 +7849,14 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-REQUEST-07` | `P2-T13`, `P2-T14` |
 | `RULE-REVIEW-01` | `P0-D08`, `P4-T14`, `P4-T15` |
 | `RULE-REVIEW-02` | `P0-D08`, `P0-T10`, `P4-T14`, `P4-T15` |
-| `RULE-REVIEW-03` | `P4-T14`, `P4-T15` |
+| `RULE-REVIEW-03` | `P4-T14`, `P4-T15`, `P5-T12` |
 | `RULE-REVIEW-04` | `P1-T12`, `P4-T14`, `P5-T12` |
 | `RULE-REVIEW-05` | `P4-T14`, `P4-T15`, `P5-T12` |
 | `RULE-REVIEW-06` | `P0-D08`, `P4-T14`, `P4-T15`, `P5-T07` |
-| `RULE-REVIEW-07` | `P4-T14`, `P4-T15` |
-| `RULE-REVIEW-08` | `P4-T15` |
-| `RULE-REVIEW-09` | `P4-T14`, `P4-T15` |
-| `RULE-REVIEW-10` | `P4-T14`, `P4-T15` |
+| `RULE-REVIEW-07` | `P4-T14`, `P4-T15`, `P5-T12` |
+| `RULE-REVIEW-08` | `P4-T15`, `P5-T12` |
+| `RULE-REVIEW-09` | `P4-T14`, `P4-T15`, `P5-T12` |
+| `RULE-REVIEW-10` | `P4-T14`, `P4-T15`, `P5-T12` |
 | `RULE-SCHED-01` | `P0-D08`, `P2-T08` |
 | `RULE-SCHED-02` | `P0-D08`, `P2-T09`, `P2-T11`, `P2-T15` |
 | `RULE-SCHED-03` | `P2-T08` |
@@ -7870,7 +7872,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `CFG-ADMIN-BOOKING-READS` | `P5-T04`, `P5-T06` |
 | `CFG-ADMIN-CLIENT-READS` | `P5-T02` |
 | `CFG-ADMIN-DISPUTE-READS` | `P5-T06` |
-| `CFG-ADMIN-OVERVIEW` | `P5-T01`, `P5-T09`, `P5-T10`, `P5-T11` |
+| `CFG-ADMIN-OVERVIEW` | `P5-T01`, `P5-T09`, `P5-T10`, `P5-T11`, `P5-T12` |
 | `CFG-ADMIN-SESSION-HOURS` | `P1-T02` |
 | `CFG-AUTO-COMPLETION-WORKER-OPERATIONS` | `P4-T11` |
 | `CFG-AVAIL-EXPIRY-MIN` | `P0-T18`, `P2-T08`, `P2-T09`, `P2-T15` |
