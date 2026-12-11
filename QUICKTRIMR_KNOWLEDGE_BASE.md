@@ -738,6 +738,8 @@ All amounts are **integer AUD cents**. Captured-payment examples use an illustra
 | `suspended` | 4 or more current offences **and admin approval** to enter | Hidden in both discovery types; no new bookings; human reinstatement required |
 
 - `RULE-RELY-07` — Andrew approved Option A for P3-T12 on 2026-11-30. A reasoned manual override to a non-suspended level ends at the next qualifying offence, offence correction or natural change in automatic standing, whichever comes first. An override alone never starts, clears or extends an Available Now cooldown. After excusing or correcting an offence, recalculate cooldown eligibility using the surviving events and the policy recorded at each original offence. Keep any surviving cooldown anchored to its triggering offence. Aging alone does not recalculate a previously triggered cooldown. Suspension remains a separate explicit approval and requires human reinstatement under `RULE-RELY-06`.
+- `RULE-ADMIN-RELIABILITY-BOOKING-VOLUME` — Andrew approved Option A for `P5-T13`. Provide verified dashboard admins the count of accepted bookings created within the same configured elapsed-time window used for current offences, broken down by booking type. Include later cancellations and disputes. Exclude requests that never became a booking. The count is decision context and does not alter the suspension threshold. Use one server evaluation instant and the existing engine for current standing and a proposed correction's level and cooldown.
+- `RULE-ADMIN-RELIABILITY-NOTICE` — Andrew approved Option A for `P5-T13`. An admin adjustment that changes the barber's effective level or active cooldown commits a private in-app notice in the same transaction. Use the reliability event as the unique notice identity. Show the affected barber the latest recorded adjustment on their home screen with its date, effective level change and cooldown outcome at the time of the adjustment. Exclude the internal reason, admin identity and other parties' information. The existing live status remains authoritative. `P6-T02` owns push delivery from the durable notices.
 
 #### Reliability worked example — RULE-RELY-06
 
@@ -1193,6 +1195,8 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-ADMIN-RELIABILITY-BOOKING-VOLUME` | **RESOLVED → `RULE-ADMIN-RELIABILITY-BOOKING-VOLUME`** — Andrew approved Option A. | `P5-T13` decision context and read contract | Andrew |
+| `TBC-ADMIN-RELIABILITY-NOTICE` | **RESOLVED → `RULE-ADMIN-RELIABILITY-NOTICE`** — Andrew approved Option A. | `P5-T13` barber notification and verification, `P6-T02` push integration | Andrew |
 | `TBC-ADMIN-REVIEW-DIRECTORY` | **RESOLVED → `RULE-ADMIN-REVIEW-DIRECTORY`** — Andrew approved Option A. | `P5-T12` directory and API contract | Andrew |
 | `TBC-ADMIN-REVIEW-CONFIRMATION` | **RESOLVED → `RULE-ADMIN-REVIEW-CONFIRMATION`** — Andrew approved Option A. | `P5-T12` preview and apply contracts, concurrency acceptance | Andrew |
 | `TBC-ADMIN-SERVICE-CATEGORY-READS` | **RESOLVED → `RULE-ADMIN-SERVICE-CATEGORY-READS`** — Andrew approved Option A. | `P5-T11` scope, read contracts and evidence | Andrew |

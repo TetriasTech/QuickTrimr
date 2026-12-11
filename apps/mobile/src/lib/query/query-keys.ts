@@ -40,6 +40,8 @@ export const queryKeys = {
   },
   availability: {
     state: (userId: string) => ['availability', userId, 'state'] as const,
+    reliabilityNotice: (userId: string) =>
+      ['availability', userId, 'reliability-notice'] as const,
   },
   publicProfiles: {
     forClient: (userId: string) => ['public-profiles', userId] as const,

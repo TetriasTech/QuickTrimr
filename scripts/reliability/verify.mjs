@@ -293,7 +293,7 @@ for (const [method, body] of [
 for (const statement of [
   `update public.barber_reliability_events set booking_id=null where id=${q(fourth)}`,
   `delete from public.barber_reliability_events where id=${q(fourth)}`,
-  'truncate public.barber_reliability_events',
+  'begin; truncate public.barber_reliability_events cascade; rollback;',
 ])
   assert.throws(() => query(statement), /append.only/i);
 assert.equal(

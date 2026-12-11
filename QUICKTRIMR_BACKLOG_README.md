@@ -6887,9 +6887,9 @@ phase: 5
 priority: High
 jiraKey: TRIMR-101
 dependsOn: [P0-D04, P1-T02, P3-T12, P5-T03]
-affects: []
-knowledgeBase: [ADR-013, RULE-ADMIN-01, RULE-RELY-01, RULE-RELY-02, RULE-RELY-05, RULE-RELY-06, RULE-ADMIN-BARBER-STATUS-ALIAS, ENUM-RELIABILITY-LEVEL, CFG-RELIABILITY-WINDOW-DAYS, RULE-RELY-07]
-blockedByTbc: []
+affects: [P6-T02]
+knowledgeBase: [ADR-013, RULE-ADMIN-01, RULE-RELY-01, RULE-RELY-02, RULE-RELY-05, RULE-RELY-06, RULE-ADMIN-BARBER-STATUS-ALIAS, ENUM-RELIABILITY-LEVEL, CFG-RELIABILITY-WINDOW-DAYS, RULE-RELY-07, RULE-ADMIN-RELIABILITY-BOOKING-VOLUME, RULE-ADMIN-RELIABILITY-NOTICE]
+blockedByTbc: [TBC-ADMIN-RELIABILITY-BOOKING-VOLUME, TBC-ADMIN-RELIABILITY-NOTICE]
 labels: [quicktrimr, phase-5, admin, backend, security]
 ```
 
@@ -6914,7 +6914,7 @@ Enforce `RULE-RELY-06` server-side: for suspension under this cancellation polic
 
 An override is visibly distinguished from an automatic level in `P5-T03`'s history, so a later reader knows a human intervened.
 
-The barber is notified of a change that affects their standing — a penalty they cannot see does not change behaviour, and one they discover through missing bookings damages trust.
+Commit and show the private notice defined by `RULE-ADMIN-RELIABILITY-NOTICE` when an admin changes the barber's effective standing or active cooldown. Push delivery belongs to `P6-T02`.
 
 Audit log with the admin, the reason, and the before and after.
 
@@ -6935,6 +6935,9 @@ Audit log with the admin, the reason, and the before and after.
 // 403
 { "error": "forbidden" }
 ```
+
+- `admin_barber_reliability_context({p_barber_id, p_corrected_event_id})` returns `{windowDays, suspensionThreshold, acceptedAvailableNow, acceptedScheduled, correction}`. The correction is null when none is requested; otherwise it states whether the selected offence can be corrected and, if eligible, the engine's projected level and active cooldown end. The write rechecks the correction and suspension gates.
+- `read_my_barber_reliability_notice()` returns the latest notice or null for the verified barber from their JWT. A notice contains the event reference, time, before/after effective level and active cooldown snapshots. The API does not accept a barber reference.
 
 **Acceptance criteria**
 
@@ -7022,9 +7025,9 @@ owner: Andrew
 phase: 6
 priority: High
 jiraKey: null
-dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P6-T01]
+dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P5-T13, P6-T01]
 affects: []
-knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05]
+knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05, RULE-ADMIN-RELIABILITY-NOTICE]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, backend, notifications]
 ```
@@ -7051,6 +7054,8 @@ completion and dispute notifications. Use the status-history ID as its event ide
 Consume `private.booking_final_prompt_events` from `P4-T11` for the owning client’s final prompt. Use the booking ID as its event identity. The response window begins at durable in-app publication under `RULE-COMPLETE-10`.
 
 Consume `private.dispute_admin_notice_events` from `P4-T12` for the admin dispute-opened notification. Use the dispute ID as the event identity.
+
+Consume `private.barber_reliability_notices` from `P5-T13` for admin reliability changes affecting the barber under `RULE-ADMIN-RELIABILITY-NOTICE`. Use the reliability event ID for deduplication and preserve the private in-app notice independently of push.
 
 Payloads carrying an identifier and minimal display text, with detail fetched in-app on open.
 
