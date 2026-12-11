@@ -48,7 +48,7 @@ Ownership is **vertical** (`ADR-012`). Each ticket has exactly one named owner w
 
 There is no "Shared" owner. The previous backlog's `Owner stream: Shared` produced tickets nobody owned; foundation tickets have one owner too, they are just sequenced first.
 
-**Phase handovers:** Andrew owns every ticket and Jira epic in Phases 1–5 (`RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`, `RULE-DEV-PHASE5-OWNERSHIP`).
+**Phase handovers:** Andrew owns every ticket and Jira epic in Phases 1–6 (`RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`, `RULE-DEV-PHASE5-OWNERSHIP`, `RULE-DEV-PHASE6-OWNERSHIP`).
 
 ---
 
@@ -6964,6 +6964,8 @@ Audit log with the admin, the reason, and the before and after.
 
 **Gate:** every notification in `RULE-NOTIF-01` fires, the money and access-control paths have automated coverage, and a staging environment runs the whole product end to end.
 
+Andrew owns all 11 Phase 6 tickets under `RULE-DEV-PHASE6-OWNERSHIP`. [Phase 6 Jira epic (TRIMR-102)](https://tetrias-tech.atlassian.net/browse/TRIMR-102).
+
 ---
 
 #### P6-T01 — Push notification foundation
@@ -6975,7 +6977,7 @@ issueType: Task
 owner: Andrew
 phase: 6
 priority: High
-jiraKey: null
+jiraKey: TRIMR-103
 dependsOn: [P0-T13, P1-T01]
 affects: [P6-T02]
 knowledgeBase: [RULE-NOTIF-02, RULE-NOTIF-03]
@@ -7024,7 +7026,7 @@ issueType: Task
 owner: Andrew
 phase: 6
 priority: High
-jiraKey: null
+jiraKey: TRIMR-104
 dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P5-T13, P6-T01]
 affects: []
 knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05, RULE-ADMIN-RELIABILITY-NOTICE]
@@ -7104,7 +7106,7 @@ issueType: Task
 owner: Andrew
 phase: 6
 priority: High
-jiraKey: null
+jiraKey: TRIMR-105
 dependsOn: [P0-T03, P0-T13, P0-T16]
 affects: []
 knowledgeBase: [RULE-NOTIF-02, RULE-PAY-10]
@@ -7157,7 +7159,7 @@ issueType: Task
 owner: Andrew
 phase: 6
 priority: Medium
-jiraKey: null
+jiraKey: TRIMR-106
 dependsOn: [P0-T03, P0-T13, P0-T16]
 affects: []
 knowledgeBase: [RULE-NOTIF-02, RULE-COPY-01]
@@ -7207,10 +7209,10 @@ A documented event dictionary — names, properties, and when each fires.
 id: P6-T05
 title: "Edge Function structured logging"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 6
 priority: High
-jiraKey: null
+jiraKey: TRIMR-107
 dependsOn: [P0-T09]
 affects: [P6-T07]
 knowledgeBase: [ADR-002, ADR-013, RULE-PAY-10, RULE-NOTIF-02]
@@ -7258,10 +7260,10 @@ Payment and booking state changes logged with before and after, distinct from `a
 id: P6-T06
 title: "Manual QA test plan"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 6
 priority: Highest
-jiraKey: null
+jiraKey: TRIMR-108
 dependsOn: [P3-T07, P4-T11, P5-T07]
 affects: [P6-T11]
 knowledgeBase: [RULE-ADMIN-01, RULE-COMPLETE-04, RULE-CANCEL-07, RULE-EARN-04, RULE-PAY-13]
@@ -7305,10 +7307,10 @@ A regression subset for each release.
 id: P6-T07
 title: "Backend tests for critical business rules"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 6
 priority: High
-jiraKey: null
+jiraKey: TRIMR-109
 dependsOn: [P2-T12, P3-T02, P3-T07, P3-T11, P4-T11, P5-T07, P6-T05]
 affects: []
 knowledgeBase: [RULE-PAY-04, RULE-PAY-05, RULE-PAY-13, RULE-REQUEST-05, RULE-AVAIL-05, RULE-CANCEL-07, RULE-COMPLETE-04, RULE-EARN-03, RULE-EARN-06, RULE-ADMIN-01]
@@ -7366,10 +7368,10 @@ Wired into CI (`P0-T04`).
 id: P6-T08
 title: "Admin Playwright smoke tests"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 6
 priority: Medium
-jiraKey: null
+jiraKey: TRIMR-110
 dependsOn: [P0-T04, P5-T04, P5-T06, P5-T08]
 affects: []
 knowledgeBase: [RULE-ADMIN-01, RULE-ADMIN-02, RULE-DISPUTE-04]
@@ -7413,10 +7415,10 @@ Runs in CI against a seeded database.
 id: P6-T09
 title: "Staging environment"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 6
 priority: Highest
-jiraKey: null
+jiraKey: TRIMR-111
 dependsOn: [P0-T03, P0-T09, P0-T18, P0-T20]
 affects: [P6-T10, P6-T11]
 knowledgeBase: [ADR-001, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-PAY-07, RULE-PAY-10, RULE-ETA-02]
@@ -7469,7 +7471,7 @@ issueType: Task
 owner: Andrew
 phase: 6
 priority: High
-jiraKey: null
+jiraKey: TRIMR-112
 dependsOn: [P0-T13, P6-T09]
 affects: [P6-T11]
 knowledgeBase: [ADR-007, RULE-PAY-10, RULE-ETA-02, RULE-ONBOARD-PRIVACY]
@@ -7517,10 +7519,10 @@ For the client preview, deliver a signed iOS staging build through external Test
 id: P6-T11
 title: "Production release checklist"
 issueType: Task
-owner: Tony
+owner: Andrew
 phase: 6
 priority: High
-jiraKey: null
+jiraKey: TRIMR-113
 dependsOn: [P0-T18, P0-T20, P6-T06, P6-T07, P6-T09, P6-T10]
 affects: []
 knowledgeBase: [ADR-001, ADR-013, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-PAY-07, RULE-PAY-10, RULE-ETA-02, RULE-ADMIN-01, RULE-COPY-01]

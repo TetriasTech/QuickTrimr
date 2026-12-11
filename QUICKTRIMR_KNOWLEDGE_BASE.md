@@ -363,6 +363,8 @@ Ownership is vertical (`ADR-012`). One named owner per ticket.
 
 - `RULE-DEV-PHASE5-OWNERSHIP` — On 2026-12-03 Andrew requested creation and assignment of all Phase 5 work. Andrew is the sole named owner and Jira assignee for all 13 Admin Dashboard tickets (`P5-T01`–`P5-T13`) and the Phase 5 Jira epic. The existing delivery, security, readiness and dependency requirements apply to each ticket.
 
+- `RULE-DEV-PHASE6-OWNERSHIP` — On 2026-12-11 Andrew requested creation and assignment of all Phase 6 work. Andrew is the sole named owner and Jira assignee for all 11 Phase 6 tickets (`P6-T01`–`P6-T11`) and the Phase 6 Jira epic. The handover covers notifications, analytics, monitoring, QA, staging and release preparation. The existing delivery, security, readiness and dependency requirements apply to each ticket.
+
 ### 6.2 Shared foundations
 
 Shared constants, enums, Zod schemas and UI primitives are built **first**, in Phase 0, because both engineers build against them. They still have one owner each; they are just sequenced early.
