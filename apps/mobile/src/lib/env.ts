@@ -42,6 +42,12 @@ export const mobileEnv = {
       'EXPO_PUBLIC_SENTRY_DSN',
     );
   },
+  get buildRevision(): string {
+    return requireEnvironmentValue(
+      process.env.EXPO_PUBLIC_BUILD_REVISION,
+      'EXPO_PUBLIC_BUILD_REVISION',
+    );
+  },
   get posthogKey(): string {
     return requireEnvironmentValue(
       process.env.EXPO_PUBLIC_POSTHOG_KEY,

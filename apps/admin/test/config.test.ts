@@ -41,8 +41,10 @@ it('keeps server components as the default and documents every client boundary',
   }
   expect(clientFiles.sort()).toEqual([
     'app/error.tsx',
+    'app/global-error.tsx',
     'src/components/admin/confirm-dialog.tsx',
     'src/components/admin/data-table.tsx',
+    'src/components/admin/monitoring-user.tsx',
     'src/features/auth/auth-forms.tsx',
     'src/features/barbers/directory-screen.tsx',
     'src/features/barbers/reliability-controls.tsx',

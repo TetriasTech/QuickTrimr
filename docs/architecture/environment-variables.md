@@ -47,14 +47,15 @@ non-accessor exception is the runner's `CI` flag in the Playwright configuration
 | Browser map rendering / `googleMapsApiKey` | — | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` |
 | Stripe payment SDK / `stripePublishableKey` | `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` | — |
 | Sentry ingestion / `sentryDsn` | `EXPO_PUBLIC_SENTRY_DSN` | `NEXT_PUBLIC_SENTRY_DSN` |
+| Sentry build commit / `buildRevision` | `EXPO_PUBLIC_BUILD_REVISION` | `NEXT_PUBLIC_BUILD_REVISION` |
 | PostHog project ingestion / `posthogKey` | `EXPO_PUBLIC_POSTHOG_KEY` | `NEXT_PUBLIC_POSTHOG_KEY` |
 | PostHog ingestion endpoint / `posthogHost` | `EXPO_PUBLIC_POSTHOG_HOST` | `NEXT_PUBLIC_POSTHOG_HOST` |
 | Deployment label / `appEnvironment` | `EXPO_PUBLIC_APP_ENV` | `NEXT_PUBLIC_APP_ENV` |
 
 Supabase anon values are public **because RLS is the access boundary**, not because the key is
 hidden. A Sentry ingestion DSN and a PostHog project ingestion key are public, not management
-credentials. The last four getters reserve the interface for P6-T03/P6-T04; they do not initialize
-SDKs or send telemetry. Stripe SDK wiring is likewise not implemented here.
+credentials. The Sentry SDKs use the public DSN, deployment label and full Git commit SHA.
+See [app error monitoring](#app-error-monitoring) for project and source-map setup.
 
 Expo requires literal `process.env.EXPO_PUBLIC_NAME` access to inline values; destructuring or
 bracket lookup will not work. Its public values are readable from the shipped bundle. Load
@@ -82,6 +83,8 @@ browser bundle. Never use `next.config`'s `env` option to export a private value
 | `STRIPE_CONNECT_RETURN_URL` | Edge Functions only: approved Connect return destination, not client input |
 | `STRIPE_CONNECT_REFRESH_URL` | Edge Functions only: approved Connect refresh destination, not client input |
 | `SENTRY_WORKER_DSN` | Backend operator only: dedicated P2-T03 server monitoring credential. The worker installer reads this one value and stores it in Supabase Vault for post-commit pg_net check-ins. It is separate from public app Sentry DSNs and never uploaded with the whole backend environment file. |
+| `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_URL` | Source-map upload only: organization and project slugs for the app and deployment being built, plus `https://sentry.io/` for the mobile upload tool. |
+| `SENTRY_AUTH_TOKEN` | Secret source-map upload credential. Supply through the private build environment or operator shell only. Keep it out of app env files and public PR CI. |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_PROJECT_KEY` | Operator script only: site, service account and fixed `TRIMR` project |
 | `JIRA_API_TOKEN` | Operator script only: password-manager-held service-account token |
 | `JIRA_AC_FIELD` | Operator script only: optional custom field; blank uses description |
@@ -111,6 +114,29 @@ are explained in the root template; engineers do not copy values for them. `MODU
 quality test is intentional synthetic source used to prove dynamic imports fail, not configuration.
 New integrations must add their own variable to the appropriate template, this contract and
 tests before use. Any new server-only credential name must also extend the client guard.
+
+## App error monitoring
+
+Use separate Sentry projects for each app and deployment (`development`, `staging`, `production`).
+Match the public DSN to the build's deployment. Local and demo builds can omit the DSN.
+App events follow `RULE-SENTRY-JS-ERROR-PRIVACY`. The browser and mobile integrations report
+JavaScript exceptions, and the admin server reports Next request errors without request data.
+
+Set the public build revision to the output of `git rev-parse HEAD` from a clean checkout.
+Events include `quicktrimr-mobile@<sha>` or `quicktrimr-admin@<sha>`. For a development smoke test,
+use the development projects and a deliberate synthetic exception in a disposable build. Inspect
+the received event and confirm it carries the expected release, an original source frame, and no
+sentinel address, card reference or auth token. Remove the test throw before committing or shipping.
+
+- **Mobile.** Run `pnpm --filter @quicktrimr/mobile exec expo export --platform android --source-maps --output-dir dist/android`.
+  Use the same export for testing and upload with `pnpm --filter @quicktrimr/mobile exec sentry-expo-upload-sourcemaps dist/android`.
+  Repeat for iOS with `ios` and `dist/ios`. Upload the maps from the exact artifacts distributed to devices.
+- **Admin.** Supply the private build inputs and run `pnpm --filter @quicktrimr/admin build`.
+  The Sentry build integration injects debug IDs, uploads maps to the selected project and removes
+  public browser maps. Review upload output before deploying the build.
+
+See the [Expo source-map guide](https://docs.sentry.io/platforms/react-native/guides/expo/sourcemaps/)
+and [Next.js build integration](https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/build/).
 
 ## Google key restrictions
 
@@ -183,7 +209,7 @@ bundle checks remain necessary. It does not inspect old Git history or third-par
 | P0-T20 | Populate Google development keys in their respective ignored local environment files or approved secret stores; verify the platform-specific restrictions. |
 | P1-T07 | Read Stripe API and approved Connect URLs in the Edge Function only. |
 | P4-T05 | Read the backend Google key only in the Edge Function; add delivered-bundle evidence with the actual integration. |
-| P6-T03 | Public Sentry DSNs/labels go through accessors; any future upload token stays build/CI-only and is already denied in apps. |
+| P6-T03 | Public Sentry DSNs, labels and commit SHAs go through accessors. The source-map upload credential stays in the private build environment. |
 | P6-T04 | Public project-ingestion keys/hosts/labels go through accessors; no personal API key in clients. |
 | P6-T09 | Supply the same names with separate staging values; prove environment isolation before release. |
 

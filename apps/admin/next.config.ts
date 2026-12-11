@@ -1,5 +1,7 @@
 import { resolve } from 'node:path';
 
+import { withSentryConfig } from '@sentry/nextjs/config';
+
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
@@ -14,4 +16,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: resolve(import.meta.dirname, '../..'),
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  silent: true,
+  telemetry: false,
+  sourcemaps: { deleteSourcemapsAfterUpload: true },
+  release: { inject: false, create: false, finalize: false },
+});

@@ -7144,8 +7144,8 @@ priority: High
 jiraKey: TRIMR-105
 dependsOn: [P0-T03, P0-T13, P0-T16]
 affects: []
-knowledgeBase: [RULE-NOTIF-02, RULE-PAY-10]
-blockedByTbc: []
+knowledgeBase: [RULE-NOTIF-02, RULE-PAY-10, RULE-SENTRY-JS-ERROR-PRIVACY]
+blockedByTbc: [TBC-SENTRY-MOBILE-CAPTURE-SCOPE]
 labels: [quicktrimr, phase-6, mobile, admin, security]
 ```
 
@@ -7157,7 +7157,7 @@ Scrubbing has to be configured deliberately, before the first real error.
 
 **Scope**
 
-Sentry for mobile and admin, with environment separation so staging noise does not bury production signal.
+Sentry for mobile and admin JavaScript errors, including admin server rendering errors, with separate environment destinations under `RULE-SENTRY-JS-ERROR-PRIVACY`.
 
 **Scrubbing configured explicitly:** no card data, no Stripe secret, no full address, no phone number, no auth token. Request bodies filtered rather than sent wholesale.
 
@@ -7168,6 +7168,34 @@ Error boundaries in both apps producing a usable screen rather than a white one,
 Source maps uploaded for readable stack traces.
 
 Release tagging so an error is traceable to a build.
+
+**Contract examples** — the scrubbed JavaScript event sent to the
+app's Sentry project. Use the environment and release supplied by the build.
+Omit `user` when there is no verified opaque account identifier. Preserve the
+safe stack and debug identifiers needed to match uploaded source maps.
+
+```json
+{
+  "environment": "development",
+  "release": "quicktrimr-mobile@0123456789abcdef0123456789abcdef01234567",
+  "user": { "id": "e931b43f-41a3-4c82-9c3f-15371fa83b3e" },
+  "exception": {
+    "values": [
+      {
+        "type": "Error",
+        "stacktrace": {
+          "frames": [{ "filename": "app:///index.android.bundle", "lineno": 1, "colno": 120 }]
+        }
+      }
+    ]
+  }
+}
+```
+
+An exception captured with a street address, a Stripe reference or a bearer
+token in its message, request data or context produces the same safe shape.
+Verify the outgoing payload and the received event in a development project
+with synthetic data.
 
 **Acceptance criteria**
 
@@ -7181,7 +7209,7 @@ Release tagging so an error is traceable to a build.
 
 **Tests** — a deliberate error carrying sensitive fields, with the Sentry payload inspected to confirm scrubbing; error boundary rendering; release tagging present.
 
-**Out of scope** — backend log aggregation (`P6-T05`); alerting policy.
+**Out of scope** — native crash uploads, replay, tracing and logs under `RULE-SENTRY-JS-ERROR-PRIVACY`; backend log aggregation (`P6-T05`); alerting policy; staging and production provisioning (`P6-T09`, `P6-T11`); EAS pipeline integration (`P6-T10`).
 
 ---
 
