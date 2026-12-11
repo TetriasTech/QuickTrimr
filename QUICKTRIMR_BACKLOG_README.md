@@ -7722,6 +7722,8 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-ADMIN-PAYOUT-READS` | `P5-T10` |
 | `RULE-ADMIN-REFUND-ELIGIBILITY` | `P5-T07` |
 | `RULE-ADMIN-REFUND-RECONCILIATION` | `P5-T07`, `P5-T08` |
+| `RULE-ADMIN-RELIABILITY-BOOKING-VOLUME` | `P5-T13` |
+| `RULE-ADMIN-RELIABILITY-NOTICE` | `P5-T13`, `P6-T02` |
 | `RULE-ADMIN-REVIEW-CONFIRMATION` | `P5-T12` |
 | `RULE-ADMIN-REVIEW-DIRECTORY` | `P5-T12` |
 | `RULE-ADMIN-SERVICE-CATEGORY-READS` | `P5-T11` |
@@ -8062,9 +8064,9 @@ that is what rotted `canRunInParallelWith` in the previous backlog (§3.1).
 | `P5-T10` | — | `P0-D05`, `P3-T10`, `P3-T11`, `P5-T09` |
 | `P5-T11` | — | `P0-D01`, `P0-T17`, `P1-T02`, `P1-T10` |
 | `P5-T12` | — | `P0-T08`, `P0-T17`, `P1-T02`, `P4-T14`, `P4-T15` |
-| `P5-T13` | — | `P0-D04`, `P0-T08`, `P1-T02`, `P3-T12`, `P5-T03` |
+| `P5-T13` | `P6-T02` | `P0-D04`, `P0-T08`, `P1-T02`, `P3-T12`, `P5-T03` |
 | `P6-T01` | `P6-T02` | `P0-T13`, `P1-T01` |
-| `P6-T02` | — | `P0-D05`, `P0-D07`, `P2-T12`, `P3-T02`, `P3-T11`, `P4-T03`, `P4-T09`, `P4-T11`, `P4-T12`, `P6-T01` |
+| `P6-T02` | — | `P0-D05`, `P0-D07`, `P2-T12`, `P3-T02`, `P3-T11`, `P4-T03`, `P4-T09`, `P4-T11`, `P4-T12`, `P5-T13`, `P6-T01` |
 | `P6-T03` | — | `P0-T03` |
 | `P6-T04` | — | `P0-T03` |
 | `P6-T05` | `P6-T07` | — |
