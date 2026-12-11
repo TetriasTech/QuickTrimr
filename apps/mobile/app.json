@@ -2,6 +2,7 @@
   "expo": {
     "name": "QuickTrimr",
     "slug": "quicktrimr",
+    "owner": "quicktrimr",
     "scheme": "quicktrimr",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -31,6 +32,11 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2c5cbb93-7b4c-45d8-a698-591d107cc8d5"
+      }
     },
     "android": {
       "predictiveBackGestureEnabled": false,

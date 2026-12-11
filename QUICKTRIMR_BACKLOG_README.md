@@ -6980,7 +6980,7 @@ priority: High
 jiraKey: TRIMR-103
 dependsOn: [P0-T13, P1-T01]
 affects: [P6-T02]
-knowledgeBase: [RULE-NOTIF-02, RULE-NOTIF-03, RULE-PUSH-PERMISSION-CONTEXT, RULE-PUSH-SHARED-DEVICE-SIGNOUT]
+knowledgeBase: [RULE-NOTIF-02, RULE-NOTIF-03, RULE-PUSH-PERMISSION-CONTEXT, RULE-PUSH-SHARED-DEVICE-SIGNOUT, RULE-OPS-EXPO-DEVELOPMENT-PUSH]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, mobile, notifications]
 ```
@@ -7027,6 +7027,8 @@ Successful writes do not echo the token. Unauthenticated requests are denied. In
 - [ ] No duplicate tokens accumulate per user and device.
 
 **Tests** — permission denial not breaking booking; token replacement on refresh; logout invalidation asserted by attempting a send; invalid-token cleanup.
+
+Use the customer-owned Expo and isolated Firebase development projects under `RULE-OPS-EXPO-DEVELOPMENT-PUSH` to verify an actual test alert on the local Android development build.
 
 **Out of scope** — notification triggers (`P6-T02`); SMS, out of scope per `KB §16`.
 

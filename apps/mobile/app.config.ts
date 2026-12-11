@@ -1,3 +1,8 @@
+/// <reference types="node" />
+
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { load } from '@expo/env';
 
 import brand from '../../packages/ui/src/theme/brand.json';
@@ -10,6 +15,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   // Export resolves dynamic config before the CLI's normal env load.
   load(projectRoot);
+  const localFirebaseClientFile = './google-services.json';
   return {
     ...config,
     name: config.name ?? brand.name,
@@ -45,6 +51,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     },
     android: {
       ...config.android,
+      ...(!config.android?.googleServicesFile &&
+        existsSync(resolve(projectRoot, localFirebaseClientFile)) && {
+          googleServicesFile: localFirebaseClientFile,
+        }),
       adaptiveIcon: {
         foregroundImage: '../../packages/ui/assets/brand/adaptive-icon.png',
         backgroundColor: brand.palette.forest,
