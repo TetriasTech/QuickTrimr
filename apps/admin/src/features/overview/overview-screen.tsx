@@ -168,9 +168,11 @@ export function OverviewInvalidRange({
 export function OverviewScreen({
   overview,
   notice,
+  payoutNoticeAt,
 }: {
   overview: Overview;
   notice: Notice;
+  payoutNoticeAt: string | null;
 }) {
   const { range, attention } = overview;
   const dateFormat = new Intl.DateTimeFormat('en-AU', {
@@ -254,6 +256,26 @@ export function OverviewScreen({
             No active dispute notices
           </h3>
         )}
+        {payoutNoticeAt ? (
+          <section
+            aria-labelledby="latest-payout-notice"
+            className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3 text-sm"
+          >
+            <h3 id="latest-payout-notice" className="font-semibold">
+              Latest recorded payout alert
+            </h3>
+            <time dateTime={payoutNoticeAt}>
+              {dateFormat.format(new Date(payoutNoticeAt))}
+            </time>
+            <Link
+              prefetch={false}
+              href="/payouts/attention"
+              className={recordLinkClass}
+            >
+              Review payout actions
+            </Link>
+          </section>
+        ) : null}
       </section>
       {attention ? (
         <section

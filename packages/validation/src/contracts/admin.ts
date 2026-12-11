@@ -34,6 +34,10 @@ export const latestDisputeNoticeResponseSchema = z.strictObject({
     .nullable(),
 });
 
+export const latestPayoutAttentionNoticeSchema = z.strictObject({
+  occurredAt: timestampSchema.nullable(),
+});
+
 const reasonSchema = nonEmptyStringSchema.refine(
   (value) => value.trim().length > 0,
   'Reason is required',

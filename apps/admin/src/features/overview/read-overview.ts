@@ -3,6 +3,7 @@ import {
   adminViewPlatformAnalyticsRequestSchema,
   adminViewPlatformAnalyticsResponseSchema,
   latestDisputeNoticeResponseSchema,
+  latestPayoutAttentionNoticeSchema,
 } from '@quicktrimr/validation';
 import { cookies } from 'next/headers';
 
@@ -42,8 +43,14 @@ export async function readOverview(
   if (result.error) throw new Error('Admin overview unavailable.');
 
   const overview = adminViewPlatformAnalyticsResponseSchema.parse(result.data);
-  const noticeResult = await provider.rpc('get_latest_dispute_notice');
-  if (noticeResult.error) throw new Error('Admin dispute notice unavailable.');
+  const [noticeResult, payoutResult] = await Promise.all([
+    provider.rpc('get_latest_dispute_notice'),
+    provider.rpc('get_latest_payout_attention_notice'),
+  ]);
+  if (noticeResult.error || payoutResult.error)
+    throw new Error('Admin attention notices unavailable.');
   const { notice } = latestDisputeNoticeResponseSchema.parse(noticeResult.data);
-  return { status: 'ready', overview, notice } as const;
+  const { occurredAt: payoutNoticeAt } =
+    latestPayoutAttentionNoticeSchema.parse(payoutResult.data);
+  return { status: 'ready', overview, notice, payoutNoticeAt } as const;
 }
