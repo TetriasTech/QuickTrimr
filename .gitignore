@@ -47,3 +47,6 @@ test-results/
 # Expo CNG output embeds platform-restricted development Maps credentials.
 /apps/mobile/ios/
 /apps/mobile/android/
+
+# Dev Firebase client configuration downloaded from the QuickTrimr project.
+/apps/mobile/google-services.json

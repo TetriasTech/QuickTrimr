@@ -2,15 +2,16 @@ import { Button, useTheme } from '@quicktrimr/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Text } from 'react-native';
 
-import { useMobileSession } from '@/features/session/session-provider';
+import { usePushNotifications } from '@/features/push-notifications/push-provider';
 
 export function SignOutButton() {
   const { colors, typography } = useTheme();
-  const { supabase } = useMobileSession();
+  const push = usePushNotifications();
   const signOut = useMutation({
-    async mutationFn() {
-      const { error } = await supabase.auth.signOut({ scope: 'local' });
-      if (error) throw error;
+    networkMode: 'always',
+    mutationFn: async () => {
+      if (!push) throw new Error('Could not sign out.');
+      await push.signOut();
     },
   });
 
@@ -21,11 +22,11 @@ export function SignOutButton() {
           accessibilityRole="alert"
           style={{ ...typography.body, color: colors.danger }}
         >
-          Could not sign out. Try again.
+          Could not sign out. Check your connection and try again.
         </Text>
       )}
       <Button
-        label="Sign out"
+        label={signOut.isError ? 'Try sign-out again' : 'Sign out'}
         variant="ghost"
         size="small"
         loading={signOut.isPending}

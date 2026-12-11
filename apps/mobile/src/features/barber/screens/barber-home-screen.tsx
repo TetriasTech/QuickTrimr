@@ -15,6 +15,7 @@ import { Pressable, RefreshControl, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { availabilityApi } from '@/features/availability/availability-api';
+import { PushPermissionAction } from '@/features/push-notifications/push-permission-action';
 import { useMobileSession } from '@/features/session/session-provider';
 import { localTime } from '@/lib/presentation/calendar-sections';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -95,6 +96,7 @@ export function BarberHomeScreen() {
         Your workday
       </Text>
       <ReliabilityNotice query={notice} />
+      <PushPermissionAction audience="barber" />
       <View
         style={{
           backgroundColor: colors.surface,
