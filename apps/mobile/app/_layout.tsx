@@ -21,6 +21,7 @@ import { useBrandNavigationOptions } from '@/brand/navigation';
 import { SignOutButton } from '@/features/auth/screens/sign-out-button';
 import { SignupTermsScreen } from '@/features/auth/screens/signup-terms-screen';
 import { ConnectProvider } from '@/features/connect/connect-provider';
+import { PushNotificationProvider } from '@/features/push-notifications/push-provider';
 import { getRouteAccess } from '@/features/session/route-access';
 import {
   SessionProvider,
@@ -204,7 +205,9 @@ function MobileApp() {
   return (
     <MobileQueryProvider>
       <SessionProvider supabase={supabase}>
-        <RootNavigator />
+        <PushNotificationProvider>
+          <RootNavigator />
+        </PushNotificationProvider>
       </SessionProvider>
     </MobileQueryProvider>
   );

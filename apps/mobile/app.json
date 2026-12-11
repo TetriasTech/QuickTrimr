@@ -26,6 +26,7 @@
       ],
       "expo-web-browser",
       "expo-font",
+      ["expo-notifications", { "defaultChannel": "booking-updates" }],
       "expo-dev-client"
     ],
     "experiments": {

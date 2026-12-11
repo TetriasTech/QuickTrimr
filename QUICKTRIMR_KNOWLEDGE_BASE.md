@@ -865,6 +865,8 @@ Decision confirmed by Andrew for `P0-D08`: a 14-day window, with a fresh window 
 - `RULE-NOTIF-03` — Notification sends are recorded and failures logged. A failed push never blocks or reverses the state change that triggered it.
 - `RULE-NOTIF-04` — No SMS at launch.
 - `RULE-NOTIF-05` — The client Discover bell opens recent booking updates, newest first, with the existing client booking page size. Read the verified client's booking status history and terminal request states. Show acceptance with payment pending, confirmation, decline, expiry, cancellation, travel, arrival, completion and dispute updates. Each item opens its owned request or booking. Return only the event and destination IDs, status, timestamp and public barber name. In-app updates read committed state independently of push delivery. The screen groups updates by the client device’s calendar date, with Today and Yesterday followed by dated sections.
+- `RULE-PUSH-PERMISSION-CONTEXT` — Andrew approved Option A for `P6-T01` on 2026-12-11. Offer a small optional Enable notifications action during customer booking review and on the barber homepage after onboarding. Only this action opens the system permission prompt. If permission is denied, explain which alerts the person may miss and keep booking, requests and in-app updates available. Refresh an existing enabled registration without presenting a permission prompt.
+- `RULE-PUSH-SHARED-DEVICE-SIGNOUT` — Andrew approved Option A for `P6-T01` on 2026-12-11. Revoke the current app installation's push registration before completing sign-out. When revocation cannot be confirmed, retain the session and offer retry. The sender stops selecting that session's registration after revocation. A notification already handed to the provider can still arrive, so keep lock-screen copy generic and require the owning authenticated session for details. A delayed refresh from the revoked session cannot restore its registration.
 
 ### Copy and claims
 
@@ -1197,6 +1199,8 @@ Config stored in the database lives in a platform config table, is updatable onl
 
 | ID | Question | Blocks | Decided by |
 |---|---|---|---|
+| `TBC-PUSH-PERMISSION-CONTEXT` | **RESOLVED → `RULE-PUSH-PERMISSION-CONTEXT`** — Andrew approved Option A on 2026-12-11. | `P6-T01` mobile permission flow | Andrew |
+| `TBC-PUSH-SHARED-DEVICE-SIGNOUT` | **RESOLVED → `RULE-PUSH-SHARED-DEVICE-SIGNOUT`** — Andrew approved Option A on 2026-12-11. | `P6-T01` sign-out and `P6-T02` push delivery | Andrew |
 | `TBC-ADMIN-RELIABILITY-BOOKING-VOLUME` | **RESOLVED → `RULE-ADMIN-RELIABILITY-BOOKING-VOLUME`** — Andrew approved Option A. | `P5-T13` decision context and read contract | Andrew |
 | `TBC-ADMIN-RELIABILITY-NOTICE` | **RESOLVED → `RULE-ADMIN-RELIABILITY-NOTICE`** — Andrew approved Option A. | `P5-T13` barber notification and verification, `P6-T02` push integration | Andrew |
 | `TBC-ADMIN-REVIEW-DIRECTORY` | **RESOLVED → `RULE-ADMIN-REVIEW-DIRECTORY`** — Andrew approved Option A. | `P5-T12` directory and API contract | Andrew |

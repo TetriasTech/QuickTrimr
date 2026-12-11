@@ -92,11 +92,7 @@ test('the mobile shell uses the ADR-003 state libraries and no out-of-scope alte
     assert.equal(required in dependencies, true, required);
   }
 
-  for (const outOfScope of [
-    'redux',
-    '@reduxjs/toolkit',
-    'expo-notifications',
-  ]) {
+  for (const outOfScope of ['redux', '@reduxjs/toolkit']) {
     assert.equal(outOfScope in dependencies, false, outOfScope);
   }
 });

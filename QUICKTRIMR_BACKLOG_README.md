@@ -6980,7 +6980,7 @@ priority: High
 jiraKey: TRIMR-103
 dependsOn: [P0-T13, P1-T01]
 affects: [P6-T02]
-knowledgeBase: [RULE-NOTIF-02, RULE-NOTIF-03]
+knowledgeBase: [RULE-NOTIF-02, RULE-NOTIF-03, RULE-PUSH-PERMISSION-CONTEXT, RULE-PUSH-SHARED-DEVICE-SIGNOUT]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, mobile, notifications]
 ```
@@ -6993,13 +6993,28 @@ Token registration, and the part usually done badly is **cleanup**. Tokens expir
 
 Expo push token registration after login, stored against the user and device.
 
-Permission requested at a point where its purpose is obvious — before the first booking, not on first launch. A denied permission is handled: the app works, and the user is told what they will miss.
+Offer the optional Enable notifications action during customer booking review and on the barber homepage after onboarding under `RULE-PUSH-PERMISSION-CONTEXT`. Only that action opens the system prompt. Explain which alerts the person may miss after denial and preserve booking and in-app updates.
 
 Token refresh handled, replacing rather than accumulating.
 
-Tokens invalidated on logout, so a shared device does not push one user's booking to the next.
+Revoke the installation's registration before completing sign-out. Keep the session and offer retry if revocation fails, under `RULE-PUSH-SHARED-DEVICE-SIGNOUT`. A subsequent send skips the revoked registration even if the native token is still valid at Expo.
 
 Dead tokens removed when a send reports them invalid (`RULE-NOTIF-03`).
+
+**Contract examples** — authenticated device registration and revocation. The verified session identifies the account. The installation ID is app-generated, opaque and specific to the installation. The Expo token below is illustrative.
+
+```jsonc
+// Register the installation or replace its token
+{
+  "installationId": "a3333333-3333-4333-8333-333333333333",
+  "expoPushToken": "ExpoPushToken[example-only]"
+}
+
+// Revoke this account's binding before sign-out
+{ "installationId": "a3333333-3333-4333-8333-333333333333" }
+```
+
+Successful writes do not echo the token. Unauthenticated requests are denied. Invalid input returns a field error. Session or ownership changes cannot restore a stale registration. The server-only sender checks the current binding and removes only the registration that produced a `DeviceNotRegistered` result, so a late error cannot remove a refreshed registration.
 
 **Acceptance criteria**
 
@@ -7015,6 +7030,8 @@ Dead tokens removed when a send reports them invalid (`RULE-NOTIF-03`).
 
 **Out of scope** — notification triggers (`P6-T02`); SMS, out of scope per `KB §16`.
 
+**Sync notes** — `P6-T02` uses the server-only active registration lookup and conditional invalidation by registration revision. A new send uses only current registrations. Keep generic lock-screen copy and fetch authenticated detail in-app for notifications already accepted by the provider.
+
 ---
 
 #### P6-T02 — Booking notification service
@@ -7029,7 +7046,7 @@ priority: High
 jiraKey: TRIMR-104
 dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P5-T13, P6-T01]
 affects: []
-knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05, RULE-ADMIN-RELIABILITY-NOTICE]
+knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05, RULE-ADMIN-RELIABILITY-NOTICE, RULE-PUSH-SHARED-DEVICE-SIGNOUT]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, backend, notifications]
 ```
@@ -7059,7 +7076,7 @@ Consume `private.dispute_admin_notice_events` from `P4-T12` for the admin disput
 
 Consume `private.barber_reliability_notices` from `P5-T13` for admin reliability changes affecting the barber under `RULE-ADMIN-RELIABILITY-NOTICE`. Use the reliability event ID for deduplication and preserve the private in-app notice independently of push.
 
-Payloads carrying an identifier and minimal display text, with detail fetched in-app on open.
+Use the server-only registration lookup and conditional invalidation from `P6-T01`. Use the app's `booking-updates` Android channel. Keep lock-screen copy generic and fetch details in-app for the verified recipient under `RULE-PUSH-SHARED-DEVICE-SIGNOUT`.
 
 **Sends are asynchronous relative to the state change, not lossy fire-and-forget.** Persist a
 durable notification intent with the triggering change, commit, then dispatch. Supabase

@@ -14,6 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { PushPermissionAction } from '@/features/push-notifications/push-permission-action';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { queryKeys } from '@/lib/query/query-keys';
 
@@ -238,6 +239,7 @@ export function BookingRequestReviewScreen({
       <Text style={typography.subhead}>
         You cannot edit a request after you send it.
       </Text>
+      <PushPermissionAction audience="customer" />
       {issue || error || query.isError ? (
         <Text accessibilityRole="alert" style={typography.body}>
           {issue ?? error ?? 'Could not refresh your request details.'}
