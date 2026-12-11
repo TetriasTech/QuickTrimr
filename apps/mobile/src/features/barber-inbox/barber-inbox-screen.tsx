@@ -22,6 +22,7 @@ import { FlatList, Text, View } from 'react-native';
 
 import { restrictionText } from '@/features/availability/availability-presentation';
 import { formatCountdown } from '@/features/bookings/booking-time';
+import { useBookingRequestPush } from '@/features/push-notifications/push-provider';
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 import { distanceBandLabels } from '@/lib/presentation/distance';
 import { queryKeys } from '@/lib/query/query-keys';
@@ -232,6 +233,7 @@ export function BarberInboxScreen({
   const refresh = useCallback(() => {
     refreshInbox().catch(() => undefined);
   }, [refreshInbox]);
+  useBookingRequestPush(focused, refresh);
 
   useEffect(() => {
     if (!focused) return;

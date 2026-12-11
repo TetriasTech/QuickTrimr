@@ -20,5 +20,11 @@ export default async function AdminPage({
       />
     );
   }
-  return <OverviewScreen overview={result.overview} notice={result.notice} />;
+  return (
+    <OverviewScreen
+      overview={result.overview}
+      notice={result.notice}
+      payoutNoticeAt={result.payoutNoticeAt}
+    />
+  );
 }

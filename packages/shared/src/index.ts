@@ -81,3 +81,6 @@ export {
   ADMIN_DISPUTE_FILTERS,
 } from './admin-dispute-filters.ts';
 export { ADMIN_REFUND_OPERATION_STATE } from './admin-refund-states.ts';
+
+export const BOOKING_PUSH_CHANNEL = 'booking-updates';
+export const BOOKING_REQUEST_RECEIVED_SIGNAL = 'booking_request_received';

@@ -1,5 +1,8 @@
 export * from './contracts/index.ts';
-export { latestDisputeNoticeResponseSchema } from './contracts/admin.ts';
+export {
+  latestDisputeNoticeResponseSchema,
+  latestPayoutAttentionNoticeSchema,
+} from './contracts/admin.ts';
 export * from './auth.ts';
 export * from './error-response.ts';
 export * from './environment.ts';

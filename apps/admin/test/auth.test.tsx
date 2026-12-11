@@ -63,7 +63,8 @@ describe('RULE-ADMIN-01 server boundary', () => {
     expect(await requireAdmin()).toEqual(session);
     overviewRpc
       .mockResolvedValueOnce({ data: overview, error: null })
-      .mockResolvedValueOnce({ data: { notice: null }, error: null });
+      .mockResolvedValueOnce({ data: { notice: null }, error: null })
+      .mockResolvedValueOnce({ data: { occurredAt: null }, error: null });
     const page = await adminPage();
     const layout = await AdminLayout({ children: page });
     const html = renderToStaticMarkup(layout);
@@ -80,6 +81,10 @@ describe('RULE-ADMIN-01 server boundary', () => {
       },
     );
     expect(overviewRpc).toHaveBeenNthCalledWith(2, 'get_latest_dispute_notice');
+    expect(overviewRpc).toHaveBeenNthCalledWith(
+      3,
+      'get_latest_payout_attention_notice',
+    );
     expect(html).toContain('data-admin-shell');
     expect(html).toContain('Account: server-verified-id');
     expect(html).toContain('Admin navigation');
@@ -120,10 +125,16 @@ describe('RULE-ADMIN-01 server boundary', () => {
       .mockResolvedValueOnce({
         data: { notice: { disputeId, status: 'under_review' } },
         error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { occurredAt: '2026-12-12T00:15:00.000Z' },
+        error: null,
       });
     const html = renderToStaticMarkup(await adminPage());
     expect(html).toContain(disputeId);
     expect(html).toContain('Under review');
+    expect(html).toContain('Latest recorded payout alert');
+    expect(html).toContain('href="/payouts/attention"');
     overviewRpc.mockResolvedValueOnce({ error: { message: 'server details' } });
     await expect(adminPage()).rejects.toThrow('Admin overview unavailable.');
   });

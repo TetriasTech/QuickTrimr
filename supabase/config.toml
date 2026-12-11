@@ -210,3 +210,6 @@ verify_jwt = true
 
 [functions.read-client-bookings]
 verify_jwt = true
+
+[functions.process-booking-notifications]
+verify_jwt = true

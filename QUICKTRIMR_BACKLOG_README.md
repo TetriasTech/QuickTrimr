@@ -7046,10 +7046,10 @@ owner: Andrew
 phase: 6
 priority: High
 jiraKey: TRIMR-104
-dependsOn: [P0-D05, P0-D07, P2-T08, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P5-T13, P6-T01]
+dependsOn: [P0-D05, P0-D07, P2-T08, P2-T11, P2-T12, P3-T06, P3-T11, P4-T03, P4-T11, P4-T12, P4-T14, P5-T07, P5-T10, P5-T13, P6-T01]
 affects: []
-knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05, RULE-ADMIN-RELIABILITY-NOTICE, RULE-PUSH-SHARED-DEVICE-SIGNOUT]
-blockedByTbc: []
+knowledgeBase: [ADR-011, RULE-AVAIL-07, RULE-COMPLETE-10, RULE-DISPUTE-08, RULE-NOTIF-01, RULE-NOTIF-02, RULE-NOTIF-03, RULE-NOTIF-04, RULE-COPY-01, RULE-EARN-04, RULE-EARN-07, RULE-PAY-15, RULE-ETA-06, RULE-NOTIF-05, RULE-ADMIN-RELIABILITY-NOTICE, RULE-PUSH-SHARED-DEVICE-SIGNOUT, RULE-BOOKING-NOTIF-ETA-SCOPE, RULE-BOOKING-NOTIF-ADMIN-CHANNEL, CFG-BOOKING-PUSH-WORKER-OPERATIONS, RULE-REVIEW-06]
+blockedByTbc: [TBC-BOOKING-PUSH-ETA-SCOPE, TBC-BOOKING-PUSH-ADMIN-CHANNEL, TBC-BOOKING-PUSH-WORKER-OPERATIONS]
 labels: [quicktrimr, phase-6, backend, notifications]
 ```
 
@@ -7074,7 +7074,7 @@ Consume `private.booking_completion_outcome_events` from `P4-T09` for the assign
 completion and dispute notifications. Use the status-history ID as its event identity.
 Consume `private.booking_final_prompt_events` from `P4-T11` for the owning client’s final prompt. Use the booking ID as its event identity. The response window begins at durable in-app publication under `RULE-COMPLETE-10`.
 
-Consume `private.dispute_admin_notice_events` from `P4-T12` for the admin dispute-opened notification. Use the dispute ID as the event identity.
+Consume `private.dispute_admin_notice_events` from `P4-T12` for the admin dispute-opened notice. Use the dispute ID as the event identity. Show durable dispute and payout alerts in the verified admin dashboard under `RULE-BOOKING-NOTIF-ADMIN-CHANNEL`. The on-the-way notification is a status update, with fresh ETA displayed in the booking under `RULE-BOOKING-NOTIF-ETA-SCOPE`.
 
 Consume `private.barber_reliability_notices` from `P5-T13` for admin reliability changes affecting the barber under `RULE-ADMIN-RELIABILITY-NOTICE`. Use the reliability event ID for deduplication and preserve the private in-app notice independently of push.
 
@@ -7085,7 +7085,8 @@ durable notification intent with the triggering change, commit, then dispatch. S
 `pg_cron` bounded indexed due-notification sweeps (`ADR-011`) drive retries/recovery; missing
 dispatch work is rediscovered from durable intents. A send failure is logged, never rolled back.
 This slice owns its versioned schedule, server-only handler permissions, operational settings,
-interrupted-claim recovery and independent heartbeat/oldest-unsent alerts. Reuse durable event
+interrupted-claim recovery and independent heartbeat/oldest-unsent alerts under
+`CFG-BOOKING-PUSH-WORKER-OPERATIONS`. Reuse durable event
 identities from each triggering slice; do not invent a new identity on every retry.
 
 Notification records stored, so "the barber says they never got it" has an answer.
@@ -7093,6 +7094,21 @@ Notification records stored, so "the barber says they never got it" has an answe
 Deduplication where a trigger can fire twice, since `ADR-011`'s idempotent jobs may attempt a send more than once.
 
 Copy compliant with `RULE-COPY-01` — nothing implying a charge that is only a hold, or money in a bank that is a QuickTrimr balance.
+
+**Contract examples** — `POST /functions/v1/process-booking-notifications` is a server-only
+invocation. The verified service role is required. Send `{}` to run one configured pass.
+The worker derives all recipients, data, due work and batch limits on the server.
+
+| Status | Example body | Meaning |
+|---|---|---|
+| 200 | `{"claimed":0,"submitted":0,"failed":0}` | No due work. `submitted` counts new submissions acknowledged by Expo, never device receipt. |
+| 401 | `{"error":"unauthorized"}` | No authorization. |
+| 403 | `{"error":"forbidden"}` | A signed-in mobile/admin account or other caller without the service role. |
+| 500 | `{"error":"internal_error"}` | Worker failure. No recipient information or provider response in the error. |
+
+The verified admin dashboard calls `POST /rest/v1/rpc/get_latest_payout_attention_notice`
+with `{}`. It receives `{"occurredAt":"2026-12-12T00:15:00Z"}` or `{"occurredAt":null}`.
+Non-admin sessions get 403. The timestamp links to the existing payout attention queue.
 
 **Acceptance criteria**
 
@@ -7110,9 +7126,9 @@ Copy compliant with `RULE-COPY-01` — nothing implying a charge that is only a 
 
 The Discover bell opens the client booking updates defined in `RULE-NOTIF-05`. Its read model uses committed booking and request state independently of this ticket's push delivery.
 
-**Out of scope** — token registration (`P6-T01`); notification preferences; SMS and email.
+**Out of scope** — token registration (`P6-T01`); notification preferences; browser push; ETA-change push; SMS and email.
 
-**Sync notes** — six tickets trigger notifications through this helper. Include client notifications for requests that `P2-T12` closes under `RULE-AVAIL-07`. The incoming-request push refreshes the addressed barber's `P2-T11` inbox from the first page when that screen is open.
+**Sync notes** — include client notifications for requests that `P2-T12` closes under `RULE-AVAIL-07`. The incoming-request push refreshes the addressed barber's `P2-T11` inbox from the first page when that screen is open. `P4-T05` and `P4-T06` keep their fresh ETA contract. `P4-T12` and `P3-T11` retain their durable admin notice sources. The review prompt reuses the `P4-T14` eligibility contract and dispute resolution reuses the committed `P5-T07` outcome.
 
 ---
 

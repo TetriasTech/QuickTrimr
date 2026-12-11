@@ -1,3 +1,7 @@
+import {
+  BOOKING_PUSH_CHANNEL,
+  BOOKING_REQUEST_RECEIVED_SIGNAL,
+} from '@quicktrimr/shared';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import {
   createContext,
@@ -75,10 +79,13 @@ export function PushNotificationProvider({ children }: PropsWithChildren) {
           const notifications = await loadPushNotifications();
           if (signal.aborted) return;
           if (Platform.OS === 'android' && registered.current !== signal) {
-            await notifications.setNotificationChannelAsync('booking-updates', {
-              name: 'Booking updates',
-              importance: notifications.AndroidImportance.DEFAULT,
-            });
+            await notifications.setNotificationChannelAsync(
+              BOOKING_PUSH_CHANNEL,
+              {
+                name: 'Booking updates',
+                importance: notifications.AndroidImportance.DEFAULT,
+              },
+            );
           }
           let permission = await notifications.getPermissionsAsync();
           if (interactive) {
@@ -170,4 +177,30 @@ export function PushNotificationProvider({ children }: PropsWithChildren) {
 
 export function usePushNotifications() {
   return use(PushContext);
+}
+
+export function useBookingRequestPush(focused: boolean, onRequest: () => void) {
+  const enabled = usePushNotifications()?.status === 'enabled';
+  useEffect(() => {
+    if (!focused || !enabled) return;
+    const lifetime = new AbortController();
+    let received: EventSubscription | undefined;
+    loadPushNotifications()
+      .then((notifications) => {
+        if (lifetime.signal.aborted) return;
+        received = notifications.addNotificationReceivedListener(
+          ({ request }) => {
+            if (request.content.data?.event === BOOKING_REQUEST_RECEIVED_SIGNAL)
+              onRequest();
+          },
+        );
+      })
+      .catch(() => {
+        // The existing focus/foreground refresh still works without push.
+      });
+    return () => {
+      lifetime.abort();
+      received?.remove();
+    };
+  }, [focused, enabled, onRequest]);
 }
