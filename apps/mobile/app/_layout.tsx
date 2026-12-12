@@ -12,7 +12,7 @@ import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AppAppearanceProvider } from '@/brand/appearance';
@@ -28,12 +28,26 @@ import {
   useMobileSession,
 } from '@/features/session/session-provider';
 import { createMobileSupabase } from '@/lib/api/supabase';
+import {
+  initializeMobileMonitoring,
+  setMobileMonitoringUser,
+} from '@/lib/error-monitoring';
 import { MobileQueryProvider } from '@/lib/query/query-provider';
+
+export { MobileErrorBoundary as ErrorBoundary } from '@/features/monitoring/error-boundary';
+
+initializeMobileMonitoring();
 
 function RootNavigator() {
   const { colors } = useTheme();
   const navigationOptions = useBrandNavigationOptions();
   const { state, retry, supabase, userId } = useMobileSession();
+  const monitoringUser = state.status === 'signed-in' ? userId : null;
+  useEffect(() => {
+    setMobileMonitoringUser(monitoringUser);
+    return () => setMobileMonitoringUser(null);
+  }, [monitoringUser]);
+
   if (state.status === 'loading')
     return (
       <Screen>

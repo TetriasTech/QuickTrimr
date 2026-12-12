@@ -20,6 +20,7 @@
     "@quicktrimr/shared": "workspace:*",
     "@quicktrimr/ui": "workspace:*",
     "@quicktrimr/validation": "workspace:*",
+    "@sentry/nextjs": "11.26.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
     "@tanstack/react-table": "8.21.3",
