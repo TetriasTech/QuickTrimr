@@ -122,15 +122,27 @@ Match the public DSN to the build's deployment. Local and demo builds can omit t
 App events follow `RULE-SENTRY-JS-ERROR-PRIVACY`. The browser and mobile integrations report
 JavaScript exceptions, and the admin server reports Next request errors without request data.
 
+The development destinations in the customer-owned `quicktrimr` organization are
+`quicktrimr-mobile-dev` and `quicktrimr-admin-dev`. In each project's **Security & Privacy**
+settings, keep **Prevent Storing of IP Addresses** enabled and add the advanced data scrubbing
+rule **Remove** **Anything** from `$user.geo.**` for errors. Sentry derives location on receipt
+independently of whether it stores the IP address. Verify both settings for each new destination.
+
 Set the public build revision to the output of `git rev-parse HEAD` from a clean checkout.
 Events include `quicktrimr-mobile@<sha>` or `quicktrimr-admin@<sha>`. For a development smoke test,
-use the development projects and a deliberate synthetic exception in a disposable build. Inspect
-the received event and confirm it carries the expected release, an original source frame, and no
-sentinel address, card reference or auth token. Remove the test throw before committing or shipping.
+use a deliberate synthetic exception in a disposable build. Supply the synthetic values at runtime
+so source-map context cannot reproduce them from compiled code. Inspect the received event JSON
+for the expected release, an original source frame and the absence of the synthetic address, card
+reference, auth token, IP address and any populated location fields. Remove the test throw before
+committing or shipping.
 
 - **Mobile.** Run `pnpm --filter @quicktrimr/mobile exec expo export --platform android --source-maps --output-dir dist/android`.
   Use the same export for testing and upload with `pnpm --filter @quicktrimr/mobile exec sentry-expo-upload-sourcemaps dist/android`.
   Repeat for iOS with `ios` and `dist/ios`. Upload the maps from the exact artifacts distributed to devices.
+  For a local Gradle APK, Hermes composition can drop the debug ID from the combined map.
+  Copy it from the same build's `index.android.bundle.packager.map` into a copy of
+  `index.android.bundle.map` with the SDK's `scripts/copy-debugid.js`. Upload that copy alongside
+  the exact APK bundle, using matching `.hbc` and `.hbc.map` filenames for the Expo upload tool.
 - **Admin.** Supply the private build inputs and run `pnpm --filter @quicktrimr/admin build`.
   The Sentry build integration injects debug IDs, uploads maps to the selected project and removes
   public browser maps. Review upload output before deploying the build.
