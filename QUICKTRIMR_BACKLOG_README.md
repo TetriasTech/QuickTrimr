@@ -7809,6 +7809,8 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-BARBER-PHOTO-01` | `P1-T06`, `P1-T12` |
 | `RULE-BARBER-SERVICE-AREA-01` | `P1-T06` |
 | `RULE-BARBER-SERVICE-PHOTO-01` | `P1-T11`, `P1-T12` |
+| `RULE-BOOKING-NOTIF-ADMIN-CHANNEL` | `P6-T02` |
+| `RULE-BOOKING-NOTIF-ETA-SCOPE` | `P6-T02` |
 | `RULE-CANCEL-01` | `P0-D03`, `P3-T07`, `P3-T08` |
 | `RULE-CANCEL-02` | `P0-D03`, `P3-T07`, `P3-T08`, `P3-T09` |
 | `RULE-CANCEL-03` | `P0-D03`, `P3-T07`, `P3-T08` |
@@ -7883,6 +7885,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-ONBOARD-TERMS` | `P1-T01`, `P1-T03` |
 | `RULE-OPS-AVAIL-WORKER-TEST` | `P2-T03` |
 | `RULE-OPS-DEV-PLACEHOLDERS` | `P0-T18`, `P0-T20` |
+| `RULE-OPS-EXPO-DEVELOPMENT-PUSH` | `P6-T01` |
 | `RULE-OPS-GOOGLE-DEV-DEFERRAL` | `P0-T18`, `P0-T20`, `P2-T07`, `P4-T05`, `P6-T09`, `P6-T11` |
 | `RULE-OPS-PROVIDER-OWNERSHIP` | `P0-T18`, `P0-T20`, `P2-T03` |
 | `RULE-OPS-REQUEST-EXPIRY-VERIFICATION` | `P2-T15` |
@@ -7905,6 +7908,8 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-PAY-15` | `P3-T02`, `P3-T06`, `P6-T02` |
 | `RULE-PAY-16` | `P3-T03`, `P3-T04`, `P3-T07`, `P3-T10`, `P3-T11`, `P4-T09`, `P5-T05`, `P5-T07`, `P5-T09` |
 | `RULE-PAY-17` | `P3-T06`, `P4-T01` |
+| `RULE-PUSH-PERMISSION-CONTEXT` | `P6-T01` |
+| `RULE-PUSH-SHARED-DEVICE-SIGNOUT` | `P6-T01`, `P6-T02` |
 | `RULE-RELY-01` | `P0-D04`, `P0-T10`, `P3-T09`, `P3-T12`, `P5-T03`, `P5-T13` |
 | `RULE-RELY-02` | `P0-D04`, `P3-T09`, `P3-T12`, `P5-T13` |
 | `RULE-RELY-03` | `P0-D04`, `P3-T09`, `P3-T12` |
@@ -7924,7 +7929,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-REVIEW-03` | `P4-T14`, `P4-T15`, `P5-T12` |
 | `RULE-REVIEW-04` | `P1-T12`, `P4-T14`, `P5-T12` |
 | `RULE-REVIEW-05` | `P4-T14`, `P4-T15`, `P5-T12` |
-| `RULE-REVIEW-06` | `P0-D08`, `P4-T14`, `P4-T15`, `P5-T07` |
+| `RULE-REVIEW-06` | `P0-D08`, `P4-T14`, `P4-T15`, `P5-T07`, `P6-T02` |
 | `RULE-REVIEW-07` | `P4-T14`, `P4-T15`, `P5-T12` |
 | `RULE-REVIEW-08` | `P4-T15`, `P5-T12` |
 | `RULE-REVIEW-09` | `P4-T14`, `P4-T15`, `P5-T12` |
@@ -7933,6 +7938,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `RULE-SCHED-02` | `P0-D08`, `P2-T09`, `P2-T11`, `P2-T15` |
 | `RULE-SCHED-03` | `P2-T08` |
 | `RULE-SCHED-04` | `P0-D08`, `P2-T05`, `P2-T08`, `P2-T09` |
+| `RULE-SENTRY-JS-ERROR-PRIVACY` | `P6-T03` |
 | `RULE-SERVICE-01` | `P0-D01`, `P1-T10`, `P5-T11` |
 | `RULE-SERVICE-02` | `P0-D01`, `P1-T11` |
 | `RULE-SERVICE-03` | `P0-D01`, `P1-T10`, `P5-T11` |
@@ -7961,6 +7967,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 | `CFG-BARBER-INBOX-PAGE-SIZE` | `P2-T10` |
 | `CFG-BARBER-PHOTO-LIMITS` | `P1-T06`, `P1-T12` |
 | `CFG-BARBER-SERVICE-RADIUS-KM` | `P1-T06` |
+| `CFG-BOOKING-PUSH-WORKER-OPERATIONS` | `P6-T02` |
 | `CFG-CANCEL-REFUND-PCT` | `P0-D03`, `P2-T08`, `P3-T07`, `P3-T08` |
 | `CFG-CLIENT-BOOKING-PAGE-SIZE` | `P4-T01` |
 | `CFG-CLIENT-DISPUTE-DESCRIPTION-LENGTH` | `P4-T13` |
@@ -8019,7 +8026,7 @@ ticket listed is either still correct or needs a follow-up. Record which, in the
 **Defined in the knowledge base but not cited by any ticket** — either the rule is not
 implemented, or a ticket is missing its citation. Both are worth knowing:
 
-`CFG-SIGNUP-TERMS-VERSION`, `RULE-BRAND-01`, `RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`, `RULE-DEV-PHASE5-OWNERSHIP`
+`CFG-SIGNUP-TERMS-VERSION`, `RULE-BRAND-01`, `RULE-DEV-PHASE1-OWNERSHIP`, `RULE-DEV-PHASE2-OWNERSHIP`, `RULE-DEV-PHASE3-OWNERSHIP`, `RULE-DEV-PHASE4-OWNERSHIP`, `RULE-DEV-PHASE5-OWNERSHIP`, `RULE-DEV-PHASE6-OWNERSHIP`
 
 ---
 
@@ -8085,7 +8092,7 @@ that is what rotted `canRunInParallelWith` in the previous backlog (§3.1).
 | `P2-T08` | `P2-T09`, `P2-T10`, `P2-T12`, `P2-T13`, `P2-T15`, `P3-T01`, `P3-T06`, `P5-T04`, `P6-T02` | `P0-D01`, `P0-D02`, `P0-D03`, `P0-D04`, `P0-D08`, `P0-T06`, `P0-T07`, `P0-T08`, `P0-T10`, `P1-T04`, `P1-T05`, `P1-T11`, `P2-T01`, `P2-T03`, `P3-T12` |
 | `P2-T09` | `P3-T06`, `P3-T08`, `P4-T01` | `P0-D03`, `P0-D08`, `P0-T08`, `P0-T14`, `P0-T15`, `P1-T12`, `P2-T04`, `P2-T05`, `P2-T06`, `P2-T08` |
 | `P2-T10` | `P2-T11`, `P2-T12`, `P2-T13` | `P0-T11`, `P2-T08` |
-| `P2-T11` | `P2-T12`, `P2-T14` | `P0-T14`, `P2-T02`, `P2-T10` |
+| `P2-T11` | `P2-T12`, `P2-T14`, `P6-T02` | `P0-T14`, `P2-T02`, `P2-T10` |
 | `P2-T12` | `P2-T13`, `P2-T14`, `P3-T02`, `P3-T06`, `P4-T02`, `P6-T02`, `P6-T07` | `P0-D04`, `P0-T07`, `P0-T08`, `P2-T01`, `P2-T03`, `P2-T08`, `P2-T10`, `P2-T11`, `P3-T12` |
 | `P2-T13` | `P2-T14`, `P3-T06` | `P0-T08`, `P2-T03`, `P2-T08`, `P2-T10` |
 | `P2-T14` | `P4-T02` | `P0-D04`, `P0-T08`, `P2-T11`, `P2-T12`, `P2-T13`, `P3-T12` |
@@ -8115,7 +8122,7 @@ that is what rotted `canRunInParallelWith` in the previous backlog (§3.1).
 | `P4-T11` | `P5-T04`, `P5-T05`, `P6-T02`, `P6-T06`, `P6-T07` | `P0-D07`, `P0-T08`, `P3-T04`, `P4-T07`, `P4-T09` |
 | `P4-T12` | `P4-T13`, `P5-T01`, `P5-T06`, `P5-T07`, `P6-T02` | `P0-T08`, `P0-T10`, `P4-T09` |
 | `P4-T13` | — | `P4-T10`, `P4-T12` |
-| `P4-T14` | `P4-T15`, `P5-T02`, `P5-T12` | `P0-D08`, `P0-T07`, `P0-T08`, `P0-T10`, `P4-T09` |
+| `P4-T14` | `P4-T15`, `P5-T02`, `P5-T12`, `P6-T02` | `P0-D08`, `P0-T07`, `P0-T08`, `P0-T10`, `P4-T09` |
 | `P4-T15` | — | `P0-D08`, `P1-T12`, `P4-T01`, `P4-T14` |
 | `P5-T01` | `P5-T04` | `P0-T08`, `P0-T12`, `P0-T16`, `P0-T17`, `P1-T02` |
 | `P5-T02` | `P5-T03` | `P0-T11`, `P0-T17`, `P1-T02`, `P1-T03`, `P1-T04`, `P1-T05` |
@@ -8123,10 +8130,10 @@ that is what rotted `canRunInParallelWith` in the previous backlog (§3.1).
 | `P5-T04` | `P5-T05`, `P5-T06`, `P6-T08` | `P0-T08`, `P0-T12`, `P0-T17`, `P1-T02`, `P3-T02`, `P3-T06`, `P4-T11` |
 | `P5-T05` | — | `P0-T08`, `P5-T04` |
 | `P5-T06` | `P5-T07`, `P5-T08`, `P6-T08` | `P0-T17`, `P1-T02`, `P4-T12` |
-| `P5-T07` | `P5-T08`, `P6-T06`, `P6-T07` | `P0-D02`, `P0-D03`, `P0-D08`, `P0-T08`, `P3-T07`, `P4-T12`, `P4-T14` |
+| `P5-T07` | `P5-T08`, `P6-T02`, `P6-T06`, `P6-T07` | `P0-D02`, `P0-D03`, `P0-D08`, `P0-T08`, `P3-T07`, `P4-T12`, `P4-T14` |
 | `P5-T08` | `P6-T08` | `P0-D03`, `P0-T08`, `P5-T06`, `P5-T07` |
 | `P5-T09` | `P5-T10` | `P0-D02`, `P0-D03`, `P0-T17`, `P1-T02`, `P3-T02`, `P3-T03`, `P3-T04`, `P3-T07` |
-| `P5-T10` | — | `P0-D05`, `P3-T10`, `P3-T11`, `P5-T09` |
+| `P5-T10` | `P6-T02` | `P0-D05`, `P3-T10`, `P3-T11`, `P5-T09` |
 | `P5-T11` | — | `P0-D01`, `P0-T17`, `P1-T02`, `P1-T10` |
 | `P5-T12` | — | `P0-T08`, `P0-T17`, `P1-T02`, `P4-T14`, `P4-T15` |
 | `P5-T13` | `P6-T02` | `P0-D04`, `P0-T08`, `P1-T02`, `P3-T12`, `P5-T03` |
