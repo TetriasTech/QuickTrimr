@@ -48,14 +48,16 @@ non-accessor exception is the runner's `CI` flag in the Playwright configuration
 | Stripe payment SDK / `stripePublishableKey` | `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` | — |
 | Sentry ingestion / `sentryDsn` | `EXPO_PUBLIC_SENTRY_DSN` | `NEXT_PUBLIC_SENTRY_DSN` |
 | Sentry build commit / `buildRevision` | `EXPO_PUBLIC_BUILD_REVISION` | `NEXT_PUBLIC_BUILD_REVISION` |
-| PostHog project ingestion / `posthogKey` | `EXPO_PUBLIC_POSTHOG_KEY` | `NEXT_PUBLIC_POSTHOG_KEY` |
-| PostHog ingestion endpoint / `posthogHost` | `EXPO_PUBLIC_POSTHOG_HOST` | `NEXT_PUBLIC_POSTHOG_HOST` |
+| Reserved PostHog project ingestion / `posthogKey` | `EXPO_PUBLIC_POSTHOG_KEY` | `NEXT_PUBLIC_POSTHOG_KEY` |
+| Reserved PostHog ingestion endpoint / `posthogHost` | `EXPO_PUBLIC_POSTHOG_HOST` | `NEXT_PUBLIC_POSTHOG_HOST` |
 | Deployment label / `appEnvironment` | `EXPO_PUBLIC_APP_ENV` | `NEXT_PUBLIC_APP_ENV` |
 
 Supabase anon values are public **because RLS is the access boundary**, not because the key is
 hidden. A Sentry ingestion DSN and a PostHog project ingestion key are public, not management
 credentials. The Sentry SDKs use the public DSN, deployment label and full Git commit SHA.
 See [app error monitoring](#app-error-monitoring) for project and source-map setup.
+P6-T04 uses the backend capture path for both apps. Configure its development destination and
+synthetic-account allowlist as described in [Product analytics](product-analytics.md).
 
 Expo requires literal `process.env.EXPO_PUBLIC_NAME` access to inline values; destructuring or
 bracket lookup will not work. Its public values are readable from the shipped bundle. Load
