@@ -7225,8 +7225,8 @@ priority: Medium
 jiraKey: TRIMR-106
 dependsOn: [P0-T03, P0-T13, P0-T16]
 affects: []
-knowledgeBase: [RULE-NOTIF-02, RULE-COPY-01]
-blockedByTbc: []
+knowledgeBase: [RULE-NOTIF-02, RULE-COPY-01, RULE-ONBOARD-PRIVACY, RULE-ANALYTICS-DEVELOPMENT, RULE-ANALYTICS-CUSTOMER-FUNNEL]
+blockedByTbc: [TBC-ANALYTICS-COLLECTION-SCOPE, TBC-ANALYTICS-FUNNEL-DIMENSIONS]
 labels: [quicktrimr, phase-6, mobile, admin]
 ```
 
@@ -7238,17 +7238,24 @@ The privacy line is the same as `P6-T03`: an event property must not carry an ad
 
 **Scope**
 
-PostHog for mobile and admin, with environment separation.
+PostHog for the mobile and admin flows, with server-side capture in the isolated development environment. Only explicitly allowlisted synthetic accounts participate. Admin-originated booking outcomes use the same committed transition sources as mobile and scheduled outcomes.
 
 Events for the funnel: signup, onboarding completed, search performed, barber viewed, request submitted, request accepted, declined, expired, payment captured, on the way, completed, disputed, review submitted.
 
-Properties limited to non-identifying dimensions: booking type, service category, price band, distance band, outcome. **Never an address, name, exact location or exact amount tied to a person.**
+Properties limited to booking type, service category and outcome under `RULE-ANALYTICS-CUSTOMER-FUNNEL`.
 
 Users identified by opaque id.
 
 All calls behind one analytics module, so a property is added in one place and the privacy rule is enforced once.
 
 A documented event dictionary — names, properties, and when each fires.
+
+**Contract example** — a committed, successful capture for an allowlisted synthetic customer emits
+`payment_captured` with the customer's opaque UUID as `distinct_id`, and dimensions
+`{"booking_type":"scheduled","service_category":"97895b21-460f-41e8-8aa1-3133e8bc3374","outcome":"captured"}`.
+Disable person-profile processing and IP geolocation using PostHog capture controls. The provider's
+response is delivery evidence only. Rejection or unavailability never changes the committed payment.
+A capture failure emits no `payment_captured` event.
 
 **Acceptance criteria**
 
@@ -7262,7 +7269,7 @@ A documented event dictionary — names, properties, and when each fires.
 
 **Tests** — event payloads asserted per event for absence of identifying properties; the funnel firing end to end through a full booking; naming consistency against the dictionary.
 
-**Out of scope** — dashboards and funnel analysis; feature flags; A/B testing.
+**Out of scope** — real-account collection and its launch privacy approval, dashboards and funnel analysis, feature flags, A/B testing.
 
 ---
 
