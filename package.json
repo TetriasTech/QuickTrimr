@@ -24,7 +24,8 @@
     "db:test:core": "node scripts/db/verify-core.mjs",
     "db:test:seed": "node scripts/db/verify-seed.mjs",
     "functions:serve": "node scripts/db/local.mjs serve",
-    "build": "pnpm --recursive --if-present build"
+    "build": "pnpm --recursive --if-present build",
+    "test:backend": "node scripts/db/run-backend-invariants.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

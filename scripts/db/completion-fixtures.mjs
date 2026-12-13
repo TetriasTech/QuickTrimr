@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { apiJson, makeUsers } from './api-test-helpers.mjs';
+import {
+  invariantWorkdir,
+  verifierDatabase,
+} from './backend-invariant-target.mjs';
 import { sqlValue as q } from './core-fixtures.mjs';
-import { localStatus } from './local-api.mjs';
-import { queryLocal } from './verify.mjs';
 
-export async function completionFixtures(workdir) {
+function completionTarget(workdir) {
   assert.ok(workdir, 'Pass the disposable completion test workdir.');
   const project =
     /^project_id = "(quicktrimr_(?:completion|dispute|dispute_form|review|review_ui)_test)"$/m.exec(
@@ -17,8 +19,13 @@ export async function completionFixtures(workdir) {
     project,
     'Use a disposable completion, dispute or review verification project.',
   );
-  const stack = localStatus({ workdir, port: 59321 });
-  const sql = (statement) => queryLocal(statement, project);
+  return { workdir, port: 59321, project };
+}
+
+export async function completionFixtures(workdir) {
+  const { project, stack, sql } = verifierDatabase(
+    invariantWorkdir ? undefined : completionTarget(workdir),
+  );
   const { users, tokens } = await makeUsers(stack, {
     additional: ['admin'],
     adversarialMetadata: true,
@@ -55,12 +62,23 @@ export async function completionFixtures(workdir) {
     const request = randomUUID();
     const payment = randomUUID();
     const address = randomUUID();
+    const session =
+      bookingType === 'available_now' && withContact ? randomUUID() : null;
     const suffix = payment.replaceAll('-', '');
     sql(`begin;
-      insert into public.booking_requests(id,client_id,barber_id,booking_type,status,scheduled_for,expires_at)
+      ${
+        session
+          ? `
+      insert into public.available_now_sessions(id,barber_id,location,status,location_source,radius_km,available_until)
+        values(${q(session)},${barber},'SRID=4326;POINT(151.2 -33.8)'::extensions.geography,
+          'expired','gps',12,now()-interval '1 minute');
+      `
+          : ''
+      }
+      insert into public.booking_requests(id,client_id,barber_id,booking_type,status,scheduled_for,expires_at,available_now_session_id)
         values(${q(request)},${client},${barber},${q(bookingType)},${q(requestStatus)},
           ${bookingType === 'scheduled' ? `now()+make_interval(secs=>${q(appointmentSeconds)})` : 'null'},
-          now()+interval '1 hour');
+          now()+interval '1 hour',${q(session)});
       ${
         withContact
           ? `
@@ -70,7 +88,8 @@ export async function completionFixtures(workdir) {
         gross_cents,commission_cents,barber_net_cents,cancellation_refund_pct,cancellation_inconvenience_pct,
         late_cancel_window_hours,client_address_id,address_snapshot,address_location,client_snapshot,
         barber_snapshot,service_snapshot,created_at)
-        select ${q(request)},4503,20,4503,900,3603,75,25,12,id,
+        select ${q(request)},4503,20,4503,900,3603,
+          ${bookingType === 'scheduled' ? '75,25' : '50,50'},12,id,
           '{"line1":"10 Example Street","unit":"2","suburb":"Sydney","state":"NSW","postcode":"2000","accessNotes":"Synthetic side entry"}',
           location,'{"displayName":"Synthetic Client","mobile":"+61400000000"}','{}','{"displayName":"Haircut"}',now()
         from public.client_addresses where id=${q(address)};

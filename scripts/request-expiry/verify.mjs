@@ -7,12 +7,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { requestDeadlineReached } from '../../packages/domain/src/index.ts';
 import { workerConfig } from '../availability/worker-operator.mjs';
 import { apiJson, assertRawBody, makeUsers } from '../db/api-test-helpers.mjs';
+import { verifierDatabase } from '../db/backend-invariant-target.mjs';
 import { sqlValue as q } from '../db/core-fixtures.mjs';
-import { localStatus } from '../db/local-api.mjs';
-import { projectId, root } from '../db/local.mjs';
-import { queryLocal as sql } from '../db/verify.mjs';
+import { root } from '../db/local.mjs';
 
-const stack = localStatus();
+const { stack, project: projectId, sql } = verifierDatabase();
 const config = workerConfig('CFG-REQUEST-EXPIRY-WORKER-OPERATIONS');
 const read = (query) => JSON.parse(sql(query));
 assert.deepEqual(
@@ -64,6 +63,12 @@ const fixture = (deadline, type = 'scheduled', source = 'null') =>
   )[0];
 const status = (id) =>
   sql(`select status from public.booking_requests where id=${q(id)}`);
+function authorise(id) {
+  sql(`insert into public.payments(booking_request_id,status,gross_cents,commission_cents,
+    barber_net_cents,refunded_cents,stripe_payment_intent_id,authorisation_expires_at,request_authorised_at)
+    values (${q(id)},'authorised',4503,900,3603,0,
+      ${q('pi_Expiry' + id.replaceAll('-', ''))},clock_timestamp()+interval '1 day',clock_timestamp());`);
+}
 // Copy a synthetic Scheduled request and its acceptance snapshot using a
 // short test deadline. The public controller never accepts a clock override.
 function nearDeadline(template) {
@@ -234,6 +239,7 @@ try {
     'available_now',
     q(session),
   );
+  authorise(available);
   const duplicate = await Promise.all(
     Array.from({ length: 5 }, () => expire(available)),
   );
@@ -287,6 +293,7 @@ try {
       );
       assert.equal(result.status, 200, 'Live Scheduled request creation.');
       id = nearDeadline(result.body.id);
+      authorise(id);
     } else {
       id = fixture("now()-interval '1 second'");
     }
@@ -433,6 +440,7 @@ try {
   );
   setJobs(false, false);
   const fault = fixture("now()-interval '1 second'", 'available_now');
+  authorise(fault);
   const failedRun = read(
     "select private.run_booking_request_expiry('primary')",
   );

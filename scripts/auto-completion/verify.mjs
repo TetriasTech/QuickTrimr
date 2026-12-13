@@ -102,6 +102,8 @@ function assertRelease(book, before, rule) {
   }
 }
 
+// Keep the installed scheduler idle while direct worker calls race.
+setJobs(false, false);
 const probe = fixture();
 for (const stage of Object.keys(worker)) {
   assert.equal((await call(stage, probe, null)).status, 401);

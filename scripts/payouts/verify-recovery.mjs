@@ -1,53 +1,36 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { payoutHandler } from '../../supabase/functions/process-payout-batch/handler.ts';
 import { makeUsers } from '../db/api-test-helpers.mjs';
+import {
+  invariantWorkdir,
+  verifierDatabase,
+} from '../db/backend-invariant-target.mjs';
 import { sqlValue as q } from '../db/core-fixtures.mjs';
 
-const workdir = process.argv[2];
-assert.match(workdir ?? '', /^\/private\/tmp\/quicktrimr-payout-[A-Za-z0-9]+$/);
-assert.match(
-  readFileSync(workdir + '/supabase/config.toml', 'utf8'),
-  /^project_id = "quicktrimr_payout_test"$/m,
-);
-function command(executable, args, input) {
-  const result = spawnSync(executable, args, { encoding: 'utf8', input });
-  assert.equal(result.status, 0, 'Disposable payout recovery command failed.');
-  return result.stdout.trim();
-}
-const stack = JSON.parse(
-  command('node_modules/.bin/supabase', [
-    'status',
-    '--workdir',
-    workdir,
-    '-o',
-    'json',
-  ]),
-);
-assert.equal(stack.API_URL, 'http://127.0.0.1:56321');
-const sql = (statement) =>
-  command(
-    'docker',
-    [
-      'exec',
-      '-i',
-      'supabase_db_quicktrimr_payout_test',
-      'psql',
-      '-XqAt',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-U',
-      'postgres',
-    ],
-    statement,
+function payoutTarget(workdir) {
+  assert.match(
+    workdir ?? '',
+    /^(?:\/private)?\/tmp\/quicktrimr-payout-[A-Za-z0-9]+$/,
   );
+  assert.match(
+    readFileSync(workdir + '/supabase/config.toml', 'utf8'),
+    /^project_id = "quicktrimr_payout_test"$/m,
+  );
+  return { workdir, port: 56321, project: 'quicktrimr_payout_test' };
+}
+
+const { stack, sql } = verifierDatabase(
+  invariantWorkdir ? undefined : payoutTarget(process.argv[2]),
+);
 const active = sql(
   "select jobid from cron.job where jobname='quicktrimr.payout_worker' and active",
 );
-assert.match(active, /^\d+$/);
+if (invariantWorkdir)
+  assert.equal(active, '', 'Provider-simulated payout worker runs on demand.');
+else assert.match(active, /^\d+$/);
 const { users } = await makeUsers(stack);
 const { clientA: client, barberA: barber } = users;
 const alias = randomUUID().replaceAll('-', '');
@@ -56,7 +39,11 @@ const platform = 'acct_LocalRecoveryTest';
 const request = randomUUID();
 const booking = randomUUID();
 const earning = randomUUID();
-sql(`select cron.alter_job(${active}, active=>false);`);
+if (active) sql(`select cron.alter_job(${active}, active=>false);`);
+if (invariantWorkdir)
+  sql(
+    "update private.payout_worker set next_week='2026-11-16' where singleton and next_week is null;",
+  );
 try {
   sql(`
     insert into public.profiles(id,role,verification_status)
@@ -244,5 +231,5 @@ try {
     'PASS At the simulated provider boundary, interrupted transfer and payout persistence recovered the original references after the key window, then late failure and concurrent replacement preserved one funding transfer and full entitlement.',
   );
 } finally {
-  sql(`select cron.alter_job(${active},active=>true);`);
+  if (active) sql(`select cron.alter_job(${active},active=>true);`);
 }

@@ -209,9 +209,10 @@ export function sqlValue(value) {
 }
 
 export function insertSql(table, row) {
+  const identifier = /^[a-z_][a-z0-9_]*$/;
   if (
-    !/^[a-z_]+$/.test(table) ||
-    Object.keys(row).some((key) => !/^[a-z_]+$/.test(key))
+    !identifier.test(table) ||
+    Object.keys(row).some((key) => !identifier.test(key))
   )
     throw new Error('Invalid fixture SQL identifier.');
   return `insert into public.${table} (${Object.keys(row).join(', ')}) values (${Object.values(row).map(sqlValue).join(', ')});`;

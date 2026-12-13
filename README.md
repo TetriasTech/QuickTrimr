@@ -78,12 +78,13 @@ Every PR targeting `main` and every push to `main` runs GitHub Actions CI, with 
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, and `pnpm test` run independently.
 - The separate client-env job runs `node scripts/check-client-env.mjs`, its negative tests,
   and `node scripts/jira/generate-indexes.mjs --check` to gate the ticket graph too.
-- `CI required` waits for all five checks and fails if any fails, is skipped, or is cancelled.
+- `pnpm test:backend` starts a disposable Supabase project and checks backend invariants against its running API.
+- `CI required` waits for all six checks and fails if any fails, is skipped, or is cancelled.
 
 The shared setup action installs Node 24 and the `packageManager`-pinned pnpm version, caches
 the pnpm store by lockfile, installs with `--frozen-lockfile`, and generates Next's route types.
-No application secrets, `.env` files, provider accounts or running services are needed; fork
-PRs use read-only permissions. The client-env guard is now part of CI, not a duplicate workflow.
+CI provisions its own test services and uses synthetic provider responses. Fork PRs use read-only permissions.
+See the [backend coverage map](docs/qa/P6-T07.md) for the local command and evidence.
 
 `main` requires **CI required** and **one approving review**, including administrators; force
 pushes and deletion stay disabled. A contributor cannot approve their own PR. Review and merge
