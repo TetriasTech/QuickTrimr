@@ -68,3 +68,13 @@ delivery does not replay the milestone or change its marketplace outcome.
 Run the database proof with `node scripts/db/verify-product-analytics.mjs` on the local
 QuickTrimr Docker stack. The test replays migrations in a disposable database and inspects the
 actual queued request bodies in a transaction that rolls back.
+
+## Staging
+
+Use the `quicktrimr_product_analytics_staging` Vault entry on the verified staging database.
+Use the same JSON fields as development with `environment` set to `staging`, the dedicated
+staging project's ingestion key and host, and the explicitly approved synthetic user IDs. Apply
+the same project privacy settings. The capture function requires exactly one environment entry
+and a matching environment label. An absent entry, conflicting development and staging entries,
+mislabelled payload or unlisted user disables capture. Verify a resulting stored event and the
+absence of records from a second, unlisted synthetic account. See `RULE-ANALYTICS-STAGING`.

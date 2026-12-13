@@ -3,6 +3,8 @@ import {
   requireEnvironmentValue,
 } from '@quicktrimr/validation';
 
+const readMobileAppEnvironment = () => process.env.EXPO_PUBLIC_APP_ENV;
+
 // Static dot notation is required for Expo's build-time substitution.
 // Lazy getters keep unused integrations from requiring credentials at shell startup.
 export const mobileEnv = {
@@ -62,13 +64,21 @@ export const mobileEnv = {
   },
   get appEnvironment(): string {
     return requireEnvironmentValue(
-      process.env.EXPO_PUBLIC_APP_ENV,
+      readMobileAppEnvironment(),
       'EXPO_PUBLIC_APP_ENV',
     );
   },
 } as const;
 
-export function readStripeSandboxPublishableKey(): string | undefined {
+export function isStagingEnvironment(): boolean {
+  return readMobileAppEnvironment() === 'staging';
+}
+
+export function readStripeSandboxPublishableKey(
+  developmentBuild: boolean,
+): string | undefined {
+  if (!developmentBuild && !isStagingEnvironment()) return undefined;
+
   try {
     const key = mobileEnv.stripePublishableKey;
     return /^pk_test_[A-Za-z0-9]+$/.test(key) ? key : undefined;

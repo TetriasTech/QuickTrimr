@@ -205,4 +205,40 @@ await withIsolatedSchema(async ({ query, replay, files }) => {
   console.log(
     '13 documented events matched their queued PostHog payloads. Default-off, synthetic-account gating, opaque attribution, milestone deduplication and private-table RLS passed.',
   );
+
+  const stageConfig = {
+    ...config,
+    environment: 'staging',
+    projectKey: 'phc_StagingProofOnly',
+  };
+  const stageProof = verify(`
+    begin;
+    select vault.create_secret(${q(JSON.stringify({ ...stageConfig, environment: 'production' }))},
+      'quicktrimr_product_analytics_staging');
+    select private.capture_product_analytics('search_performed',${q(client)});
+    select vault.update_secret(id, ${q(JSON.stringify(stageConfig))}) from vault.secrets
+      where name = 'quicktrimr_product_analytics_staging';
+    select private.capture_product_analytics('search_performed',${q(other)});
+    select vault.create_secret(${q(JSON.stringify(config))}, 'quicktrimr_product_analytics_development');
+    select private.capture_product_analytics('search_performed',${q(client)});
+    delete from vault.secrets where name = 'quicktrimr_product_analytics_development';
+    select private.capture_product_analytics('search_performed',${q(client)});
+    select jsonb_build_object('stageEvents', jsonb_agg(convert_from(body,'UTF8')::jsonb))
+      from net.http_request_queue where url='https://us.i.posthog.com/i/v0/e/';
+    rollback;
+  `);
+  const { stageEvents } = JSON.parse(
+    stageProof.split('\n').find((line) => line.startsWith('{"stageEvents":')),
+  );
+  assert.equal(stageEvents.length, 1);
+  const [stageEvent] = stageEvents;
+  assert.equal(stageEvent.api_key, stageConfig.projectKey);
+  assert.equal(stageEvent.distinct_id, client);
+  assert.deepEqual(stageEvent.properties, {
+    $process_person_profile: false,
+    $geoip_disable: true,
+  });
+  console.log(
+    'Staging queued one scrubbed event for its synthetic account. Conflicting, mismatched and non-allowlisted configurations queued nothing.',
+  );
 });

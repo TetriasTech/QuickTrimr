@@ -7,7 +7,8 @@ import { load } from '@expo/env';
 
 import brand from '../../packages/ui/src/theme/brand.json';
 
-import { mobileEnv } from './src/lib/env.ts';
+import { stagingMobileIdentity } from './src/lib/app-identity.ts';
+import { isStagingEnvironment, mobileEnv } from './src/lib/env.ts';
 
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
@@ -15,11 +16,13 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   // Export resolves dynamic config before the CLI's normal env load.
   load(projectRoot);
+  const staging = isStagingEnvironment() ? stagingMobileIdentity : undefined;
   const localFirebaseClientFile = './google-services.json';
   return {
     ...config,
-    name: config.name ?? brand.name,
+    name: staging ? `${brand.name} Staging` : (config.name ?? brand.name),
     slug: config.slug ?? 'quicktrimr',
+    ...(staging && { scheme: staging.scheme }),
     icon: '../../packages/ui/assets/brand/app-icon.png',
     plugins: [
       ...(config.plugins ?? []),
@@ -42,6 +45,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     ],
     ios: {
       ...config.ios,
+      ...(staging && { bundleIdentifier: staging.bundleIdentifier }),
       entitlements: {
         ...config.ios?.entitlements,
         'keychain-access-groups': [
@@ -51,7 +55,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     },
     android: {
       ...config.android,
-      ...(!config.android?.googleServicesFile &&
+      ...(staging && { package: staging.package }),
+      ...(!staging &&
+        !config.android?.googleServicesFile &&
         existsSync(resolve(projectRoot, localFirebaseClientFile)) && {
           googleServicesFile: localFirebaseClientFile,
         }),

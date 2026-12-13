@@ -22,7 +22,7 @@ export default function ClientBookingDetailRoute() {
     [supabase, userId],
   );
   const paymentAvailable =
-    __DEV__ && Platform.OS !== 'web' && !!readStripeSandboxPublishableKey();
+    Platform.OS !== 'web' && !!readStripeSandboxPublishableKey(__DEV__);
 
   return (
     <>
