@@ -4,6 +4,8 @@ import {
 } from '@quicktrimr/validation';
 
 import { createSupabaseUserVerifier } from '../_shared/auth/supabase-user.mts';
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 import {
   ConnectRoleError,
@@ -23,8 +25,8 @@ export function createConnectStatusHandler({
   supabaseUrl,
   anonKey,
   refresh,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: Options) {
   const verifyUser = createSupabaseUserVerifier({
     baseUrl: new URL(supabaseUrl),

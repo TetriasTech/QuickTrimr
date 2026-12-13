@@ -1,3 +1,5 @@
+import { edgeLog } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 
 import type { z } from 'zod';
@@ -12,8 +14,8 @@ export function createWorkerRpcHandler<Input>({
   readParameter,
   failureEvent,
   conflicts = [],
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: {
   supabaseUrl: string;
   serviceRoleKey: string;

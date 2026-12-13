@@ -2,6 +2,7 @@ import { barberPhotoLimits, reviewMaxPhotos } from '@quicktrimr/shared';
 import { postgresUuidSchema } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { edgeLog } from '../_shared/logging/context.ts';
 import {
   mediaErrorResponse,
   profileMediaRuntime,
@@ -98,7 +99,7 @@ export function createReviewMedia(
         body: JSON.stringify({ prefixes: ids.map((id) => `${id}.jpg`) }),
       })
       .catch(() => null);
-    if (!result?.ok) console.error('review_media.cleanup_failed');
+    if (!result?.ok) edgeLog.error('review_media.cleanup_failed');
   }
 
   async function copyAvatar(clientId: string, ids: string[]) {

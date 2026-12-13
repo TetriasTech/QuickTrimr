@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { loggedFetch } from '../logging/transport.ts';
+
 export function requestPaymentSweep({
   supabaseUrl,
   serviceRoleKey,
@@ -12,7 +14,7 @@ export function requestPaymentSweep({
     supabaseUrl,
   );
   return async (requestId: string) => {
-    const response = await fetch(url, {
+    const response = await loggedFetch(url, {
       method: 'POST',
       headers: {
         authorization: 'Bearer ' + serviceRoleKey,

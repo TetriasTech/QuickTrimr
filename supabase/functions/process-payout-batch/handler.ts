@@ -7,6 +7,8 @@ import {
 } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 import { PayoutProviderRejection } from './provider.ts';
@@ -55,8 +57,8 @@ export function payoutHandler({
   supabaseUrl,
   serviceRoleKey,
   provider,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: {
   supabaseUrl: string;
   serviceRoleKey: string;

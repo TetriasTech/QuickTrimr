@@ -5,6 +5,8 @@ import {
 } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { loggedFetch } from '../logging/transport.ts';
+
 import type { ConnectStatusProvider } from './connect-status.ts';
 
 export class ConnectRoleError extends Error {}
@@ -39,7 +41,7 @@ export function createConnectRefresher({
   serviceRoleKey,
   platformAccountId,
   provider,
-  fetcher = fetch,
+  fetcher = loggedFetch,
 }: Options) {
   const baseUrl = new URL(supabaseUrl);
   async function rpc(name: string, args: Record<string, unknown>) {

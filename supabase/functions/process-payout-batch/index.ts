@@ -1,9 +1,12 @@
+import { serveLogged } from '../_shared/logging/context.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 
 import { payoutHandler } from './handler.ts';
 import { createPayoutProvider } from './provider.ts';
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'process-payout-batch',
   payoutHandler({
     ...supabaseRuntimeConfig((name) => Deno.env.get(name)),
     provider: createPayoutProvider(

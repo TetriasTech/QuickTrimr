@@ -7285,8 +7285,8 @@ priority: High
 jiraKey: TRIMR-107
 dependsOn: [P0-T09]
 affects: [P6-T07]
-knowledgeBase: [ADR-002, ADR-013, RULE-PAY-10, RULE-NOTIF-02]
-blockedByTbc: []
+knowledgeBase: [ADR-002, ADR-013, RULE-PAY-10, RULE-NOTIF-02, RULE-EDGE-LOG-CORRELATION]
+blockedByTbc: [TBC-EDGE-LOG-CORRELATION-SCOPE]
 labels: [quicktrimr, phase-6, backend, security]
 ```
 
@@ -7302,11 +7302,13 @@ A shared logging helper in `supabase/functions/_shared/logging`, used by every f
 
 Structured output with: correlation id, function name, user id, role, outcome, and duration.
 
-A correlation id generated at entry and propagated through every call, including the Stripe call, so one booking's whole chain is retrievable.
+A correlation ID generated at entry and propagated on synchronous calls, including Stripe. Only an authenticated internal hop can continue an incoming QuickTrimr trace. An independent webhook or background job gets a new trace and is linked through verified opaque references or its Stripe API request ID.
 
 **A redaction layer that strips known-sensitive keys** before output — card fields, Stripe secrets, tokens, addresses, phone numbers — so a developer logging an object cannot leak one by accident.
 
 Payment and booking state changes logged with before and after, distinct from `audit_logs` which remains the durable record (`ADR-013`).
+
+**Contract example** — a successful accept followed by synchronous capture shares one server-generated `correlationId` in both function summaries and the outbound trace header. The capture summary includes the committed payment transition `capture_pending → captured`, booking transition `accepted_pending_payment → paid_confirmed`, the verified opaque references, and the Stripe API request receipt where available. A signed webhook starts a separate trace and links back using its verified provider request ID when Stripe supplies one. Provider objects and client headers are never logged.
 
 **Acceptance criteria**
 

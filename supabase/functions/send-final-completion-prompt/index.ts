@@ -3,10 +3,13 @@ import {
   sendFinalCompletionPromptResponseSchema,
 } from '@quicktrimr/validation';
 
+import { serveLogged } from '../_shared/logging/context.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 import { createWorkerRpcHandler } from '../_shared/services/worker-rpc.ts';
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'send-final-completion-prompt',
   createWorkerRpcHandler({
     ...supabaseRuntimeConfig((name) => Deno.env.get(name)),
     rpc: 'send_final_completion_prompt',

@@ -1,3 +1,5 @@
+import { serveLogged } from '../_shared/logging/context.ts';
+
 import { createManageClientAddressesHandler } from './handler.ts';
 
 function requiredEnv(name: string) {
@@ -6,7 +8,9 @@ function requiredEnv(name: string) {
   return value;
 }
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'manage-client-addresses',
   createManageClientAddressesHandler({
     supabaseUrl: requiredEnv('SUPABASE_URL'),
     anonKey: requiredEnv('SUPABASE_ANON_KEY'),

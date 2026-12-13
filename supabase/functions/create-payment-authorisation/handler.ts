@@ -9,6 +9,8 @@ import {
 import { z } from 'zod';
 
 import { createStoredRoleVerifier } from '../_shared/auth/stored-role.ts';
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 import type { AuthorisationProvider, SandboxIntent } from './stripe.ts';
@@ -85,8 +87,8 @@ export function createPaymentAuthorisationHandler({
   anonKey,
   serviceRoleKey,
   provider,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: {
   supabaseUrl: string;
   anonKey: string;

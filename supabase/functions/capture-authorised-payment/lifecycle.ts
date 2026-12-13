@@ -1,6 +1,8 @@
 import { integerCentsSchema, postgresUuidSchema } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 import type { AuthorisationProvider } from '../create-payment-authorisation/stripe.ts';
@@ -26,8 +28,8 @@ export function createRequestPaymentSweep({
   serviceRoleKey,
   authorisation,
   capture,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: {
   supabaseUrl: string;
   serviceRoleKey: string;

@@ -1,3 +1,4 @@
+import { serveLogged } from '../_shared/logging/context.ts';
 import { createBarberServiceHandler } from '../_shared/services/barber-service-handler.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 
@@ -10,7 +11,7 @@ const uploadPhoto = createServicePhotoHandler(runtime);
 
 const gallery = createGalleryHandler(runtime);
 
-Deno.serve((request) => {
+serveLogged(Deno, 'upsert-barber-service', (request) => {
   const segments = new URL(request.url).pathname.split('/');
   if (segments.at(-1) === 'gallery' || segments.at(-2) === 'gallery')
     return gallery(request);

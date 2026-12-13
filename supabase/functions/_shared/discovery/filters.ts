@@ -4,13 +4,15 @@ import {
 } from '@quicktrimr/validation';
 
 import { createStoredRoleVerifier } from '../auth/stored-role.ts';
+import { edgeLog } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 export function createDiscoveryFiltersHandler({
   supabaseUrl,
   anonKey,
   serviceRoleKey,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: {
   supabaseUrl: string;
   anonKey: string;

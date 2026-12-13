@@ -8,6 +8,8 @@ import {
 import { z } from 'zod';
 
 import { createStoredRoleVerifier } from '../auth/stored-role.ts';
+import { edgeLog, recordReferences } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 
 const rpcFailure = z.object({ message: z.string() });
@@ -34,8 +36,8 @@ export function createBookingRequestActionHandler(
     supabaseUrl,
     anonKey,
     serviceRoleKey,
-    fetcher = fetch,
-    log = console,
+    fetcher = loggedFetch,
+    log = edgeLog,
     reconcilePayment,
   }: {
     supabaseUrl: string;
@@ -92,6 +94,7 @@ export function createBookingRequestActionHandler(
       const raw: unknown = await response.json();
       if (response.ok) {
         const result = action.output.parse(raw);
+        recordReferences(result);
         if (reconcilePayment) {
           const captured = await reconcilePayment(parsed.data.requestId).catch(
             () => false,

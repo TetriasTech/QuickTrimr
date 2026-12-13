@@ -1,3 +1,8 @@
 import { bookingActionHandler } from '../_shared/bookings/action-handler.ts';
+import { serveLogged } from '../_shared/logging/context.ts';
 
-Deno.serve(bookingActionHandler('mark-arrived', (name) => Deno.env.get(name)));
+serveLogged(
+  Deno,
+  'mark-arrived',
+  bookingActionHandler('mark-arrived', (name) => Deno.env.get(name)),
+);

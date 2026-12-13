@@ -1,6 +1,9 @@
 import { createAvailableNowHandler } from '../_shared/availability/handler.ts';
+import { serveLogged } from '../_shared/logging/context.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
-Deno.serve(
+serveLogged(
+  Deno,
+  'stop-available-now-session',
   createAvailableNowHandler({
     ...supabaseRuntimeConfig((name) => Deno.env.get(name)),
     operation: 'stop',

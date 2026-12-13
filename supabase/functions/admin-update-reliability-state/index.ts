@@ -1,9 +1,13 @@
+import { serveLogged } from '../_shared/logging/context.ts';
+
 import {
   createReliabilityAdminHandler,
   supabaseRuntimeConfig,
 } from './handler.ts';
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'admin-update-reliability-state',
   createReliabilityAdminHandler(
     supabaseRuntimeConfig((name) => Deno.env.get(name)),
   ),

@@ -15,6 +15,8 @@ import {
 import { z } from 'zod';
 
 import { createSupabaseUserVerifier } from '../_shared/auth/supabase-user.mts';
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedMutationFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 import { refundBatch } from './refund.ts';
@@ -63,8 +65,8 @@ export function createCancellationHandler({
   anonKey,
   serviceRoleKey,
   provider,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedMutationFetch,
+  log = edgeLog,
 }: {
   supabaseUrl: string;
   anonKey: string;

@@ -6,6 +6,8 @@ import {
 import { postgresUuidSchema, userRoleSchema } from '@quicktrimr/validation';
 
 import { createStoredRoleVerifier } from '../_shared/auth/stored-role.ts';
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 import { normalizeBarberPhoto } from '../complete-barber-profile/photo.ts';
 
@@ -13,7 +15,7 @@ export function createServicePhotoHandler({
   supabaseUrl,
   anonKey,
   serviceRoleKey,
-  fetcher = fetch,
+  fetcher = loggedFetch,
 }: {
   supabaseUrl: string;
   anonKey: string;
@@ -99,7 +101,7 @@ export function createServicePhotoHandler({
       if (!upload.ok) throw new Error('Service photo upload failed.');
       return json({ serviceId }, 200);
     } catch {
-      console.error('service_photo.internal_error');
+      edgeLog.error('service_photo.internal_error');
       return json({ error: 'internal_error' }, 500);
     }
   };

@@ -8,12 +8,14 @@ import {
   postgresUuidSchema,
 } from '@quicktrimr/validation';
 
+import { loggedFetch } from '../logging/transport.ts';
+
 export async function signBarberPhoto({
   baseUrl,
   serviceRoleKey,
   userId,
   photoId,
-  fetcher = fetch,
+  fetcher = loggedFetch,
 }: {
   baseUrl: URL;
   serviceRoleKey: string;
@@ -52,7 +54,7 @@ export async function signBarberPhotos({
   baseUrl,
   serviceRoleKey,
   photos,
-  fetcher = fetch,
+  fetcher = loggedFetch,
 }: {
   baseUrl: URL;
   serviceRoleKey: string;
@@ -76,7 +78,7 @@ export function signBarberServicePhotos({
   serviceRoleKey,
   barberId,
   serviceIds,
-  fetcher = fetch,
+  fetcher = loggedFetch,
 }: {
   baseUrl: URL;
   serviceRoleKey: string;

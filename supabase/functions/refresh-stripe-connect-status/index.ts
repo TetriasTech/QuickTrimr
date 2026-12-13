@@ -1,3 +1,4 @@
+import { serveLogged } from '../_shared/logging/context.ts';
 import { createConnectStatusProvider } from '../_shared/stripe/connect-status.ts';
 import { createConnectRefresher } from '../_shared/stripe/refresh.ts';
 
@@ -20,7 +21,9 @@ const refresh = createConnectRefresher({
   ),
 });
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'refresh-stripe-connect-status',
   createConnectStatusHandler({
     supabaseUrl,
     anonKey: requiredEnv('SUPABASE_ANON_KEY'),

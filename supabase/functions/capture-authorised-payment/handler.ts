@@ -9,6 +9,8 @@ import {
 } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { edgeLog, recordReferences } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 import type { CaptureProvider } from './stripe.ts';
@@ -54,8 +56,8 @@ export function createCaptureHandler({
   supabaseUrl,
   serviceRoleKey,
   provider,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
   now = Date.now,
 }: {
   supabaseUrl: string;
@@ -116,6 +118,7 @@ export function createCaptureHandler({
       }
       if (!start.ok) throw new Error('Could not claim capture.');
       const operation = operationSchema.parse(await start.json());
+      recordReferences(operation);
       if (operation.status !== paymentStatus.capture_pending)
         return respond(operation);
 

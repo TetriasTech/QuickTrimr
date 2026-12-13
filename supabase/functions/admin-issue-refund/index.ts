@@ -1,8 +1,11 @@
+import { serveLogged } from '../_shared/logging/context.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 import { createAdminFinancialWorkflow } from '../_shared/stripe/admin-financial-handler.ts';
 import { createAdminRefundProvider } from '../_shared/stripe/admin-refund.ts';
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'admin-issue-refund',
   createAdminFinancialWorkflow({
     ...supabaseRuntimeConfig((name) => Deno.env.get(name)),
     provider: createAdminRefundProvider(

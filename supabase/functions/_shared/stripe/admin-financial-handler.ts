@@ -13,6 +13,8 @@ import {
 import { z } from 'zod';
 
 import { createStoredRoleVerifier } from '../auth/stored-role.ts';
+import { edgeLog } from '../logging/context.ts';
+import { loggedMutationFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 
 import { adminRefundJobSchema } from './admin-refund.ts';
@@ -52,8 +54,8 @@ export function createAdminFinancialWorkflow({
   anonKey,
   serviceRoleKey,
   provider,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedMutationFetch,
+  log = edgeLog,
 }: Options) {
   const baseUrl = new URL(supabaseUrl);
   const serviceAuth = `Bearer ${serviceRoleKey}`;

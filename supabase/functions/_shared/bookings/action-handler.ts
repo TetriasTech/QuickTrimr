@@ -1,6 +1,8 @@
 import { CONTRACTS } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { edgeLog } from '../logging/context.ts';
+import { loggedMutationFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 
 const procedures = {
@@ -61,7 +63,7 @@ export function bookingActionHandler(
 
     try {
       // PostgREST verifies the forwarded JWT. The RPC resolves stored role and ownership.
-      const response = await fetch(rpcEndpoint, {
+      const response = await loggedMutationFetch(rpcEndpoint, {
         method: 'POST',
         headers: {
           apikey: anonKey,
@@ -96,7 +98,7 @@ export function bookingActionHandler(
         return json({ error: message }, 409);
       throw new Error('booking_action_rpc_failed');
     } catch {
-      console.error(`booking.${action}_internal_error`);
+      edgeLog.error(`booking.${action}_internal_error`);
       return json({ error: 'internal_error' }, 500);
     }
   };

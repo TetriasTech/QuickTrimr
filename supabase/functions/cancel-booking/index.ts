@@ -1,10 +1,13 @@
+import { serveLogged } from '../_shared/logging/context.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 
 import { createCancellationHandler } from './handler.ts';
 import { createCancellationRefundProvider } from './refund.ts';
 
 const runtime = supabaseRuntimeConfig((name) => Deno.env.get(name));
-Deno.serve(
+serveLogged(
+  Deno,
+  'cancel-booking',
   createCancellationHandler({
     ...runtime,
     provider: createCancellationRefundProvider(

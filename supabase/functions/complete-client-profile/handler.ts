@@ -6,6 +6,8 @@ import {
 } from '@quicktrimr/validation';
 
 import { createSupabaseUserVerifier } from '../_shared/auth/supabase-user.mts';
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 type Options = {
@@ -20,8 +22,8 @@ export function createCompleteClientProfileHandler({
   supabaseUrl,
   anonKey,
   serviceRoleKey,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: Options) {
   const baseUrl = new URL(supabaseUrl);
   const verifyUser = createSupabaseUserVerifier({ baseUrl, anonKey, fetcher });
