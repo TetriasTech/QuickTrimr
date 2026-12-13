@@ -79,7 +79,8 @@ Every PR targeting `main` and every push to `main` runs GitHub Actions CI, with 
 - The separate client-env job runs `node scripts/check-client-env.mjs`, its negative tests,
   and `node scripts/jira/generate-indexes.mjs --check` to gate the ticket graph too.
 - `pnpm test:backend` starts a disposable Supabase project and checks backend invariants against its running API.
-- `CI required` waits for all six checks and fails if any fails, is skipped, or is cancelled.
+- `pnpm test:admin-smoke` checks the seeded admin dashboard in Chromium. [Admin smoke tests](docs/qa/P6-T08.md)
+- `CI required` waits for all seven checks and fails if any fails, is skipped, or is cancelled.
 
 The shared setup action installs Node 24 and the `packageManager`-pinned pnpm version, caches
 the pnpm store by lockfile, installs with `--frozen-lockfile`, and generates Next's route types.
@@ -88,8 +89,7 @@ See the [backend coverage map](docs/qa/P6-T07.md) for the local command and evid
 
 `main` requires **CI required** and **one approving review**, including administrators; force
 pushes and deletion stay disabled. A contributor cannot approve their own PR. Review and merge
-remain human actions. P0-T05 owns the checklist, and P6-T08 adds Playwright later. Deployment,
-native builds and end-to-end browser tests are not part of this quality pipeline.
+remain human actions. P0-T05 owns the checklist. Playwright covers the admin smoke cases in P6-T08.
 
 ### Generated backlog indexes
 

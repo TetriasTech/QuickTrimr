@@ -1,0 +1,43 @@
+// Copied into the disposable stack only. The real workflow still verifies
+// Auth, authorises, claims, records and commits the financial operation.
+import { earningAllocation } from '@quicktrimr/domain';
+
+import { serveLogged } from '../_shared/logging/context.ts';
+import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
+import { createAdminFinancialWorkflow } from '../_shared/stripe/admin-financial-handler.ts';
+
+serveLogged(
+  Deno,
+  'admin-resolve-dispute',
+  createAdminFinancialWorkflow({
+    ...supabaseRuntimeConfig((name) => Deno.env.get(name)),
+    provider: async (job) => {
+      if (
+        job.intentId !== 'pi_AdminSmokeOnly' ||
+        job.chargeId !== 'ch_AdminSmokeOnly' ||
+        job.capturedCents !== 4500 ||
+        job.refundedBeforeCents !== 0 ||
+        job.refundCents !== 2000 ||
+        job.cancellation ||
+        job.correction
+      ) throw new Error('Unrecognised smoke-test refund.');
+      const allocation = earningAllocation({
+        grossCents: job.capturedCents,
+        originalCommissionCents: job.originalCommissionCents,
+        refundedCents: job.refundCents,
+        retainedProcessingFeeCents: 107,
+        cancellation: false,
+      });
+      return {
+        status: 'succeeded',
+        chargeDisputed: false,
+        refundId: 're_AdminSmoke' + job.operationId.replaceAll('-', ''),
+        refundedCents: job.refundCents,
+        barberNetCents: allocation.barberNetCents,
+        platformRetainedCents: allocation.commissionCents,
+        retainedProcessingFeeCents: 107,
+        platformAfterProcessingCents: allocation.platformAfterProcessingCents,
+      };
+    },
+  }).handler('resolution'),
+);

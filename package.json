@@ -25,7 +25,8 @@
     "db:test:seed": "node scripts/db/verify-seed.mjs",
     "functions:serve": "node scripts/db/local.mjs serve",
     "build": "pnpm --recursive --if-present build",
-    "test:backend": "node scripts/db/run-backend-invariants.mjs"
+    "test:backend": "node scripts/db/run-backend-invariants.mjs",
+    "test:admin-smoke": "node scripts/db/run-backend-invariants.mjs --admin-smoke"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
