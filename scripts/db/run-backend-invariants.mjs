@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -20,6 +21,8 @@ import {
 import { root } from './local.mjs';
 import { queryLocal } from './verify.mjs';
 
+const adminSmoke = process.argv[2] === '--admin-smoke';
+assert.equal(process.argv.length, adminSmoke ? 3 : 2);
 const cli = join(root, 'node_modules/.bin/supabase');
 // The CLI must never inherit credentials or environment files from the app.
 const env = Object.fromEntries(
@@ -27,6 +30,7 @@ const env = Object.fromEntries(
     'PATH',
     'HOME',
     'USER',
+    'CI',
     'TMPDIR',
     'DOCKER_HOST',
     'DOCKER_CONTEXT',
@@ -134,6 +138,11 @@ try {
   writeFileSync(join(workdir, 'supabase/config.toml'), config);
   assertInvariantProject(workdir);
   assert.match(config, /^\[db\.seed\]\nenabled = false$/m);
+  if (adminSmoke)
+    copyFileSync(
+      join(root, 'scripts/db/fixtures/admin-smoke-resolution.ts.txt'),
+      join(workdir, 'supabase/functions/admin-resolve-dispute/index.ts'),
+    );
   writeFileSync(
     fixtureEnv,
     [
@@ -188,6 +197,19 @@ try {
   }
   assert.ok(ready, 'Disposable Edge Runtime did not become ready.');
 
+  if (adminSmoke) await runNode('scripts/db/verify-admin-smoke.mjs');
+  else await verifyBackend();
+} finally {
+  edge?.kill();
+  try {
+    if (startAttempted) supabase(['stop', '--no-backup'], true);
+  } finally {
+    rmSync(workdir, { recursive: true, force: true });
+    if (locked) rmSync(lock, { recursive: true, force: true });
+  }
+}
+
+async function verifyBackend() {
   for (const operation of ['booking-request-expiry', 'booking-auto-completion'])
     queryLocal(
       readFileSync(
@@ -218,13 +240,5 @@ try {
     assert.ok(!interrupted, 'Backend verification interrupted.');
     console.log('\n' + script);
     await runNode(script, ...args);
-  }
-} finally {
-  edge?.kill();
-  try {
-    if (startAttempted) supabase(['stop', '--no-backup'], true);
-  } finally {
-    rmSync(workdir, { recursive: true, force: true });
-    if (locked) rmSync(lock, { recursive: true, force: true });
   }
 }

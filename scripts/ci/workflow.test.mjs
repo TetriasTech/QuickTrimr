@@ -18,6 +18,7 @@ const {
   quality,
   'client-env': clientEnv,
   'backend-invariants': backend,
+  'admin-smoke': adminSmoke,
   required,
 } = workflow.jobs;
 
@@ -107,6 +108,15 @@ test('backend invariants run on the disposable stack without app credentials', (
   );
 });
 
+test('admin smoke runs Chromium against a seeded local dashboard', () => {
+  assert.equal(adminSmoke.name, 'CI / admin smoke');
+  assert.equal(
+    adminSmoke.steps.at(-2).run,
+    'pnpm --filter @quicktrimr/admin exec playwright install --with-deps chromium',
+  );
+  assert.equal(adminSmoke.steps.at(-1).run, 'pnpm test:admin-smoke');
+});
+
 test('stable merge gate always waits for every check and fails on failure, skipped or cancelled results', () => {
   assert.equal(required.name, 'CI required');
   assert.equal(required.if, '${{ always() }}');
@@ -114,11 +124,13 @@ test('stable merge gate always waits for every check and fails on failure, skipp
     'quality',
     'client-env',
     'backend-invariants',
+    'admin-smoke',
   ]);
   const jobs = {
     QUALITY_RESULT: '${{ needs.quality.result }}',
     CLIENT_ENV_RESULT: '${{ needs.client-env.result }}',
     BACKEND_RESULT: '${{ needs.backend-invariants.result }}',
+    ADMIN_SMOKE_RESULT: '${{ needs.admin-smoke.result }}',
   };
   assert.deepEqual(required.steps[0].env, jobs);
   const passed = Object.fromEntries(

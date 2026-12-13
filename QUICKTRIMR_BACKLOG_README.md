@@ -7477,6 +7477,10 @@ Runs in CI against a seeded database.
 - [ ] Tests run in CI against seed data.
 - [ ] Tests are not flaky.
 
+**Tests** — Run `pnpm test:admin-smoke` against a fresh local seed. Use real Chromium sessions,
+assert the raw denied HTML and RSC responses, and verify the single persisted dispute settlement.
+Repeat the run with retries disabled.
+
 **Out of scope** — a full browser matrix; mobile E2E, out of scope per `KB §16`; exhaustive UI coverage.
 
 ---
