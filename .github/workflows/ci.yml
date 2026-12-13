@@ -55,9 +55,21 @@ jobs:
           node --test scripts/environment/client-env.test.mjs
           node scripts/jira/generate-indexes.mjs --check
 
+  backend-invariants:
+    name: CI / backend invariants
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Verify backend invariants on a disposable stack
+        run: pnpm test:backend
+
   required:
     name: CI required
-    needs: [quality, client-env]
+    needs: [quality, client-env, backend-invariants]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -66,7 +78,9 @@ jobs:
         env:
           QUALITY_RESULT: ${{ needs.quality.result }}
           CLIENT_ENV_RESULT: ${{ needs.client-env.result }}
+          BACKEND_RESULT: ${{ needs.backend-invariants.result }}
         # A skipped/cancelled prerequisite must not become a green merge gate.
         run: |
           test "$QUALITY_RESULT" = success
           test "$CLIENT_ENV_RESULT" = success
+          test "$BACKEND_RESULT" = success

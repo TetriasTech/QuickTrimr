@@ -14,7 +14,12 @@ const docsText = await read('.github/workflows/docs.yml');
 const workflow = parse(workflowText);
 const setup = parse(setupText);
 const docs = parse(docsText);
-const { quality, 'client-env': clientEnv, required } = workflow.jobs;
+const {
+  quality,
+  'client-env': clientEnv,
+  'backend-invariants': backend,
+  required,
+} = workflow.jobs;
 
 test('CI triggers on all PR changes to main and all pushes to main without path filters', () => {
   assert.deepEqual(workflow.on, {
@@ -92,52 +97,44 @@ test('workflow stays read-only, secret-free and immutable-action pinned', () => 
   }
 });
 
+test('backend invariants run on the disposable stack without app credentials', () => {
+  assert.equal(backend.name, 'CI / backend invariants');
+  assert.equal(backend.steps.at(-1).run, 'pnpm test:backend');
+  assert.ok(
+    backend.steps.some(
+      (step) => step.uses === './.github/actions/setup-workspace',
+    ),
+  );
+});
+
 test('stable merge gate always waits for every check and fails on failure, skipped or cancelled results', () => {
   assert.equal(required.name, 'CI required');
   assert.equal(required.if, '${{ always() }}');
-  assert.deepEqual(required.needs, ['quality', 'client-env']);
-  assert.deepEqual(required.steps[0].env, {
+  assert.deepEqual(required.needs, [
+    'quality',
+    'client-env',
+    'backend-invariants',
+  ]);
+  const jobs = {
     QUALITY_RESULT: '${{ needs.quality.result }}',
     CLIENT_ENV_RESULT: '${{ needs.client-env.result }}',
-  });
-  for (const qualityResult of [
-    'success',
-    'failure',
-    'cancelled',
-    'skipped',
-    '',
-  ]) {
-    for (const envResult of [
-      'success',
-      'failure',
-      'cancelled',
-      'skipped',
-      '',
-    ]) {
-      const result = spawnSync(
-        'bash',
-        [
-          '--noprofile',
-          '--norc',
-          '-eo',
-          'pipefail',
-          '-c',
-          required.steps[0].run,
-        ],
-        {
-          env: {
-            PATH: process.env.PATH,
-            QUALITY_RESULT: qualityResult,
-            CLIENT_ENV_RESULT: envResult,
-          },
-          encoding: 'utf8',
-        },
-      );
-      assert.equal(
-        result.status === 0,
-        qualityResult === 'success' && envResult === 'success',
-        `${qualityResult}/${envResult}: ${result.stderr}`,
-      );
+    BACKEND_RESULT: '${{ needs.backend-invariants.result }}',
+  };
+  assert.deepEqual(required.steps[0].env, jobs);
+  const passed = Object.fromEntries(
+    Object.keys(jobs).map((job) => [job, 'success']),
+  );
+  function run(env) {
+    return spawnSync(
+      'bash',
+      ['--noprofile', '--norc', '-eo', 'pipefail', '-c', required.steps[0].run],
+      { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' },
+    ).status;
+  }
+  assert.equal(run(passed), 0);
+  for (const job of Object.keys(jobs)) {
+    for (const result of ['failure', 'cancelled', 'skipped', '']) {
+      assert.notEqual(run({ ...passed, [job]: result }), 0, job + '/' + result);
     }
   }
 });

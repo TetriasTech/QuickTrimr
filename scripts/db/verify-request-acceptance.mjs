@@ -13,16 +13,14 @@ import {
 import { createBookingRequestActionHandler } from '../../supabase/functions/_shared/requests/action-handler.ts';
 
 import { apiJson, assertRawBody, makeUsers } from './api-test-helpers.mjs';
+import { verifierDatabase } from './backend-invariant-target.mjs';
 import { sqlValue as q } from './core-fixtures.mjs';
-import { localStatus } from './local-api.mjs';
-import { projectId } from './local.mjs';
-import { queryLocal as sql } from './verify.mjs';
 
 const args = process.argv.slice(2);
 assert.ok(
   args.length === 0 || (args.length === 1 && args[0] === '--with-decline'),
 );
-const stack = localStatus();
+const { stack, project: projectId, sql } = verifierDatabase();
 const { users, tokens } = await makeUsers(stack, {
   additional: ['admin', 'noProfile'],
   adversarialMetadata: true,
@@ -84,8 +82,8 @@ function assertAccepted(result, requestId) {
   );
   return bookingId;
 }
-async function submit(bookingType, client = 'clientA') {
-  const result = await edge('create-booking-request', tokens[client], {
+function createRequest(bookingType, client) {
+  return edge('create-booking-request', tokens[client], {
     bookingType,
     barberId: users.barberA,
     serviceCategoryId: category,
@@ -95,6 +93,9 @@ async function submit(bookingType, client = 'clientA') {
       ? { scheduledFor: new Date(Date.now() + 86_400_000).toISOString() }
       : {}),
   });
+}
+async function submit(bookingType, client = 'clientA') {
+  const result = await createRequest(bookingType, client);
   assert.equal(result.status, 200, 'Live fixture request creation failed.');
   authoriseFixture(result.body.id);
   return result.body.id;
@@ -586,9 +587,35 @@ try {
     insert into public.available_now_sessions(id,barber_id,location,status,location_source,radius_km,available_until,consecutive_misses)
       values(${q(sourceSession)},${barber},${point},'active','gps',12,clock_timestamp()+interval '6 hours',1);
     commit;`);
-  const immediate = await submit('available_now');
+  const competingRequests = await Promise.all(
+    Array.from({ length: 8 }, () => createRequest('available_now', 'clientA')),
+  );
+  const submitted = competingRequests.filter((result) => result.status === 200);
+  assert.equal(
+    submitted.length,
+    1,
+    'One active pending Available Now request per customer.',
+  );
+  for (const denied of competingRequests.filter(
+    (result) => result.status !== 200,
+  ))
+    assertError(denied, 409, 'active_request_exists');
+  const immediate = submitted[0].body.id;
+  authoriseFixture(immediate);
   const other = await submit('available_now', 'clientB');
   const scheduled = await submit('scheduled');
+  assert.equal(
+    sql(`select bool_and(r.expires_at = r.created_at + case r.booking_type
+      when 'available_now' then make_interval(mins=>c.value::integer)
+      else make_interval(hours=>c.value::integer) end)
+      from public.booking_requests r join private.platform_config c on c.key=case r.booking_type
+      when 'available_now' then 'available_request_expiry_minutes' else 'scheduled_request_expiry_hours' end
+      where r.id in (${q(immediate)},${q(scheduled)})`),
+    't',
+  );
+  pass(
+    'Eight concurrent submissions left one pending Available Now request. Both booking types persisted the configured expiry from server creation time.',
+  );
   const preserveScheduled = cloneRequest(scheduled);
   const overdue = cloneRequest(other, "clock_timestamp()-interval '1 second'");
 

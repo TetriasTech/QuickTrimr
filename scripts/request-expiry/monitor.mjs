@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { availabilityWorkerHealth } from '../../packages/domain/src/index.ts';
+import {
+  invariantTarget,
+  invariantWorkdir,
+} from '../db/backend-invariant-target.mjs';
 import { queryLocal } from '../db/verify.mjs';
 
 // This process runs independently of pg_cron. It uses only the fixed local
@@ -27,7 +31,8 @@ assert.ok(
 );
 const milliseconds = (seconds) => seconds * 1000;
 const timestamp = (value) => (value === null ? null : Date.parse(value));
-const asJson = (query) => JSON.parse(queryLocal(query));
+const project = invariantWorkdir ? invariantTarget().project : undefined;
+const asJson = (query) => JSON.parse(queryLocal(query, project));
 const config = asJson('select private.booking_request_expiry_config()');
 assert.ok(
   Number.isSafeInteger(config.healthCheckSeconds) &&

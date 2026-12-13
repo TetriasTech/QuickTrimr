@@ -4,19 +4,28 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 
-import { root } from '../db/local.mjs';
+import {
+  invariantTarget,
+  invariantWorkdir,
+} from '../db/backend-invariant-target.mjs';
+import { localStatus } from '../db/local-api.mjs';
 
-const project = 'quicktrimr_reliability_test';
-const container = 'supabase_db_' + project;
-const workdir = process.env.QUICKTRIMR_RELIABILITY_TEST_DIR;
-assert.ok(
-  workdir,
-  'Set QUICKTRIMR_RELIABILITY_TEST_DIR to the disposable test stack.',
-);
-const config = readFileSync(resolve(workdir, 'supabase/config.toml'), 'utf8');
-assert.match(config, new RegExp(`^project_id = "${project}"$`, 'm'));
-assert.match(config, /^port = 58321$/m);
-assert.match(config, /^port = 58322$/m);
+function reliabilityTarget() {
+  const project = 'quicktrimr_reliability_test';
+  const workdir = process.env.QUICKTRIMR_RELIABILITY_TEST_DIR;
+  assert.ok(
+    workdir,
+    'Set QUICKTRIMR_RELIABILITY_TEST_DIR to the disposable test stack.',
+  );
+  const config = readFileSync(resolve(workdir, 'supabase/config.toml'), 'utf8');
+  assert.match(config, /^project_id = "quicktrimr_reliability_test"$/m);
+  assert.match(config, /^port = 58321$/m);
+  assert.match(config, /^port = 58322$/m);
+  return { workdir, port: 58321, project };
+}
+
+const target = invariantWorkdir ? invariantTarget() : reliabilityTarget();
+const container = 'supabase_db_' + target.project;
 
 const sqlArgs = [
   'exec',
@@ -49,16 +58,5 @@ export async function parallelQuery(sql) {
 }
 
 export function localReliabilityStatus() {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('SUPABASE_')),
-  );
-  const status = JSON.parse(
-    execFileSync(
-      resolve(root, 'node_modules/.bin/supabase'),
-      ['status', '--workdir', workdir, '--output', 'json'],
-      { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'pipe'] },
-    ),
-  );
-  assert.equal(status.API_URL, 'http://127.0.0.1:58321');
-  return status;
+  return localStatus(target);
 }

@@ -1,50 +1,30 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { apiJson, assertRawBody, makeUsers } from './api-test-helpers.mjs';
+import {
+  invariantWorkdir,
+  verifierDatabase,
+} from './backend-invariant-target.mjs';
 import { sqlValue as q } from './core-fixtures.mjs';
 
-const directory = process.argv[2];
-assert.match(
-  directory ?? '',
-  /^\/private\/tmp\/quicktrimr-payout-[A-Za-z0-9]+$/,
-);
-assert.match(
-  readFileSync(directory + '/supabase/config.toml', 'utf8'),
-  /^project_id = "quicktrimr_payout_test"$/m,
-);
-const status = spawnSync(
-  'node_modules/.bin/supabase',
-  ['status', '--workdir', directory, '--output', 'json'],
-  { encoding: 'utf8' },
-);
-assert.equal(status.status, 0, 'Disposable Supabase stack is unavailable.');
-const stack = JSON.parse(status.stdout);
-assert.equal(stack.API_URL, 'http://127.0.0.1:56321');
-const pass = (message) => console.log('PASS ' + message);
-function sql(statement) {
-  const result = spawnSync(
-    'docker',
-    [
-      'exec',
-      '-i',
-      'supabase_db_quicktrimr_payout_test',
-      'psql',
-      '-XqAt',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-U',
-      'postgres',
-      '-d',
-      'postgres',
-    ],
-    { encoding: 'utf8', input: statement },
+function payoutTarget(workdir) {
+  assert.match(
+    workdir ?? '',
+    /^(?:\/private)?\/tmp\/quicktrimr-payout-[A-Za-z0-9]+$/,
   );
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout.trim();
+  assert.match(
+    readFileSync(workdir + '/supabase/config.toml', 'utf8'),
+    /^project_id = "quicktrimr_payout_test"$/m,
+  );
+  return { workdir, port: 56321, project: 'quicktrimr_payout_test' };
 }
+
+const { stack, sql } = verifierDatabase(
+  invariantWorkdir ? undefined : payoutTarget(process.argv[2]),
+);
+const pass = (message) => console.log('PASS ' + message);
 const post = (path, token, body) =>
   apiJson(stack, path, token, {
     method: 'POST',
