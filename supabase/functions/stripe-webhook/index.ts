@@ -1,3 +1,4 @@
+import { serveLogged } from '../_shared/logging/context.ts';
 import { createAdminFinancialWorkflow } from '../_shared/stripe/admin-financial-handler.ts';
 import { createAdminRefundProvider } from '../_shared/stripe/admin-refund.ts';
 import { createConnectStatusProvider } from '../_shared/stripe/connect-status.ts';
@@ -29,7 +30,9 @@ const refresh = createConnectRefresher({
   provider: createConnectStatusProvider(stripeKey, platformAccountId),
 });
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'stripe-webhook',
   createStripeWebhookHandler({
     refresh,
     platformId: platformAccountId,

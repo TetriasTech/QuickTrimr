@@ -1,3 +1,5 @@
+import { serveLogged } from '../_shared/logging/context.ts';
+
 import { handleWorkspaceContract } from './handler.ts';
 
-Deno.serve(handleWorkspaceContract);
+serveLogged(Deno, 'workspace-contract', handleWorkspaceContract);

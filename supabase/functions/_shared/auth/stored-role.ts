@@ -1,6 +1,9 @@
 import { postgresUuidSchema, userRoleSchema } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { recordVerifiedUser } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
+
 import { createSupabaseUserVerifier } from './supabase-user.mts';
 
 const roleRows = z.array(z.strictObject({ role: userRoleSchema })).max(1);
@@ -11,7 +14,7 @@ type Result =
 export function createStoredRoleVerifier({
   baseUrl,
   anonKey,
-  fetcher = fetch,
+  fetcher = loggedFetch,
 }: {
   baseUrl: URL;
   anonKey: string;
@@ -38,8 +41,9 @@ export function createStoredRoleVerifier({
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error('Role lookup unavailable.');
-    if (roleRows.parse(await response.json())[0]?.role !== requiredRole)
-      return { error: 'forbidden', status: 403 };
+    const role = roleRows.parse(await response.json())[0]?.role;
+    recordVerifiedUser(identity.data, role);
+    if (role !== requiredRole) return { error: 'forbidden', status: 403 };
     return { userId: identity.data };
   };
 }

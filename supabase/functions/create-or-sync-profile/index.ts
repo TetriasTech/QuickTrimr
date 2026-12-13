@@ -1,3 +1,5 @@
+import { serveLogged } from '../_shared/logging/context.ts';
+
 import { createProfileSyncHandler } from './handler.ts';
 
 function requiredEnv(name: string): string {
@@ -6,7 +8,9 @@ function requiredEnv(name: string): string {
   return value;
 }
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'create-or-sync-profile',
   createProfileSyncHandler({
     supabaseUrl: requiredEnv('SUPABASE_URL'),
     anonKey: requiredEnv('SUPABASE_ANON_KEY'),

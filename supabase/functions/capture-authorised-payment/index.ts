@@ -1,3 +1,4 @@
+import { serveLogged } from '../_shared/logging/context.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 import { createAuthorisationProvider } from '../create-payment-authorisation/stripe.ts';
 
@@ -17,7 +18,7 @@ const sweep = createRequestPaymentSweep({
   capture,
   authorisation: createAuthorisationProvider(key, platform),
 });
-Deno.serve((request) =>
+serveLogged(Deno, 'capture-authorised-payment', (request) =>
   new URL(request.url).pathname.endsWith('/capture-authorised-payment/sweep')
     ? sweep(request)
     : capture(request),

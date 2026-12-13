@@ -9,6 +9,8 @@ import {
 } from '@quicktrimr/validation';
 
 import { createStoredRoleVerifier } from '../auth/stored-role.ts';
+import { edgeLog } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 export { supabaseRuntimeConfig as categoryRuntimeConfig } from '../services/runtime-config.ts';
 
@@ -41,8 +43,8 @@ export function createCategoryMutationHandler({
   supabaseUrl,
   anonKey,
   serviceRoleKey,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: Options) {
   const baseUrl = new URL(supabaseUrl);
   const verifyRole = createStoredRoleVerifier({ baseUrl, anonKey, fetcher });

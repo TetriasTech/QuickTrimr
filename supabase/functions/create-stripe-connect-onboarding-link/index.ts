@@ -1,3 +1,5 @@
+import { serveLogged } from '../_shared/logging/context.ts';
+
 import { createConnectOnboardingHandler } from './handler.ts';
 import { createStripeConnect } from './stripe-connect.ts';
 
@@ -8,7 +10,9 @@ function requiredEnv(name: string) {
 }
 
 const platformAccountId = requiredEnv('STRIPE_CONNECT_SANDBOX_ACCOUNT_ID');
-Deno.serve(
+serveLogged(
+  Deno,
+  'create-stripe-connect-onboarding-link',
   createConnectOnboardingHandler({
     supabaseUrl: requiredEnv('SUPABASE_URL'),
     anonKey: requiredEnv('SUPABASE_ANON_KEY'),

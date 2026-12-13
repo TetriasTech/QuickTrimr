@@ -5,6 +5,8 @@ import {
 } from '@quicktrimr/validation';
 
 import { createStoredRoleVerifier } from '../_shared/auth/stored-role.ts';
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 export { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
@@ -13,7 +15,7 @@ export function createReliabilityAdminHandler({
   supabaseUrl,
   anonKey,
   serviceRoleKey,
-  fetcher = fetch,
+  fetcher = loggedFetch,
 }: {
   supabaseUrl: string;
   anonKey: string;
@@ -93,7 +95,7 @@ export function createReliabilityAdminHandler({
         );
       return json({ error: 'internal_error' }, 500);
     } catch {
-      console.error('Barber reliability operation failed.');
+      edgeLog.error('barber_reliability.internal_error');
       return json({ error: 'internal_error' }, 500);
     }
   };

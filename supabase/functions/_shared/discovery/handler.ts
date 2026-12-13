@@ -15,6 +15,8 @@ import {
 import { z } from 'zod';
 
 import { createStoredRoleVerifier } from '../auth/stored-role.ts';
+import { edgeLog } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { signBarberPhotos } from '../profiles/signed-photo.ts';
 import { json } from '../responses/json.mts';
 
@@ -69,8 +71,8 @@ export function createDiscoveryHandler({
   anonKey,
   serviceRoleKey,
   cursorKey,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: {
   supabaseUrl: string;
   anonKey: string;

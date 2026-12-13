@@ -10,6 +10,8 @@ import {
 import { z } from 'zod';
 
 import { createStoredRoleVerifier } from '../auth/stored-role.ts';
+import { edgeLog } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 
 const schemas = {
@@ -36,8 +38,8 @@ export function createBarberServiceHandler({
   supabaseUrl,
   anonKey,
   serviceRoleKey,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: {
   operation: keyof typeof schemas;
   supabaseUrl: string;

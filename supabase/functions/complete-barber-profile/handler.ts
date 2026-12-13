@@ -8,6 +8,8 @@ import {
 } from '@quicktrimr/validation';
 
 import { createSupabaseUserVerifier } from '../_shared/auth/supabase-user.mts';
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { signBarberPhoto } from '../_shared/profiles/signed-photo.ts';
 import { json } from '../_shared/responses/json.mts';
 
@@ -33,8 +35,8 @@ export function createCompleteBarberProfileHandler({
   supabaseUrl,
   anonKey,
   serviceRoleKey,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: Options) {
   const baseUrl = new URL(supabaseUrl);
   const verifyUser = createSupabaseUserVerifier({ baseUrl, anonKey, fetcher });
@@ -173,7 +175,7 @@ export function createCompleteBarberProfileHandler({
         if (error.message === 'barber_photo_unavailable')
           return validationFailure('photo', 'Upload your photo again.');
       }
-      log.error('Barber profile request failed.');
+      log.error('barber_profile.internal_error');
       return json({ error: 'internal_error' }, 500);
     }
   };

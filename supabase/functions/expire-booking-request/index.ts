@@ -3,10 +3,13 @@ import {
   expireBookingRequestResponseSchema,
 } from '@quicktrimr/validation';
 
+import { serveLogged } from '../_shared/logging/context.ts';
 import { supabaseRuntimeConfig } from '../_shared/services/runtime-config.ts';
 import { createWorkerRpcHandler } from '../_shared/services/worker-rpc.ts';
 
-Deno.serve(
+serveLogged(
+  Deno,
+  'expire-booking-request',
   createWorkerRpcHandler({
     ...supabaseRuntimeConfig((name) => Deno.env.get(name)),
     rpc: 'expire_booking_request',

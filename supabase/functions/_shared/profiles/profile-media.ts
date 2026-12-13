@@ -2,6 +2,8 @@ import { barberPhotoIdSchema } from '@quicktrimr/validation';
 import { z } from 'zod';
 
 import { createStoredRoleVerifier } from '../auth/stored-role.ts';
+import { edgeLog } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 
 import { signPhotoPaths } from './signed-photo.ts';
@@ -30,17 +32,20 @@ export function profileMediaRuntime({
   const verifyRole = createStoredRoleVerifier({ baseUrl, anonKey });
 
   async function rpc(name: string, parameters: object, auth = serviceAuth) {
-    const response = await fetch(new URL('/rest/v1/rpc/' + name, baseUrl), {
-      method: 'POST',
-      headers: {
-        apikey: auth === serviceAuth ? serviceRoleKey : anonKey,
-        authorization: auth,
-        'content-type': 'application/json',
+    const response = await loggedFetch(
+      new URL('/rest/v1/rpc/' + name, baseUrl),
+      {
+        method: 'POST',
+        headers: {
+          apikey: auth === serviceAuth ? serviceRoleKey : anonKey,
+          authorization: auth,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(parameters),
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
       },
-      body: JSON.stringify(parameters),
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-    });
+    );
     const raw: unknown = await response.json();
     if (!response.ok) {
       const error = z.object({ message: z.string() }).safeParse(raw);
@@ -53,7 +58,7 @@ export function profileMediaRuntime({
   }
 
   function storage(path: string, options: RequestInit = {}) {
-    return fetch(new URL('/storage/v1/' + path, baseUrl), {
+    return loggedFetch(new URL('/storage/v1/' + path, baseUrl), {
       ...options,
       headers: {
         apikey: serviceRoleKey,
@@ -69,7 +74,7 @@ export function profileMediaRuntime({
     return signPhotoPaths(
       bucket,
       paths,
-      { baseUrl, serviceRoleKey, fetcher: fetch },
+      { baseUrl, serviceRoleKey, fetcher: loggedFetch },
       true,
     );
   }
@@ -100,6 +105,6 @@ export function mediaErrorResponse(error: unknown) {
     if (error.status === 404) return json({ error: 'not_found' }, 404);
     if (error.status === 422) return json({ error: 'validation_failed' }, 422);
   }
-  console.error('profile_media.internal_error');
+  edgeLog.error('profile_media.internal_error');
   return json({ error: 'internal_error' }, 500);
 }

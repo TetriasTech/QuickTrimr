@@ -2,6 +2,12 @@ import { stripeWebhookRequestSchema } from '@quicktrimr/validation';
 import Stripe from 'stripe';
 import { z } from 'zod';
 
+import {
+  edgeLog,
+  recordStripeRequestId,
+  recordSystemRole,
+} from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 import { financialEventType, financialReference } from './financial-events.ts';
@@ -23,6 +29,7 @@ const eventEnvelope = stripeWebhookRequestSchema.extend({
   type: z.string().max(200),
   livemode: z.boolean(),
   account: z.string().optional(),
+  request: z.unknown().optional(),
 });
 type Options = {
   secrets: readonly string[];
@@ -36,14 +43,14 @@ export function createStripeWebhookHandler({
   refresh,
   platformId,
   financial,
-  log = console,
+  log = edgeLog,
 }: Options) {
   if (!secrets.length || secrets.some((secret) => !secret.startsWith('whsec_')))
     throw new Error('Stripe webhook configuration missing.');
   // Crypto implementation works in both Node tests and the Deno Edge runtime.
   const crypto = Stripe.createSubtleCryptoProvider();
   const verifier = new Stripe('unused', {
-    httpClient: Stripe.createFetchHttpClient(),
+    httpClient: Stripe.createFetchHttpClient(loggedFetch),
     telemetry: false,
   });
   return async (request: Request) => {
@@ -115,6 +122,11 @@ export function createStripeWebhookHandler({
     if (!decoded.success) return json({ error: 'invalid_event' }, 400);
     const event = decoded.data;
     if (event.livemode) return json({ error: 'sandbox_events_only' }, 403);
+    recordSystemRole('stripe');
+    const providerRequest = z
+      .object({ id: z.string() })
+      .safeParse(event.request);
+    if (providerRequest.success) recordStripeRequestId(providerRequest.data.id);
     const financialType = financialEventType.safeParse(event.type);
     if (financialType.success) {
       const reference = financialReference(
@@ -129,12 +141,12 @@ export function createStripeWebhookHandler({
           200,
         );
       } catch {
-        log.error('stripe_webhook.receipt_failed', event.type, event.id);
+        log.error('stripe_webhook.receipt_failed');
         return json({ error: 'processing_failed' }, 500);
       }
     }
     if (!connectEventTypes.some((type) => type === event.type)) {
-      log.info?.('stripe_webhook.ignored', event.type, event.id);
+      log.info?.('stripe_webhook.ignored');
       return json({ received: true }, 200);
     }
     const snapshot = z

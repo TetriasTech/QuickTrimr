@@ -1,3 +1,5 @@
+import { recordVerifiedUser } from '../logging/context.ts';
+
 type VerifyUserOptions = {
   baseUrl: URL;
   anonKey: string;
@@ -27,6 +29,8 @@ export function createSupabaseUserVerifier({
     if (user === null || typeof user !== 'object') return null;
     if (!('role' in user) || user.role !== 'authenticated') return null;
     if ('is_anonymous' in user && user.is_anonymous === true) return null;
-    return 'id' in user && typeof user.id === 'string' ? user.id : null;
+    const id = 'id' in user && typeof user.id === 'string' ? user.id : null;
+    recordVerifiedUser(id);
+    return id;
   };
 }

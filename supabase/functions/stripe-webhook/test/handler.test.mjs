@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import Stripe from 'stripe';
 
+import { withEdgeLogging } from '../../_shared/logging/context.ts';
 import { createStripeWebhookHandler } from '../handler.ts';
 
 const secret = 'whsec_synthetic_signature_fixture';
@@ -77,6 +78,34 @@ test('signed thin events project only ID/type/account into refresh and acknowled
     },
   ]);
 });
+
+test('links the Stripe request receipt only from a verified webhook envelope', async () => {
+  const { send } = fixture();
+  const lines = [];
+  const event = payload({
+    type: 'invoice.updated',
+    request: { id: 'req_SignedFixture' },
+  });
+  for (const invalid of [true, false]) {
+    const run = withEdgeLogging(
+      'stripe-webhook',
+      () => send(event, { invalid }),
+      {},
+      (line) => lines.push(JSON.parse(line)),
+    );
+    await run(new Request('http://localhost/stripe-webhook'));
+  }
+  assert.equal(lines[0].status, 400);
+  assert.equal(lines[0].stripeRequestId, null);
+  assert.equal(lines[1].status, 200);
+  assert.equal(lines[1].role, 'stripe');
+  assert.equal(lines[1].stripeRequestId, 'req_SignedFixture');
+  assert.notEqual(lines[0].correlationId, lines[1].correlationId);
+  assert.doesNotMatch(
+    JSON.stringify(lines),
+    /evt_synthetic_fixture|acct_TestFixture|whsec_/,
+  );
+});
 test('missing, stale and tampered signatures write nothing before JSON parsing', async () => {
   const { calls, send } = fixture();
   for (const options of [
@@ -150,9 +179,7 @@ test('legacy snapshot is a refresh hint and unrecognised events are safely ackno
     200,
   );
   assert.equal(calls.length, 1);
-  assert.deepEqual(ignored, [
-    ['stripe_webhook.ignored', 'invoice.updated', 'evt_synthetic_fixture'],
-  ]);
+  assert.deepEqual(ignored, [['stripe_webhook.ignored']]);
 });
 test('duplicate acknowledgement and failure response preserve the durable handler contract', async () => {
   const duplicate = fixture(async () => ({ duplicate: true }));
@@ -235,9 +262,7 @@ test('financial receipts are required for acknowledgement and bound to event kin
   assert.equal((await io.send(event, { invalid: true })).status, 400);
   assert.deepEqual(io.events, []);
   assert.equal((await io.send(event)).status, 500);
-  assert.deepEqual(io.errors, [
-    ['stripe_webhook.receipt_failed', 'payout.paid', event.id],
-  ]);
+  assert.deepEqual(io.errors, [['stripe_webhook.receipt_failed']]);
   const duplicate = fixture(undefined, async () => true);
   assert.deepEqual(await (await duplicate.send(event)).json(), {
     received: true,

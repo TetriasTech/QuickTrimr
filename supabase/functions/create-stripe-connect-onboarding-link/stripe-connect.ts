@@ -1,5 +1,7 @@
 import Stripe from 'stripe';
 
+import { loggedFetch } from '../_shared/logging/transport.ts';
+
 type Options = {
   key: string;
   platformAccountId: string;
@@ -55,7 +57,7 @@ export function createStripeConnect({
     throw new UnsupportedStripeConfiguration();
 
   const stripe = new Stripe(key, {
-    httpClient: Stripe.createFetchHttpClient(),
+    httpClient: Stripe.createFetchHttpClient(loggedFetch),
     maxNetworkRetries: 2,
     timeout: 10_000,
     telemetry: false,

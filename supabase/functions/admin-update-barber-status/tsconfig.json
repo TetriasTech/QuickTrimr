@@ -1,0 +1,7 @@
+{
+  "extends": "../admin-update-reliability-state/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../admin-update-reliability-state/node_modules/@types"]
+  },
+  "include": ["index.ts"]
+}

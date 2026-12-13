@@ -1,5 +1,7 @@
 import Stripe from 'stripe';
 
+import { loggedFetch } from '../logging/transport.ts';
+
 export class StripeConfigurationError extends Error {}
 
 export function createSandboxStripe(key: string, platformAccountId: string) {
@@ -9,7 +11,7 @@ export function createSandboxStripe(key: string, platformAccountId: string) {
   )
     throw new StripeConfigurationError();
   const stripe = new Stripe(key, {
-    httpClient: Stripe.createFetchHttpClient(),
+    httpClient: Stripe.createFetchHttpClient(loggedFetch),
     maxNetworkRetries: 0,
     timeout: 2_000,
     telemetry: false,

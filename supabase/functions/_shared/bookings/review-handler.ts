@@ -10,6 +10,8 @@ import {
 } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { edgeLog } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 
 import type { supabaseRuntimeConfig } from '../services/runtime-config.ts';
@@ -82,17 +84,20 @@ export function reviewHandler(
   media?: ReviewAttachmentSupport,
 ) {
   async function rpc(name: string, authorization: string, parameters: object) {
-    const response = await fetch(new URL('/rest/v1/rpc/' + name, supabaseUrl), {
-      method: 'POST',
-      headers: {
-        apikey: anonKey,
-        authorization,
-        'content-type': 'application/json',
+    const response = await loggedFetch(
+      new URL('/rest/v1/rpc/' + name, supabaseUrl),
+      {
+        method: 'POST',
+        headers: {
+          apikey: anonKey,
+          authorization,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(parameters),
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
       },
-      body: JSON.stringify(parameters),
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-    });
+    );
     const raw: unknown = await response.json();
     if (response.ok) return raw;
     const { message } = z.object({ message: z.string() }).parse(raw);
@@ -310,7 +315,7 @@ export function reviewHandler(
             422,
           );
       }
-      console.error(`reviews.${operation}_internal_error`);
+      edgeLog.error(`reviews.${operation}_internal_error`);
       return json({ error: 'internal_error' }, 500);
     }
   };

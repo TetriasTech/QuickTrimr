@@ -8,6 +8,8 @@ import {
 import { z } from 'zod';
 
 import { createSupabaseUserVerifier } from '../auth/supabase-user.mts';
+import { edgeLog } from '../logging/context.ts';
+import { loggedFetch } from '../logging/transport.ts';
 import { json } from '../responses/json.mts';
 
 const stepResult = z.object({
@@ -39,7 +41,7 @@ export function freshEtaHandler({
   anonKey,
   serviceRoleKey,
   googleKey,
-  fetcher = fetch,
+  fetcher = loggedFetch,
 }: Options) {
   const baseUrl = new URL(supabaseUrl);
   const verifyUser = createSupabaseUserVerifier({ baseUrl, anonKey, fetcher });
@@ -175,11 +177,11 @@ export function freshEtaHandler({
         });
         if (!delivery.ok) throw new Error('eta_broadcast_failed');
       } catch {
-        console.error('booking.eta_delivery_failed');
+        edgeLog.error('booking.eta_delivery_failed');
       }
       return json(estimate, 200);
     } catch {
-      console.error('booking.eta_internal_error');
+      edgeLog.error('booking.eta_internal_error');
       return json({ error: 'internal_error' }, 500);
     }
   };

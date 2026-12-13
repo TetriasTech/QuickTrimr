@@ -1,6 +1,8 @@
 import { postgresUuidSchema } from '@quicktrimr/validation';
 import { z } from 'zod';
 
+import { edgeLog } from '../_shared/logging/context.ts';
+import { loggedFetch } from '../_shared/logging/transport.ts';
 import { json } from '../_shared/responses/json.mts';
 
 import { financialReferenceSchema } from './financial-events.ts';
@@ -21,8 +23,8 @@ export function createFinancialWorker({
   serviceRoleKey,
   provider,
   sweepAdminRefunds,
-  fetcher = fetch,
-  log = console,
+  fetcher = loggedFetch,
+  log = edgeLog,
 }: {
   supabaseUrl: string;
   serviceRoleKey: string;
