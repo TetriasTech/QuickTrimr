@@ -76,6 +76,7 @@ test('staging release builds use a staging callback and accept only a Stripe tes
   assert.equal(readStripeSandboxPublishableKey(true), 'pk_test_StagingFixture');
 
   process.env.EXPO_PUBLIC_APP_ENV = 'production';
+  assert.equal(getStripeReturnUrl(), 'quicktrimr-production://stripe-redirect');
   assert.equal(readStripeSandboxPublishableKey(false), undefined);
 
   process.env.EXPO_PUBLIC_APP_ENV = 'staging';

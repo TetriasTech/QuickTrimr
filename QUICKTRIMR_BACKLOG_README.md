@@ -7550,8 +7550,8 @@ priority: High
 jiraKey: TRIMR-112
 dependsOn: [P0-T13, P6-T09]
 affects: [P6-T11]
-knowledgeBase: [ADR-007, RULE-PAY-10, RULE-ETA-02, RULE-ONBOARD-PRIVACY, CFG-STAGING-MOBILE-IDENTITY]
-blockedByTbc: []
+knowledgeBase: [ADR-007, RULE-PAY-10, RULE-ETA-02, RULE-ONBOARD-PRIVACY, CFG-STAGING-MOBILE-IDENTITY, CFG-PRODUCTION-MOBILE-IDENTITY]
+blockedByTbc: [TBC-PRODUCTION-MOBILE-IDENTITY]
 labels: [quicktrimr, phase-6, mobile, security]
 ```
 
@@ -7561,7 +7561,7 @@ Getting the app onto real devices. The risk specific to a mobile build is that *
 
 **Scope**
 
-EAS configuration with development, staging and production profiles, each pointing at the right environment from `P6-T09`.
+EAS configuration with development, staging and production profiles, each pointing at its own environment. Staging uses `CFG-STAGING-MOBILE-IDENTITY` with the hosted resources from `P6-T09`. Production uses `CFG-PRODUCTION-MOBILE-IDENTITY` and requires production-only provider configuration.
 
 Development builds installable on a real device for both engineers.
 
@@ -7601,7 +7601,7 @@ priority: High
 jiraKey: TRIMR-113
 dependsOn: [P0-T18, P0-T20, P6-T06, P6-T07, P6-T09, P6-T10]
 affects: []
-knowledgeBase: [ADR-001, ADR-013, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-OPS-STAGING-ISOLATION, RULE-PAY-07, RULE-PAY-10, RULE-ETA-02, RULE-ADMIN-01, RULE-COPY-01]
+knowledgeBase: [ADR-001, ADR-013, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-OPS-STAGING-ISOLATION, RULE-PAY-07, RULE-PAY-10, RULE-ETA-02, RULE-ADMIN-01, RULE-COPY-01, CFG-PRODUCTION-MOBILE-IDENTITY]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, qa, security]
 ```
@@ -7616,7 +7616,7 @@ The last gate before real money and real addresses. Switching Stripe to live mod
 
 - **Access control** — RLS enabled and denial-tested on every table; every admin function denied to client and barber at the API.
 - **Stripe live mode** — live keys server-only, a live webhook endpoint with its own verified signing secret, Connect configured live, and the authorisation hold period re-confirmed against the live account.
-- **Google** — client key restricted by bundle id, server key restricted by API and absent from the bundle, quotas and budget alerts set.
+- **Google** — client keys restricted to the signed app identities in `CFG-PRODUCTION-MOBILE-IDENTITY`, server key restricted by API and absent from the bundle, quotas and budget alerts set.
 - **Secrets** — no secret in the repo or in any build artefact; a rotation procedure documented.
 - **Data** — no test data in production; seed scripts cannot run against production. Require direct read-only production isolation evidence for every destination under `RULE-OPS-STAGING-ISOLATION`, including those unavailable in `P6-T09`.
 - **Monitoring** — Sentry and PostHog on production environments with scrubbing verified against a real error.

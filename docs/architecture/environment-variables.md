@@ -56,6 +56,8 @@ Supabase anon values are public **because RLS is the access boundary**, not beca
 hidden. A Sentry ingestion DSN and a PostHog project ingestion key are public, not management
 credentials. The Sentry SDKs use the public DSN, deployment label and full Git commit SHA.
 See [app error monitoring](#app-error-monitoring) for project and source-map setup.
+For EAS builds, use the matching development, preview or production environment from the
+[mobile build runbook](../qa/P6-T10.md). A native Maps key is needed for the platform being built.
 P6-T04 uses the backend capture path for both apps. Configure its development destination and
 synthetic-account allowlist as described in [Product analytics](product-analytics.md).
 

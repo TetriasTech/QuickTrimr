@@ -7,7 +7,7 @@ import { load } from '@expo/env';
 
 import brand from '../../packages/ui/src/theme/brand.json';
 
-import { stagingMobileIdentity } from './src/lib/app-identity.ts';
+import { getMobileReleaseIdentity } from './src/lib/app-identity.ts';
 import { isStagingEnvironment, mobileEnv } from './src/lib/env.ts';
 
 import type { ConfigContext, ExpoConfig } from 'expo/config';
@@ -16,13 +16,15 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   // Export resolves dynamic config before the CLI's normal env load.
   load(projectRoot);
-  const staging = isStagingEnvironment() ? stagingMobileIdentity : undefined;
+  const releaseIdentity = getMobileReleaseIdentity();
   const localFirebaseClientFile = './google-services.json';
   return {
     ...config,
-    name: staging ? `${brand.name} Staging` : (config.name ?? brand.name),
+    name: isStagingEnvironment()
+      ? `${brand.name} Staging`
+      : (config.name ?? brand.name),
     slug: config.slug ?? 'quicktrimr',
-    ...(staging && { scheme: staging.scheme }),
+    ...(releaseIdentity && { scheme: releaseIdentity.scheme }),
     icon: '../../packages/ui/assets/brand/app-icon.png',
     plugins: [
       ...(config.plugins ?? []),
@@ -45,7 +47,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     ],
     ios: {
       ...config.ios,
-      ...(staging && { bundleIdentifier: staging.bundleIdentifier }),
+      ...(releaseIdentity && {
+        bundleIdentifier: releaseIdentity.bundleIdentifier,
+      }),
       entitlements: {
         ...config.ios?.entitlements,
         'keychain-access-groups': [
@@ -55,8 +59,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     },
     android: {
       ...config.android,
-      ...(staging && { package: staging.package }),
-      ...(!staging &&
+      ...(releaseIdentity && { package: releaseIdentity.package }),
+      ...(!releaseIdentity &&
         !config.android?.googleServicesFile &&
         existsSync(resolve(projectRoot, localFirebaseClientFile)) && {
           googleServicesFile: localFirebaseClientFile,

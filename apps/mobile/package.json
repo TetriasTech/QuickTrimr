@@ -5,6 +5,7 @@
   "type": "module",
   "main": "expo-router/entry",
   "scripts": {
+    "eas-build-pre-install": "node ../../scripts/environment/check-mobile-build-env.mjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
