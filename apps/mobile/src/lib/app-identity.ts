@@ -1,11 +1,23 @@
-import { isStagingEnvironment } from './env.ts';
+import { isProductionEnvironment, isStagingEnvironment } from './env.ts';
 
-export const stagingMobileIdentity = {
+const stagingMobileIdentity = {
   package: 'com.quicktrimr.staging',
   bundleIdentifier: 'com.quicktrimr.staging',
   scheme: 'quicktrimr-staging',
 } as const;
 
+const productionMobileIdentity = {
+  package: 'com.quicktrimr',
+  bundleIdentifier: 'com.quicktrimr',
+  scheme: 'quicktrimr-production',
+} as const;
+
+export function getMobileReleaseIdentity() {
+  if (isStagingEnvironment()) return stagingMobileIdentity;
+  if (isProductionEnvironment()) return productionMobileIdentity;
+  return undefined;
+}
+
 export function getMobileAppScheme(): string {
-  return isStagingEnvironment() ? stagingMobileIdentity.scheme : 'quicktrimr';
+  return getMobileReleaseIdentity()?.scheme ?? 'quicktrimr';
 }

@@ -20,17 +20,13 @@ export const mobileEnv = {
       'EXPO_PUBLIC_SUPABASE_ANON_KEY',
     );
   },
-  get googleMapsAndroidApiKey(): string {
-    return requireEnvironmentValue(
-      process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY,
-      'EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY',
+  get googleMapsAndroidApiKey(): string | undefined {
+    return (
+      process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY?.trim() || undefined
     );
   },
-  get googleMapsIosApiKey(): string {
-    return requireEnvironmentValue(
-      process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY,
-      'EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY',
-    );
+  get googleMapsIosApiKey(): string | undefined {
+    return process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY?.trim() || undefined;
   },
   get stripePublishableKey(): string {
     return requireEnvironmentValue(
@@ -72,6 +68,10 @@ export const mobileEnv = {
 
 export function isStagingEnvironment(): boolean {
   return readMobileAppEnvironment() === 'staging';
+}
+
+export function isProductionEnvironment(): boolean {
+  return readMobileAppEnvironment() === 'production';
 }
 
 export function readStripeSandboxPublishableKey(
