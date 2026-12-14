@@ -7510,7 +7510,7 @@ Somewhere to run the whole product before it is real. The rule that matters: **n
 
 A dedicated customer-owned Supabase staging project under `RULE-OPS-STAGING`, with reviewed main migrations and synthetic seed data. The existing worker test project stays separate.
 
-Admin deployed to a dedicated project on the customer-owned Vercel Pro team. Use the approved staging Supabase project and reviewed code from main. Mobile builds use `CFG-STAGING-MOBILE-IDENTITY`. `P6-T10` handles the release pipeline and TestFlight.
+Admin deployed to a dedicated Render Free web service in the customer-owned workspace. Use the approved staging Supabase project and reviewed code from main. Mobile builds use `CFG-STAGING-MOBILE-IDENTITY`. `P6-T10` handles the release pipeline and TestFlight.
 
 Stripe test mode with a **staging-specific webhook endpoint and its own signing secret** (`RULE-PAY-07`). Google keys, APIs, quotas and billing alerts follow `CFG-STAGING-GOOGLE`.
 
