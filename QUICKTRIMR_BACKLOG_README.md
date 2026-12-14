@@ -7497,7 +7497,7 @@ priority: Highest
 jiraKey: TRIMR-111
 dependsOn: [P0-T03, P0-T09, P0-T18, P0-T20]
 affects: [P6-T10, P6-T11]
-knowledgeBase: [ADR-001, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-PAY-07, RULE-PAY-10, RULE-ETA-02]
+knowledgeBase: [ADR-001, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-OPS-STAGING, RULE-OPS-STAGING-ISOLATION, CFG-STAGING-GOOGLE, CFG-STAGING-MOBILE-IDENTITY, CFG-STAGING-RESOURCES, RULE-PAY-07, RULE-PAY-10, RULE-ETA-02, RULE-ANALYTICS-STAGING, RULE-SENTRY-JS-ERROR-PRIVACY]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, security]
 ```
@@ -7508,17 +7508,17 @@ Somewhere to run the whole product before it is real. The rule that matters: **n
 
 **Scope**
 
-A staging Supabase project with migrations applied and seed data, entirely separate from production.
+A dedicated customer-owned Supabase staging project under `RULE-OPS-STAGING`, with reviewed main migrations and synthetic seed data. The existing worker test project stays separate.
 
-Admin deployed to a staging Vercel environment; mobile buildable against staging via EAS profiles (`P6-T10`).
+Admin deployed to a dedicated Render Free web service in the customer-owned workspace. Use the approved staging Supabase project and reviewed code from main. Mobile builds use `CFG-STAGING-MOBILE-IDENTITY`. `P6-T10` handles the release pipeline and TestFlight.
 
-Stripe test mode with a **staging-specific webhook endpoint and its own signing secret** (`RULE-PAY-07`). Google keys scoped to staging with their own quotas.
+Stripe test mode with a **staging-specific webhook endpoint and its own signing secret** (`RULE-PAY-07`). Google keys, APIs, quotas and billing alerts follow `CFG-STAGING-GOOGLE`.
 
-Sentry and PostHog on a staging environment so its noise stays out of production signal.
+Sentry and PostHog on dedicated staging projects. Apply `RULE-SENTRY-JS-ERROR-PRIVACY` and verify synthetic-account event delivery under `RULE-ANALYTICS-STAGING`.
 
 Every variable documented per `P0-T03`, with values held in the secret store — never in the repo.
 
-**A stated separation guarantee:** no staging credential grants access to production, verified rather than assumed.
+**A stated separation guarantee:** follow `RULE-OPS-STAGING-ISOLATION`. For a production destination that does not exist, use a separate non-production control and require direct production verification in `P6-T11` before release.
 
 **Acceptance criteria**
 
@@ -7528,11 +7528,11 @@ Every variable documented per `P0-T03`, with values held in the secret store —
 - [ ] Google keys are staging-scoped with their own quotas and budget alerts.
 - [ ] Sentry and PostHog use a staging environment.
 - [ ] **No production data is present in staging.**
-- [ ] **No staging credential can reach production** — verified, not assumed.
+- [ ] **Staging credentials are isolated**, with direct read-only production evidence where a destination exists and independent denial evidence where production is still pending.
 - [ ] Every variable is documented and held in the secret store, not the repo.
 - [ ] The full booking flow runs end to end on staging.
 
-**Tests** — a full booking flow executed on staging; a verification that staging credentials fail against production; a check that no production data is present.
+**Tests** — execute a full staged booking, verify role and credential rejection across environments under `RULE-OPS-STAGING-ISOLATION`, inspect synthetic data provenance, verify signed Stripe delivery and restricted Google use, and inspect staged Sentry and PostHog payloads.
 
 **Out of scope** — production launch (`P6-T11`); app store submission.
 
@@ -7550,7 +7550,7 @@ priority: High
 jiraKey: TRIMR-112
 dependsOn: [P0-T13, P6-T09]
 affects: [P6-T11]
-knowledgeBase: [ADR-007, RULE-PAY-10, RULE-ETA-02, RULE-ONBOARD-PRIVACY]
+knowledgeBase: [ADR-007, RULE-PAY-10, RULE-ETA-02, RULE-ONBOARD-PRIVACY, CFG-STAGING-MOBILE-IDENTITY]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, mobile, security]
 ```
@@ -7571,7 +7571,7 @@ Environment variables injected per profile, with **only public-tier variables** 
 
 Build and distribution documented, including how a new device is registered.
 
-For the client preview, deliver a signed iOS staging build through external TestFlight. Use the hosted staging environment from `P6-T09` with synthetic demo accounts and test-only payments. Prepare the beta description, support contact, sign-in instructions and Apple beta review submission. Verify the reviewer can reach both journeys with the provided demo accounts. Confirm the Terms & Conditions, public privacy policy and collection notice with the owner and counsel before distributing a signup-enabled build (`RULE-ONBOARD-PRIVACY`).
+For the client preview, deliver a signed iOS staging build through external TestFlight using the app record matching `CFG-STAGING-MOBILE-IDENTITY`. Use the hosted staging environment from `P6-T09` with synthetic demo accounts and test-only payments. Prepare the beta description, support contact, sign-in instructions and Apple beta review submission. Verify the reviewer can reach both journeys with the provided demo accounts. Confirm the Terms & Conditions, public privacy policy and collection notice with the owner and counsel before distributing a signup-enabled build (`RULE-ONBOARD-PRIVACY`).
 
 **Acceptance criteria**
 
@@ -7601,7 +7601,7 @@ priority: High
 jiraKey: TRIMR-113
 dependsOn: [P0-T18, P0-T20, P6-T06, P6-T07, P6-T09, P6-T10]
 affects: []
-knowledgeBase: [ADR-001, ADR-013, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-PAY-07, RULE-PAY-10, RULE-ETA-02, RULE-ADMIN-01, RULE-COPY-01]
+knowledgeBase: [ADR-001, ADR-013, RULE-OPS-GOOGLE-DEV-DEFERRAL, RULE-OPS-STAGING-ISOLATION, RULE-PAY-07, RULE-PAY-10, RULE-ETA-02, RULE-ADMIN-01, RULE-COPY-01]
 blockedByTbc: []
 labels: [quicktrimr, phase-6, qa, security]
 ```
@@ -7618,7 +7618,7 @@ The last gate before real money and real addresses. Switching Stripe to live mod
 - **Stripe live mode** — live keys server-only, a live webhook endpoint with its own verified signing secret, Connect configured live, and the authorisation hold period re-confirmed against the live account.
 - **Google** — client key restricted by bundle id, server key restricted by API and absent from the bundle, quotas and budget alerts set.
 - **Secrets** — no secret in the repo or in any build artefact; a rotation procedure documented.
-- **Data** — no test data in production; seed scripts cannot run against production.
+- **Data** — no test data in production; seed scripts cannot run against production. Require direct read-only production isolation evidence for every destination under `RULE-OPS-STAGING-ISOLATION`, including those unavailable in `P6-T09`.
 - **Monitoring** — Sentry and PostHog on production environments with scrubbing verified against a real error.
 - **Copy** — `RULE-COPY-01` reviewed across app, notifications and the Wix site: nothing implies live tracking, a hold described as a charge, or a QuickTrimr balance as a bank deposit.
 - **Operational readiness** — who is on call, how a stuck `accepted_pending_payment` booking is found and cleared, how a failed payout is retried, and the target response time for a dispute.
@@ -7631,6 +7631,7 @@ The last gate before real money and real addresses. Switching Stripe to live mod
 - [ ] Each item states **how it is verified**, not just that it should be true.
 - [ ] Stripe live-mode items include re-confirming the authorisation hold period against the live account.
 - [ ] The Google server key is verified absent from the production bundle.
+- [ ] The release gate requires direct production isolation evidence, including any destinations previously verified only against a non-production control.
 - [ ] Scrubbing is verified against a real production error, not assumed from configuration.
 - [ ] `RULE-COPY-01` review covers app, notifications and the Wix site.
 - [ ] **Operational runbooks exist for a stuck booking, a failed payout and an open dispute.**

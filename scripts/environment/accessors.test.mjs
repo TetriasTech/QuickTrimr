@@ -6,7 +6,14 @@ import test from 'node:test';
 import ts from 'typescript';
 
 import { adminEnv } from '../../apps/admin/src/lib/env.ts';
-import { mobileEnv } from '../../apps/mobile/src/lib/env.ts';
+import {
+  getStripeReturnUrl,
+  isStripeReturnUrl,
+} from '../../apps/mobile/src/features/payment-authorisation/stripe-return-url.ts';
+import {
+  mobileEnv,
+  readStripeSandboxPublishableKey,
+} from '../../apps/mobile/src/lib/env.ts';
 import {
   requireEnvironmentUrl,
   requireEnvironmentValue,
@@ -50,6 +57,40 @@ test('validation rejects absent/blank inputs and invalid URLs without reflecting
     requireEnvironmentUrl('http://127.0.0.1:54321', 'PUBLIC_URL'),
     'http://127.0.0.1:54321',
   );
+});
+
+test('staging release builds use a staging callback and accept only a Stripe test key', (t) => {
+  const names = ['EXPO_PUBLIC_APP_ENV', 'EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY'];
+  const saved = names.map((name) => process.env[name]);
+  t.after(() => {
+    for (const [index, name] of names.entries()) {
+      if (saved[index] === undefined) delete process.env[name];
+      else process.env[name] = saved[index];
+    }
+  });
+
+  process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_StagingFixture';
+  process.env.EXPO_PUBLIC_APP_ENV = 'development';
+  assert.equal(getStripeReturnUrl(), 'quicktrimr://stripe-redirect');
+  assert.equal(readStripeSandboxPublishableKey(false), undefined);
+  assert.equal(readStripeSandboxPublishableKey(true), 'pk_test_StagingFixture');
+
+  process.env.EXPO_PUBLIC_APP_ENV = 'production';
+  assert.equal(readStripeSandboxPublishableKey(false), undefined);
+
+  process.env.EXPO_PUBLIC_APP_ENV = 'staging';
+  assert.equal(getStripeReturnUrl(), 'quicktrimr-staging://stripe-redirect');
+  assert.equal(
+    isStripeReturnUrl('quicktrimr-staging://stripe-redirect?ref=1'),
+    true,
+  );
+  assert.equal(isStripeReturnUrl('quicktrimr://stripe-redirect?ref=1'), false);
+  assert.equal(
+    readStripeSandboxPublishableKey(false),
+    'pk_test_StagingFixture',
+  );
+  process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_live_ProductionFixture';
+  assert.equal(readStripeSandboxPublishableKey(false), undefined);
 });
 
 for (const { name, prefix, accessor, exportName } of apps) {

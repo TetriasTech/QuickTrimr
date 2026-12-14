@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { authoriseBookingRequest } from '@/features/booking-requests/booking-request-api';
 import { PaymentAuthorisationScreen } from '@/features/payment-authorisation/payment-authorisation-screen';
 import { useMobileSession } from '@/features/session/session-provider';
+import { getMobileAppScheme } from '@/lib/app-identity';
 import { readStripeSandboxPublishableKey } from '@/lib/env';
 import { queryKeys } from '@/lib/query/query-keys';
 
@@ -19,16 +20,19 @@ export default function SandboxPaymentRoute() {
   const returnBooking = postgresUuidSchema.safeParse(bookingId);
   const { supabase, userId } = useMobileSession();
   const publishableKey =
-    __DEV__ && Platform.OS !== 'web'
-      ? readStripeSandboxPublishableKey()
-      : undefined;
+    Platform.OS === 'web'
+      ? undefined
+      : readStripeSandboxPublishableKey(__DEV__);
   return (
     <>
       <Stack.Screen
         options={{ headerShown: true, title: 'Card authorisation' }}
       />
       {publishableKey && id.success && userId ? (
-        <StripeProvider publishableKey={publishableKey} urlScheme="quicktrimr">
+        <StripeProvider
+          publishableKey={publishableKey}
+          urlScheme={getMobileAppScheme()}
+        >
           <PaymentAuthorisationScreen
             key={userId + id.data}
             requestId={id.data}

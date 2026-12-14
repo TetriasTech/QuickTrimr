@@ -7,7 +7,7 @@ import { Linking, Text } from 'react-native';
 
 import { EdgeFunctionError } from '@/lib/api/invoke-edge-function';
 
-import { isStripeReturnUrl, stripeReturnUrl } from './stripe-return-url';
+import { getStripeReturnUrl, isStripeReturnUrl } from './stripe-return-url';
 
 import type {
   CreatePaymentAuthorisationRequest,
@@ -84,12 +84,12 @@ export function PaymentAuthorisationScreen({
       if (result.status === paymentStatusSchema.enum.requires_authorisation) {
         if (!active.current) return;
         if (result.authenticationRequired) {
-          await handleNextAction(result.clientSecret, stripeReturnUrl);
+          await handleNextAction(result.clientSecret, getStripeReturnUrl());
         } else {
           const setup = await initPaymentSheet({
             merchantDisplayName: 'QuickTrimr',
             paymentIntentClientSecret: result.clientSecret,
-            returnURL: stripeReturnUrl,
+            returnURL: getStripeReturnUrl(),
             allowsDelayedPaymentMethods: false,
             primaryButtonLabel: 'Authorise card',
           });

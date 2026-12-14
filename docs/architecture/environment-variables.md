@@ -176,11 +176,12 @@ provider checks, and project budget.
    P0-T09 owns starting Supabase, P0-T18 owns the Stripe sandbox setup, and P0-T20 owns
    Google development billing and restricted keys. Never reuse a different project's values
    just because variable names match.
-2. **Staging:** P6-T09 creates isolated resources. Select the staging Supabase project, Stripe test
-   configuration and staging-specific webhook secret, staging Google keys/quotas, and staging
-   Sentry/PostHog projects. Supply only public values to the mobile/admin build environments;
-   keep backend values in the staging function secret store. Rebuild for staging. The deployment
-   ticket must prove staging credentials cannot reach production; this document is not that proof.
+2. **Staging:** select the isolated resources recorded in `CFG-STAGING-RESOURCES`. Scope each
+   environment to its staging project and give Stripe's staging destination its own signing
+   secret. Set `EXPO_PUBLIC_APP_ENV=staging` and `NEXT_PUBLIC_APP_ENV=staging`. The native
+   build uses the app identity in `CFG-STAGING-MOBILE-IDENTITY`. Supply only public values to
+   the mobile/admin builds and keep backend values in the staging secret stores. Verify the
+   credential boundary under `RULE-OPS-STAGING-ISOLATION`. [Staging runbook](../qa/P6-T09.md)
 3. **Production:** authorized release operators select production-only resources and approved live
    Stripe credentials in the production function secret store. Build clients with production public
    values; use release signing/bundle/referrer restrictions and separate telemetry projects.
